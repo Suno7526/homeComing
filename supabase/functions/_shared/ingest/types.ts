@@ -15,13 +15,13 @@ export interface IngestError {
 export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
 export const err = (error: IngestError): Result<never> => ({ ok: false, error });
 
-export type NoticeSource = 'myhome' | 'lh' | 'applyhome' | 'seoul_youth' | 'gh';
+export type NoticeSource = 'myhome' | 'lh' | 'applyhome' | 'seoul_youth' | 'gh' | 'sh';
 export type NoticeCategory = 'rent' | 'sale';
 export type ScheduleKind = 'fixed' | 'rolling' | 'until_notice' | 'tbd';
 export type RoundKind = 'subscription' | 'document_target_announce' | 'documents' | 'winner' | 'contract' | 'other';
 export type FileKind = 'pdf' | 'hwp' | 'image' | 'other';
 /** 어떤 API 응답으로 채웠는지. 덜 완전한 데이터가 더 완전한 데이터를 덮어쓰지 않게 하는 데 쓴다. */
-export type Provider = 'myhome' | 'lh_list' | 'lh_detail' | 'lh_supply' | 'applyhome' | 'soco' | 'gh_list' | 'gh_detail';
+export type Provider = 'myhome' | 'lh_list' | 'lh_detail' | 'lh_supply' | 'applyhome' | 'soco' | 'gh_list' | 'gh_detail' | 'sh_list' | 'sh_detail';
 
 export interface UnitPayload {
   source_unit_key: string;

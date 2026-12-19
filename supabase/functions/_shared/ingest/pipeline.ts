@@ -1,5 +1,5 @@
 // 수집 한 회차: 마이홈(임대·분양) + LH 목록 → LH 상세·공급(호출 예산 안에서) → 합치기
-//   + 청약홈(공공지원민간임대·민간임대) + 서울 청년안심주택 게시판(boardClient가 있을 때) → 저장.
+//   + 청약홈(공공지원민간임대·민간임대) + 서울 청년안심주택·GH·SH 게시판(boardClient가 있을 때) → 저장.
 // 소스 하나가 실패해도 나머지는 저장하고 partial로 끝낸다.
 import { normalizeApplyhome, parseApplyhomeResponse, type ApplyhomeItem } from './applyhome.ts';
 import type { ApiClient } from './client.ts';
@@ -8,6 +8,7 @@ import { lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhBlocks,
 import { mergeNotices } from './merge.ts';
 import { GH_BOARDS, normalizeGh, parseGhDetail, parseGhList, pickGhForDetail, type GhBoard, type GhDetail, type GhListItem } from './gh.ts';
 import { normalizeMyhome, parseMyhomeResponse, type MyhomeItem } from './myhome.ts';
+import { isShRecruit, normalizeSh, parseShDetail, parseShList, pickShForDetail, SH_LIST_FORM, type ShDetail, type ShListItem } from './sh.ts';
 import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
 import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
@@ -17,6 +18,8 @@ export interface IngestStore {
   upsert(notice: NoticePayload & { content_hash: string }): Promise<Result<UpsertStatus>>;
   /** 이미 GH 상세까지 저장된 공고 키(sr7150-931 꼴). 없으면 모두 미상세로 본다 */
   ghDetailedIds?(): Promise<Result<Set<string>>>;
+  /** 이미 SH 상세까지 저장된 공고 seq */
+  shDetailedIds?(): Promise<Result<Set<string>>>;
 }
 
 export interface IngestOptions {
@@ -46,6 +49,10 @@ export interface IngestOptions {
   ghPages?: number;
   /** GH 상세 페이지를 회차당 몇 건까지 읽을지 (기본 10) */
   ghDetailBudget?: number;
+  /** SH 모집공고 목록을 몇 쪽까지 읽을지 (1쪽 10건, 기본 2) */
+  shPages?: number;
+  /** SH 상세 페이지를 회차당 몇 건까지 읽을지 (기본 8) */
+  shDetailBudget?: number;
   /** 이 시각(epoch ms)이 지나면 남은 게시판 상세는 다음 회차로 미룬다 */
   boardDeadline?: number;
 }
@@ -59,6 +66,8 @@ export interface IngestStats {
   soco_items: number;
   gh_items: number;
   gh_detailed: number;
+  sh_items: number;
+  sh_detailed: number;
   /** 예산·시간이 모자라 다음 회차로 미룬 상세 */
   detail_deferred: number;
   notices: number;
@@ -136,6 +145,8 @@ export async function runIngest(
     soco_items: 0,
     gh_items: 0,
     gh_detailed: 0,
+    sh_items: 0,
+    sh_detailed: 0,
     detail_deferred: 0,
     notices: 0,
     inserted: 0,
@@ -326,8 +337,53 @@ export async function runIngest(
   const ghNotices = [...ghItems.entries()].map(([key, item]) => normalizeGh(item, ghDetails.get(key) ?? null));
   stats.gh_items = ghNotices.length;
 
-  // 7. 합치고 저장
-  const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices, ...ghNotices];
+  // 7. SH 모집공고: 최근 몇 쪽에서 당첨자 발표 등을 걸러 내고 + 상세(회차당 상한)
+  const shItems = new Map<string, ShListItem>();
+  const shDetails = new Map<string, ShDetail>();
+  if (opts.boardClient) {
+    const board = opts.boardClient;
+    sourcesTried += 1;
+    let failed = false;
+    let pages = Math.max(1, opts.shPages ?? 2);
+    let prevFirst: string | null = null;
+    for (let page = 1; page <= pages; page += 1) {
+      const res = await board.postText('sh_list', { page: String(page), ...SH_LIST_FORM });
+      if (!res.ok) {
+        fail(res.error);
+        failed = true;
+        break;
+      }
+      const parsed = parseShList(res.value);
+      if (parsed.items.length === 0 && page === 1) {
+        fail({ code: 'parse', source: 'sh_list', message: '목록 표를 읽지 못했다 (형식 변경?)' });
+        failed = true;
+        break;
+      }
+      if (parsed.items.length === 0 || parsed.items[0]?.seq === prevFirst) break;
+      prevFirst = parsed.items[0]?.seq ?? null;
+      if (parsed.totalPages !== null) pages = Math.min(pages, parsed.totalPages);
+      for (const r of parsed.items) if (isShRecruit(r.title) && !shItems.has(r.seq)) shItems.set(r.seq, r);
+    }
+    if (!failed || shItems.size > 0) sourcesOk += 1;
+    const detailedRes = store.shDetailedIds ? await store.shDetailedIds() : ok(new Set<string>());
+    if (!detailedRes.ok) fail(detailedRes.error);
+    const shDetailed = detailedRes.ok ? detailedRes.value : new Set<string>();
+    for (const item of pickShForDetail([...shItems.values()], shDetailed, opts.shDetailBudget ?? 8, opts.now)) {
+      if (opts.boardDeadline !== undefined && clock() > opts.boardDeadline) break;
+      const res = await board.getText('sh_detail', { seq: item.seq });
+      if (!res.ok) {
+        fail({ ...res.error, message: `sh-${item.seq}: ${res.error.message}` });
+        continue;
+      }
+      shDetails.set(item.seq, parseShDetail(res.value));
+      stats.sh_detailed += 1;
+    }
+  }
+  const shNotices = [...shItems.values()].map((item) => normalizeSh(item, shDetails.get(item.seq) ?? null));
+  stats.sh_items = shNotices.length;
+
+  // 8. 합치고 저장
+  const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices, ...ghNotices, ...shNotices];
   stats.notices = notices.length;
   const save = async (notice: NoticePayload) => {
     const res = await store.upsert({ ...notice, content_hash: await contentHash(notice) });

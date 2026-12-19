@@ -80,7 +80,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
 - [ ] M2 운영 배포: `db push`·`functions deploy ingest`·Vault 비밀 등록 **(사용자 확인 후)**
 - [ ] M2 분양(05) 공급정보 금액 필드 실측 → `sale_price` 채우기
 - [ ] M5b 목록에서 정정된 원공고 숨기기 (`previous_notice_id`로 참조되는 공고)
-- [ ] M2b-1 SH 게시판 robots.txt·약관 검토 → 2026-12-19 사이트 응답 없음(시간 초과·502), **재확인 필요** ([board-review.md](board-review.md))
+- [x] M2b-1 SH 게시판 검토 → 2026-12-19 오후 재확인: 모집공고 게시판 경로는 `*`에 허용, AI 크롤러만 전체 차단 → 2026-12-19 사용자 승인("네, 만들어줘") ([board-review.md](board-review.md))
 - [x] M2b-2 GH 게시판 검토 → 본사 gh.or.kr은 `Disallow: /`, **청약·임대센터 apply.gh.or.kr은 `Allow: /*` → 수집 가능** ([board-review.md](board-review.md))
 - [x] M2b-3 서울 청년안심주택 검토 → robots.txt 없음, 금지 문구 없음, 서버 렌더링 목록에 청약신청일 있음 → **승인 시 저빈도 수집 가능** ([board-review.md](board-review.md))
 - [x] M2b-4 기관별 수집 허용 여부 승인 **(사용자)** → 2026-12-19 "zip9home 에 있는 공고 수집 로직 분석하고 거기서 모자란 부분 있으면 보완해서 쓰자" (zip9home 출처 사용)
@@ -88,8 +88,8 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [x] 청약홈 분양정보 API (공공지원민간임대·민간임대, 공식 API)
   - [x] 서울 청년안심주택 soco 목록 JSON
   - [x] GH 청약·임대센터 (apply.gh.or.kr sr7150·sr7155, 상세 공급일정·주택형·접수처)
-  - [ ] SH 모집공고 (i-sh.co.kr, 사이트 응답 확인 후)
-  - [ ] iH 공지사항 임대 모집 (ih.co.kr, 첨부 PDF 글자 추출)
+  - [x] SH 모집공고 (i-sh.co.kr m_247 목록 2쪽 + 상세 회차당 8건: 접수·서류·발표·계약 일정, 공급 호수, 문의처, 첨부 링크)
+  - [ ] iH 공지사항 임대 모집 (ih.co.kr 일반임대, 일정은 첨부 PDF에만 → PDF 글자 추출 필요, **사용자 승인 후**)
   - [ ] 롯데 엘리스 민간임대 (이미지 공고 → OCR 필요, Edge Function 밖 실행 방법 결정 필요)
   - [ ] 청약홈 ↔ 청년안심주택 중복 공고 합치기
 - [ ] M2b-6 기관별 수집률 4주 측정 → 보고

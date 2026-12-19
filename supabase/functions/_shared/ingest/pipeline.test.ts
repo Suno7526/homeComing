@@ -19,6 +19,8 @@ const ghHtml: Record<string, string> = {
   gh_sr7155_list: loadTextFixture('gh-sr7155-list.html'),
   gh_sr7150_detail: loadTextFixture('gh-detail-931.html'),
   gh_sr7155_detail: loadTextFixture('gh-detail-855.html'),
+  sh_list: loadTextFixture('sh-list.html'),
+  sh_detail: loadTextFixture('sh-detail-314821.html'),
 };
 const emptyMyhome = { response: { header: { resultCode: '03' }, body: {} } };
 const emptyLh = [{ dsSch: [{}] }, { dsList: [], resHeader: [{ SS_CODE: 'Y' }] }];
@@ -232,8 +234,52 @@ describe('GH 단계', () => {
     const board = fakeClient();
     const store = { ...fakeStore(), ghDetailedIds: async () => ok(new Set(['sr7155-855'])) };
     await runIngest(fakeClient(), store, () => {}, { ...opts, boardClient: board, ghPages: 1, ghDetailBudget: 100 });
-    const details = board.log.filter((c) => c.endpoint.endsWith('_detail')).map((c) => c.params.pbancNo);
+    const details = board.log.filter((c) => c.endpoint.startsWith('gh_') && c.endpoint.endsWith('_detail')).map((c) => c.params.pbancNo);
     expect(details).not.toContain('855');
     expect(details).toHaveLength(19);
+  });
+});
+
+describe('SH 단계', () => {
+  it('모집공고만 남기고, 같은 쪽이 되풀이되면 멈추고, 상세는 상한까지만', async () => {
+    const board = fakeClient();
+    const store = fakeStore();
+    const { stats } = await runIngest(fakeClient(), store, () => {}, { ...opts, boardClient: board, shPages: 3, shDetailBudget: 2 });
+    const lists = board.log.filter((c) => c.endpoint === 'sh_list');
+    expect(lists.map((c) => c.params.page)).toEqual(['1', '2']);
+    expect(lists[0]?.params).toMatchObject({ isRecrnoti: 'Y' });
+    // 10건 중 "당첨자 및 예비자 발표"·"(일정 변경) … 일정 변경 공고"는 빠진다
+    expect(stats.sh_items).toBe(8);
+    expect(stats.sh_detailed).toBe(2);
+    const sh = store.saved.filter((n) => n.source === 'sh');
+    expect(sh).toHaveLength(8);
+    expect(sh.some((n) => /당첨자/.test(n.title))).toBe(false);
+    expect(sh.filter((n) => n.providers.includes('sh_detail'))).toHaveLength(2);
+    // 상세는 최근 게시 순
+    expect(board.log.filter((c) => c.endpoint === 'sh_detail').map((c) => c.params.seq)).toEqual(['314821', '314144']);
+  });
+
+  it('이미 상세가 있는 지난 공고는 다시 읽지 않는다', async () => {
+    const board = fakeClient();
+    const store = { ...fakeStore(), shDetailedIds: async () => ok(new Set(['312005', '314821'])) };
+    await runIngest(fakeClient(), store, () => {}, { ...opts, boardClient: board, shPages: 1, shDetailBudget: 100 });
+    const seqs = board.log.filter((c) => c.endpoint === 'sh_detail').map((c) => c.params.seq);
+    expect(seqs).not.toContain('312005');
+    expect(seqs).toHaveLength(7);
+  });
+
+  it('목록이 막혀도 나머지는 저장하고 partial', async () => {
+    const store = fakeStore();
+    const { status, stats } = await runIngest(fakeClient(), store, () => {}, { ...opts, boardClient: fakeClient({ sh_list: true }) });
+    expect(status).toBe('partial');
+    expect(stats.sh_items).toBe(0);
+    expect(store.saved.some((n) => n.source === 'gh')).toBe(true);
+  });
+
+  it('목록 표를 못 읽으면 parse 오류', async () => {
+    const board = fakeClient();
+    board.postText = async (endpoint) => ok(endpoint === 'sh_list' ? '<html>점검 중</html>' : '');
+    const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, { ...opts, boardClient: board });
+    expect(stats.errors.some((e) => e.source === 'sh_list' && e.code === 'parse')).toBe(true);
   });
 });

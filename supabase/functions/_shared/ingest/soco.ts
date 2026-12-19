@@ -37,12 +37,22 @@ export function parseSocoList(json: unknown): Result<{ items: SocoItem[]; totalP
 }
 
 /** gubunCd → 자치구. 가나다순 번호 (zip9home에서 559건 대조로 확인) */
-const GU = ['강남구', '강동구', '강북구', '강서구', '관악구', '광진구', '구로구', '금천구', '노원구', '도봉구', '동대문구', '동작구', '마포구',
+export const SEOUL_GU = ['강남구', '강동구', '강북구', '강서구', '관악구', '광진구', '구로구', '금천구', '노원구', '도봉구', '동대문구', '동작구', '마포구',
   '서대문구', '서초구', '성동구', '성북구', '송파구', '양천구', '영등포구', '용산구', '은평구', '종로구', '중구', '중랑구'];
 
 export function guFromCode(code: unknown): string | null {
   const n = Number(cleanText(code));
-  return Number.isInteger(n) && n >= 1 && n <= GU.length ? (GU[n - 1] as string) : null;
+  return Number.isInteger(n) && n >= 1 && n <= SEOUL_GU.length ? (SEOUL_GU[n - 1] as string) : null;
+}
+
+/** 글에 처음 나오는 서울 자치구 ("동작구 신혼부부…" → 동작구). 앞뒤가 한글이 아닐 때만 ("중구청"·"중구분" 오인 방지) */
+export function seoulGuIn(text: string): string | null {
+  let best: { gu: string; at: number } | null = null;
+  for (const gu of SEOUL_GU) {
+    const m = new RegExp(`(?<![가-힣])${gu}(?![가-힣])`).exec(text);
+    if (m && (!best || m.index < best.at)) best = { gu, at: m.index };
+  }
+  return best?.gu ?? null;
 }
 
 const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", lsquo: '‘', rsquo: '’', middot: '·' };
@@ -118,6 +128,11 @@ export function parseSocoRange(value: string): SocoRange | null {
       if (Number.isNaN(y)) return start ? { start, end: null } : null;
       let date = isoDate(y, Number(e[2]), Number(e[3]));
       if (date && !e[1] && start && date < start.date) date = isoDate((y += 1), Number(e[2]), Number(e[3]));
+      // 원문 연도 오기 ("2026. 11. 30. ~ 2025. 12. 04."): 시작 연도로, 그래도 앞이면 다음 해로
+      if (date && e[1] && start && date < start.date) {
+        date = isoDate(baseYear, Number(e[2]), Number(e[3]));
+        if (date && date < start.date) date = isoDate(baseYear + 1, Number(e[2]), Number(e[3]));
+      }
       if (date) {
         // "~ 01. 04. (월) 10:00 ~ 16:00": 기간 뒤의 시각 쌍은 매일 운영 시간이다 → 시작 10:00, 끝 16:00
         const daily = e[4] ? /^\s*~\s*(\d{1,2}:\d{2})/.exec(rest.slice(e[0].length)) : null;

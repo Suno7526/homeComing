@@ -1,17 +1,17 @@
 # Graph Report - homeComing  (2026-12-19)
 
 ## Corpus Check
-- 99 files · ~67,121 words
+- 103 files · ~141,274 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 4, .css 2, .example 1)
 
 ## Summary
-- 620 nodes · 1247 edges · 53 communities (33 shown, 20 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 9 edges (avg confidence: 0.86)
+- 649 nodes · 1356 edges · 51 communities (32 shown, 19 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 10 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a115ed1e`
+- Built from commit: `1b3b658a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,7 +20,7 @@
 - pipeline.ts
 - Claude Code 입력용 프롬프트 — 공공주택 공고 추천·알림 앱
 - lh.ts
-- probe-apis.mjs
+- merge.test.ts
 - src/theme.ts
 - expo
 - 데이터 소스 명세
@@ -29,12 +29,12 @@
 - reset-project.js
 - mobile/package.json
 - DESIGN.md: 디자인 원칙과 토큰
-- types.ts
+- merge.ts
 - compilerOptions
 - reco/package.json
 - shared/package.json
 - compilerOptions
-- animated-icon.web.tsx
+- expo-constants@~58.0.16
 - mobile/tsconfig.json
 - scripts
 - Welcome to your Expo app 👋
@@ -47,15 +47,15 @@
 - expo-font@~58.0.12
 - expo-glass-effect@~58.0.6
 - expo-linking@~58.0.17
-- soco.ts
+- sh.ts
 - expo-status-bar@~58.0.6
 - expo-system-ui@~58.0.7
 - @expo/ui@~58.2.0
 - @homecoming/shared@*
-- react-native-web@~0.21.4
+- expo-web-browser
 - 구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림)
 - react-native-screens@~4.31.0
-- react-native-worklets
+- react-native-gesture-handler@~3.3.0
 - .claude/CLAUDE.md
 - supabase/README.md
 - M2b 기관 게시판 수집 검토 (2026-12-19)
@@ -64,20 +64,18 @@
 - 벤치마크: public-home.com (공공주택알리미)
 - zip9home 수집 로직 분석과 이식 (2026-12-19)
 - 프로젝트 규칙
-- @homecoming/reco@*
-- react-native-reanimated
 
 ## God Nodes (most connected - your core abstractions)
-1. `cleanText()` - 31 edges
-2. `runIngest()` - 29 edges
-3. `ok()` - 24 edges
-4. `err()` - 19 edges
-5. `parseDate()` - 18 edges
+1. `runIngest()` - 35 edges
+2. `cleanText()` - 34 edges
+3. `ok()` - 25 edges
+4. `parseDate()` - 20 edges
+5. `err()` - 20 edges
 6. `react-native` - 17 edges
 7. `normalizeLh()` - 17 edges
 8. `ThemedText()` - 16 edges
-9. `ThemedView()` - 15 edges
-10. `normalizeMyhome()` - 15 edges
+9. `inferSchedule()` - 16 edges
+10. `Result` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `구조` --references--> `ok()`  [INFERRED]
@@ -88,33 +86,33 @@
   supabase/functions/_shared/ingest/pipeline.ts → supabase/functions/_shared/ingest/applyhome.ts
 - `IngestOptions` --references--> `ApiClient`  [EXTRACTED]
   supabase/functions/_shared/ingest/pipeline.ts → supabase/functions/_shared/ingest/client.ts
-- `runIngest()` --calls--> `parseGhList()`  [EXTRACTED]
-  supabase/functions/_shared/ingest/pipeline.ts → supabase/functions/_shared/ingest/gh.ts
+- `cell()` --calls--> `htmlText()`  [EXTRACTED]
+  supabase/functions/_shared/ingest/gh.ts → supabase/functions/_shared/ingest/soco.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (53 total, 20 thin omitted)
+## Communities (51 total, 19 thin omitted)
 
 ### Community 0 - "explore.tsx"
-Cohesion: 0.09
-Nodes (48): expo-image@~58.0.19, expo-router@~58.1.1, styles, TabTwoScreen(), getDevMenuHint(), HomeScreen(), styles, TabLayout() (+40 more)
+Cohesion: 0.07
+Nodes (54): expo-router@~58.1.1, react-native-reanimated@4.7.1, styles, TabTwoScreen(), getDevMenuHint(), HomeScreen(), styles, TabLayout() (+46 more)
 
 ### Community 1 - "pipeline.ts"
 Cohesion: 0.05
-Nodes (61): ghDetailedIds(), lhDetailedPanIds(), upsert(), ApplyhomeItem, isRecord(), parseApplyhomeResponse(), ps, urbty (+53 more)
+Nodes (55): ghDetailedIds(), lhDetailedPanIds(), shDetailedIds(), upsert(), ApplyhomeItem, isRecord(), parseApplyhomeResponse(), ps (+47 more)
 
 ### Community 2 - "Claude Code 입력용 프롬프트 — 공공주택 공고 추천·알림 앱"
 Cohesion: 0.14
 Nodes (13): Claude Code 입력용 프롬프트 — 공공주택 공고 추천·알림 앱, 데이터 모델 (초안. 공식 명세를 확인한 뒤 확정), 데이터 소스 (공식 출처만), 사용할 Claude Code 도구와 역할 분담 (호환성 규칙 포함), 역할과 목표, 완료 기준, 진행 방식, (참고) 0단계: 터미널에서 미리 설치 (+5 more)
 
 ### Community 3 - "lh.ts"
-Cohesion: 0.08
-Nodes (72): ApplyhomeOp, isApplyhomeRental(), normalizeApplyhome(), toRounds(), yearMonth(), bodySubscription(), cell(), fileKind() (+64 more)
+Cohesion: 0.10
+Nodes (63): ApplyhomeOp, isApplyhomeRental(), normalizeApplyhome(), toRounds(), yearMonth(), cell(), GH_BASE, GhDetail (+55 more)
 
-### Community 4 - "probe-apis.mjs"
-Cohesion: 0.25
-Nodes (3): now, probes, results
+### Community 4 - "merge.test.ts"
+Cohesion: 0.07
+Nodes (26): now, probes, results, contentHash(), stableStringify(), lhDetailParams(), LhListItem, detail (+18 more)
 
 ### Community 5 - "src/theme.ts"
 Cohesion: 0.09
@@ -134,7 +132,7 @@ Nodes (18): devDependencies, jest@^29.7.0, ts-jest@^29.2.5, @types/jest@^29.5.14
 
 ### Community 9 - "dependencies"
 Cohesion: 0.14
-Nodes (14): dependencies, expo-constants@~58.0.16, expo-symbols@~58.0.5, expo-web-browser@~58.1.0, react@19.3.0, react-dom@19.3.0, react-native@0.88.2, react-native-gesture-handler@~3.3.0 (+6 more)
+Nodes (14): dependencies, expo-image@~58.0.19, expo-symbols@~58.0.5, @homecoming/reco@*, react@19.3.0, react-dom@19.3.0, react-native@0.88.2, react-native-safe-area-context@~5.11.1 (+6 more)
 
 ### Community 10 - "reset-project.js"
 Cohesion: 0.15
@@ -148,9 +146,9 @@ Nodes (9): devDependencies, @types/react@~19.3.0, typescript@~6.0.3, typescript,
 Cohesion: 0.17
 Nodes (12): 0. 한 줄 방향, 1. 절대 금지: 공공기관 느낌, 2. iOS 느낌을 내는 방법, 3. 토큰, 4. 핵심 화면의 시각 방향, 5. 모션 (emil 원칙의 RN 적용), 6. 문구 톤, 7. 작업 게이트 (+4 more)
 
-### Community 13 - "types.ts"
-Cohesion: 0.15
-Nodes (22): contentHash(), stableStringify(), baseTitle(), dedupe(), enrich(), fill(), isNewer(), keyOf() (+14 more)
+### Community 13 - "merge.ts"
+Cohesion: 0.36
+Nodes (11): baseTitle(), dedupe(), enrich(), fill(), isNewer(), keyOf(), linkCorrections(), mergeNotices() (+3 more)
 
 ### Community 14 - "compilerOptions"
 Cohesion: 0.17
@@ -167,10 +165,6 @@ Nodes (8): main, name, private, scripts, test, typecheck, types, version
 ### Community 17 - "compilerOptions"
 Cohesion: 0.22
 Nodes (8): compilerOptions, allowImportingTsExtensions, lib, noEmit, types, extends, include, ../../../tsconfig.base.json
-
-### Community 18 - "animated-icon.web.tsx"
-Cohesion: 0.25
-Nodes (4): glowKeyframe, keyframe, logoKeyframe, styles
 
 ### Community 19 - "mobile/tsconfig.json"
 Cohesion: 0.25
@@ -196,17 +190,17 @@ Nodes (3): extends, include, ../../tsconfig.base.json
 Cohesion: 0.50
 Nodes (3): extends, include, ../../tsconfig.base.json
 
-### Community 32 - "soco.ts"
-Cohesion: 0.18
-Nodes (19): bulletFields(), ENTITIES, GU, guFromCode(), isoDate(), isRecord(), normalizeSoco(), pad() (+11 more)
+### Community 32 - "sh.ts"
+Cohesion: 0.09
+Nodes (47): bodySubscription(), fileKind(), ghCategory(), scheduleRounds(), span(), toRound(), fieldKind(), isShRecruit() (+39 more)
 
 ### Community 38 - "구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림)"
 Cohesion: 0.18
 Nodes (11): 1. 요구사항 재정리, 2. 코드 패턴 근거, 3. 아키텍처 개요, 4. 마일스톤, 5. 위험, 6. 사용자가 해야 할 일, 7. 다음 행동, 구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림) (+3 more)
 
 ### Community 45 - "M2b 기관 게시판 수집 검토 (2026-12-19)"
-Cohesion: 0.25
-Nodes (7): GH, M2b 기관 게시판 수집 검토 (2026-12-19), SH, 기관별 상세, 서울 청년안심주택, 승인 시 수집 조건 (청년안심주택), 요약
+Cohesion: 0.22
+Nodes (8): GH, iH, M2b 기관 게시판 수집 검토 (2026-12-19), SH, 기관별 상세, 서울 청년안심주택, 승인 시 수집 조건 (청년안심주택), 요약
 
 ### Community 46 - "공공데이터 제공신청서 초안 (3건)"
 Cohesion: 0.29
@@ -230,23 +224,23 @@ Nodes (4): graphify, 디자인 (최우선), 문서, 프로젝트 규칙
 
 ## Knowledge Gaps
 - **4 isolated node(s):** `expo/tsconfig.base`, `../../tsconfig.base.json`, `../../tsconfig.base.json`, `../../../tsconfig.base.json`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 279 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **20 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 287 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **19 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ok()` connect `pipeline.ts` to `soco.ts`, `lh.ts`, `types.ts`, `공고 수집 파이프라인 (M2)`?**
-  _High betweenness centrality (0.124) - this node is a cross-community bridge._
-- **Are the 5 inferred relationships involving `runIngest()` (e.g. with `.calls()` and `.get()`) actually correct?**
-  _`runIngest()` has 5 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `ok()` connect `pipeline.ts` to `sh.ts`, `lh.ts`, `merge.test.ts`, `공고 수집 파이프라인 (M2)`?**
+  _High betweenness centrality (0.130) - this node is a cross-community bridge._
+- **Are the 6 inferred relationships involving `runIngest()` (e.g. with `.calls()` and `.get()`) actually correct?**
+  _`runIngest()` has 6 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `expo/tsconfig.base`, `../../tsconfig.base.json`, `../../tsconfig.base.json` to the rest of the system?**
   _4 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `explore.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.08624708624708624 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06982456140350878 - nodes in this community are weakly interconnected._
 - **Why does `공고 수집 파이프라인 (M2)` connect `공고 수집 파이프라인 (M2)` to `plan.md`?**
-  _High betweenness centrality (0.119) - this node is a cross-community bridge._
+  _High betweenness centrality (0.123) - this node is a cross-community bridge._
 - **Should `pipeline.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.050140056022408966 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.054340396445659606 - nodes in this community are weakly interconnected._
 - **Why does `구조` connect `공고 수집 파이프라인 (M2)` to `pipeline.ts`?**
-  _High betweenness centrality (0.117) - this node is a cross-community bridge._
+  _High betweenness centrality (0.121) - this node is a cross-community bridge._

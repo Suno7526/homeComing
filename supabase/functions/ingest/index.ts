@@ -1,7 +1,7 @@
 // 공고 수집 Edge Function. pg_cron이 4시간마다 POST로 부른다 (migrations/20261219000400_ingest_cron.sql).
 // 인증: Authorization: Bearer <service_role 키>. anon 키·앱 사용자는 부를 수 없다.
 // 요청 body(선택): detail_budget, lh_types, applyhome(false면 끔), boards(false면 게시판 끔), soco_pages(1~60),
-//   gh_pages(1~30), gh_detail_budget(0~40)
+//   gh_pages(1~30), gh_detail_budget(0~40), sh_pages(1~50), sh_detail_budget(0~40)
 // 환경 변수: DATA_GO_KR_KEY (공공데이터포털 인증키, `supabase secrets set`으로 등록), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (자동 주입)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
@@ -80,6 +80,10 @@ Deno.serve(async (req) => {
       const r = await db.rpc('ingest_gh_detailed_ids');
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
     },
+    async shDetailedIds() {
+      const r = await db.rpc('ingest_sh_detailed_ids');
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
+    },
     async upsert(notice) {
       const r = await db.rpc('ingest_upsert_notice', { p: notice });
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(r.data as UpsertStatus);
@@ -89,7 +93,7 @@ Deno.serve(async (req) => {
   try {
     const startedAt = Date.now();
     const client = createApiClient({ serviceKey: apiKey, log });
-    // 공개 게시판(청년안심주택)은 인증키 없이, 요청 사이 2초 이상·재시도 1회·식별 User-Agent로 읽는다
+    // 공개 게시판(청년안심주택·GH·SH)은 인증키 없이, 요청 사이 2초 이상·재시도 1회·식별 User-Agent로 읽는다
     const boardClient = body.boards === false
       ? undefined
       : createApiClient({
@@ -115,6 +119,9 @@ Deno.serve(async (req) => {
       // GH 청약·임대센터: 게시판별 2쪽, 상세는 회차당 10건 (요청 간격 2초 → 약 30초)
       ghPages: intIn(body.gh_pages, 1, 30, 2),
       ghDetailBudget: intIn(body.gh_detail_budget, 0, 40, 10),
+      // SH 모집공고: 2쪽, 상세는 회차당 8건 (요청 간격 2초 → 약 20초). 처음 채울 때만 sh_pages로 늘린다 (최대 50쪽)
+      shPages: intIn(body.sh_pages, 1, 50, 2),
+      shDetailBudget: intIn(body.sh_detail_budget, 0, 40, 8),
     });
     await db.from('ingest_runs').update({ status, stats, finished_at: new Date().toISOString() }).eq('id', runId);
     return json(200, { run_id: runId, status, stats });

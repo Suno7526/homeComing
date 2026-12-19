@@ -28,6 +28,13 @@ describe('parseSocoRange', () => {
   it('마감만 있는 일정', () => {
     expect(parseSocoRange('~ ‘26. 12. 27. (일) 23:00')).toEqual({ start: null, end: { date: '2026-12-27', time: '23:00' } });
   });
+  it('끝 연도를 잘못 적으면 시작 연도로 고친다', () => {
+    expect(parseSocoRange('2026. 11. 30.(월) ~ 2025. 12. 04.(금)')).toEqual({
+      start: { date: '2026-11-30', time: null },
+      end: { date: '2026-12-04', time: null },
+    });
+    expect(parseSocoRange('2026.12.28. ~ 2026.01.04.')?.end?.date).toBe('2027-01-04');
+  });
   it('네 자리 연도와 하루짜리', () => {
     expect(parseSocoRange('2026. 08. 11. (화) 10:00 ~ 2026. 08. 13.')).toEqual({
       start: { date: '2026-08-11', time: '10:00' },

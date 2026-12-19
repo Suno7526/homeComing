@@ -16,6 +16,9 @@ export const ENDPOINTS = {
   gh_sr7155_list: 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancRentHouseList.do',
   gh_sr7150_detail: 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do',
   gh_sr7155_detail: 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancDetailView.do',
+  /** SH 공고 및 공지 > 모집공고 (서버 렌더링 HTML, 인증키 없음) */
+  sh_list: 'https://www.i-sh.co.kr/main/lay2/program/S1T294C297/www/brd/m_247/list.do',
+  sh_detail: 'https://www.i-sh.co.kr/main/lay2/program/S1T294C297/www/brd/m_247/view.do',
 } as const;
 export type EndpointName = keyof typeof ENDPOINTS;
 
@@ -33,6 +36,8 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   gh_sr7155_list: null,
   gh_sr7150_detail: null,
   gh_sr7155_detail: null,
+  sh_list: null,
+  sh_detail: null,
 };
 
 /** 포털의 Encoding 키(%2B 등)를 받으면 한 번 디코드한다. URLSearchParams가 다시 인코딩한다 */

@@ -87,7 +87,7 @@ const SCHEDULE_KIND: Array<[RegExp, RoundKind, string | null]> = [
   [/계약/, 'contract', null],
 ];
 
-function toRound(kind: RoundKind, label: string | null, range: SocoRange, raw: string): Omit<RoundPayload, 'sort_order'> {
+export function toRound(kind: RoundKind, label: string | null, range: SocoRange, raw: string): Omit<RoundPayload, 'sort_order'> {
   const s = range.start;
   const e = range.end;
   return {
@@ -120,7 +120,7 @@ function scheduleRounds(html: string): Omit<RoundPayload, 'sort_order'>[] {
 type Point = { date: string; time: string | null };
 
 /** 여러 범위를 가장 이른 시작 ~ 가장 늦은 끝으로 합친다 */
-function span(ranges: SocoRange[]): SocoRange | null {
+export function span(ranges: SocoRange[]): SocoRange | null {
   const starts = ranges.map((r) => r.start).filter((p): p is Point => p !== null);
   const ends = ranges.map((r) => r.end ?? r.start).filter((p): p is Point => p !== null);
   const first = starts[0];
@@ -149,7 +149,7 @@ function bodySubscription(text: string): Omit<RoundPayload, 'sort_order'> | null
   return merged ? toRound('subscription', null, merged, segs.join(' / ')) : null;
 }
 
-function fileKind(name: string): FileKind {
+export function fileKind(name: string): FileKind {
   if (/\.pdf\b/i.test(name)) return 'pdf';
   if (/\.hwpx?\b/i.test(name)) return 'hwp';
   if (/\.(png|jpe?g|gif)\b/i.test(name)) return 'image';
@@ -276,9 +276,9 @@ export function normalizeGh(item: GhListItem, detail: GhDetail | null): NoticePa
   };
 }
 
-/** 임대센터 게시판에도 "잔여세대 일반매각"·"분양" 공고가 섞여 있다 (분양전환은 임대 쪽) */
+/** 임대센터 게시판에도 "잔여세대 일반매각"·"분양" 공고가 섞여 있다 (분양전환은 임대 쪽, 토지임대부 분양주택은 분양 쪽) */
 export function ghCategory(title: string): 'rent' | 'sale' {
-  return /매각|분양(?!\s*전환)/.test(title) && !/임대/.test(title.replace(/분양\s*전환/g, '')) ? 'sale' : 'rent';
+  return /매각|분양(?!\s*전환)/.test(title) && !/임대/.test(title.replace(/분양\s*전환|토지\s*임대부/g, '')) ? 'sale' : 'rent';
 }
 
 /** 상세를 받을 공고: 상세가 아직 없는 공고 → 접수 마감 전 공고, 각각 최근 게시 순 */
