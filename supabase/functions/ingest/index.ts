@@ -1,6 +1,7 @@
 // 공고 수집 Edge Function. pg_cron이 4시간마다 POST로 부른다 (migrations/20261219000400_ingest_cron.sql).
 // 인증: Authorization: Bearer <service_role 키>. anon 키·앱 사용자는 부를 수 없다.
-// 요청 body(선택): detail_budget, lh_types, applyhome(false면 끔), boards(false면 게시판 끔), soco_pages(1~60)
+// 요청 body(선택): detail_budget, lh_types, applyhome(false면 끔), boards(false면 게시판 끔), soco_pages(1~60),
+//   gh_pages(1~30), gh_detail_budget(0~40)
 // 환경 변수: DATA_GO_KR_KEY (공공데이터포털 인증키, `supabase secrets set`으로 등록), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (자동 주입)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
@@ -75,6 +76,10 @@ Deno.serve(async (req) => {
       const r = await db.rpc('ingest_lh_detailed_ids');
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
     },
+    async ghDetailedIds() {
+      const r = await db.rpc('ingest_gh_detailed_ids');
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
+    },
     async upsert(notice) {
       const r = await db.rpc('ingest_upsert_notice', { p: notice });
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(r.data as UpsertStatus);
@@ -100,12 +105,16 @@ Deno.serve(async (req) => {
       lhTypes: lhTypes?.length ? lhTypes : undefined,
       detailBudget: intIn(body.detail_budget, 0, 400, 120),
       detailConcurrency: 3,
-      // 호스팅 Edge Function 실행 제한(150초) 안에 저장까지 끝내도록 상세 호출은 90초에서 끊는다
-      detailDeadline: startedAt + 90_000,
+      // 호스팅 Edge Function 실행 제한(150초) 안에 저장까지 끝내도록 LH 상세는 75초, 게시판 상세는 115초에서 끊는다
+      detailDeadline: startedAt + 75_000,
+      boardDeadline: startedAt + 115_000,
       applyhome: body.applyhome !== false,
       boardClient,
       // 평소에는 최근 2쪽(20건). 처음 채울 때만 body.soco_pages로 늘린다 (최대 60쪽)
       socoPages: intIn(body.soco_pages, 1, 60, 2),
+      // GH 청약·임대센터: 게시판별 2쪽, 상세는 회차당 10건 (요청 간격 2초 → 약 30초)
+      ghPages: intIn(body.gh_pages, 1, 30, 2),
+      ghDetailBudget: intIn(body.gh_detail_budget, 0, 40, 10),
     });
     await db.from('ingest_runs').update({ status, stats, finished_at: new Date().toISOString() }).eq('id', runId);
     return json(200, { run_id: runId, status, stats });

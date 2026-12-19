@@ -5,3 +5,7 @@ import { join } from 'node:path';
 export function loadFixture<T = unknown>(name: string): T {
   return JSON.parse(readFileSync(join(__dirname, '..', '..', '..', '..', 'fixtures', `${name}.json`), 'utf8')) as T;
 }
+
+export function loadTextFixture(file: string): string {
+  return readFileSync(join(__dirname, '..', '..', '..', '..', 'fixtures', file), 'utf8');
+}

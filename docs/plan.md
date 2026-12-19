@@ -87,7 +87,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
 - [ ] M2b-5 승인된 기관 어댑터 구현 (저빈도·캐시·실패 격리) — [zip9home-review.md](zip9home-review.md)
   - [x] 청약홈 분양정보 API (공공지원민간임대·민간임대, 공식 API)
   - [x] 서울 청년안심주택 soco 목록 JSON
-  - [ ] GH 청약·임대센터 (apply.gh.or.kr sr7150·sr7155, 상세 안내문에서 접수기간)
+  - [x] GH 청약·임대센터 (apply.gh.or.kr sr7150·sr7155, 상세 공급일정·주택형·접수처)
   - [ ] SH 모집공고 (i-sh.co.kr, 사이트 응답 확인 후)
   - [ ] iH 공지사항 임대 모집 (ih.co.kr, 첨부 PDF 글자 추출)
   - [ ] 롯데 엘리스 민간임대 (이미지 공고 → OCR 필요, Edge Function 밖 실행 방법 결정 필요)

@@ -6,6 +6,7 @@ export * from './myhome.ts';
 export * from './lh.ts';
 export * from './applyhome.ts';
 export * from './soco.ts';
+export * from './gh.ts';
 export * from './merge.ts';
 export * from './hash.ts';
 export * from './pipeline.ts';

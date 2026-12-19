@@ -11,6 +11,11 @@ export const ENDPOINTS = {
   applyhome_urbty: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getUrbtyOfctlLttotPblancDetail',
   /** 서울 청년안심주택 모집공고 목록 (POST 폼, 인증키 없음) */
   soco_list: 'https://soco.seoul.go.kr/youth/pgm/home/yohome/bbsListJson.json',
+  /** GH 청약·임대센터 (서버 렌더링 HTML, 인증키 없음) */
+  gh_sr7150_list: 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do',
+  gh_sr7155_list: 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancRentHouseList.do',
+  gh_sr7150_detail: 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancDetailView.do',
+  gh_sr7155_detail: 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancDetailView.do',
 } as const;
 export type EndpointName = keyof typeof ENDPOINTS;
 
@@ -24,6 +29,10 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   applyhome_public_support: 'serviceKey',
   applyhome_urbty: 'serviceKey',
   soco_list: null,
+  gh_sr7150_list: null,
+  gh_sr7155_list: null,
+  gh_sr7150_detail: null,
+  gh_sr7155_detail: null,
 };
 
 /** 포털의 Encoding 키(%2B 등)를 받으면 한 번 디코드한다. URLSearchParams가 다시 인코딩한다 */
@@ -49,6 +58,9 @@ export interface ApiClient {
   get(endpoint: EndpointName, params: Record<string, string>): Promise<Result<unknown>>;
   /** application/x-www-form-urlencoded POST */
   post(endpoint: EndpointName, form: Record<string, string>): Promise<Result<unknown>>;
+  /** HTML 게시판용: 본문을 문자열 그대로 */
+  getText(endpoint: EndpointName, params: Record<string, string>): Promise<Result<string>>;
+  postText(endpoint: EndpointName, form: Record<string, string>): Promise<Result<string>>;
   calls(): number;
 }
 
@@ -76,6 +88,7 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
     endpoint: EndpointName,
     params: Record<string, string>,
     method: 'GET' | 'POST',
+    as: 'json' | 'text' = 'json',
   ): Promise<Result<unknown> & { retry?: boolean }> {
     // 동시에 여러 호출이 와도 시작 시각이 minInterval 간격이 되도록 자리를 먼저 잡는다
     const slot = Math.max(now(), last + minInterval);
@@ -88,7 +101,7 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
     const query = new URLSearchParams(keyParam ? { [keyParam]: key, ...(method === 'GET' ? params : {}) } : method === 'GET' ? params : {});
     const qs = query.toString();
     const url = qs ? `${ENDPOINTS[endpoint]}?${qs}` : ENDPOINTS[endpoint];
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = { Accept: as === 'json' ? 'application/json' : 'text/html' };
     if (opts.userAgent) headers['User-Agent'] = opts.userAgent;
     if (method === 'POST') headers['Content-Type'] = 'application/x-www-form-urlencoded';
     const controller = new AbortController();
@@ -106,6 +119,7 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
       if (!res.ok) {
         return { ...err({ code: 'http', source: endpoint, status: res.status, message: `HTTP ${res.status}` }), retry: retryable(res.status) };
       }
+      if (as === 'text') return ok(text);
       try {
         return ok(JSON.parse(text) as unknown);
       } catch {
@@ -120,10 +134,15 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
     }
   }
 
-  async function call(endpoint: EndpointName, params: Record<string, string>, method: 'GET' | 'POST'): Promise<Result<unknown>> {
+  async function call(
+    endpoint: EndpointName,
+    params: Record<string, string>,
+    method: 'GET' | 'POST',
+    as: 'json' | 'text' = 'json',
+  ): Promise<Result<unknown>> {
     let attempt = 0;
     for (;;) {
-      const r = await once(endpoint, params, method);
+      const r = await once(endpoint, params, method, as);
       if (r.ok || !r.retry || attempt >= retries) {
         if (r.ok) return ok(r.value);
         return err(r.error);
@@ -136,6 +155,8 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
   return {
     get: (endpoint, params) => call(endpoint, params, 'GET'),
     post: (endpoint, form) => call(endpoint, form, 'POST'),
+    getText: (endpoint, params) => call(endpoint, params, 'GET', 'text') as Promise<Result<string>>,
+    postText: (endpoint, form) => call(endpoint, form, 'POST', 'text') as Promise<Result<string>>,
     calls: () => count,
   };
 }

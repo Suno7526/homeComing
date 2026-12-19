@@ -6,14 +6,17 @@ import type { ApiClient } from './client.ts';
 import { contentHash } from './hash.ts';
 import { lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhBlocks, type LhListItem } from './lh.ts';
 import { mergeNotices } from './merge.ts';
+import { GH_BOARDS, normalizeGh, parseGhDetail, parseGhList, pickGhForDetail, type GhBoard, type GhDetail, type GhListItem } from './gh.ts';
 import { normalizeMyhome, parseMyhomeResponse, type MyhomeItem } from './myhome.ts';
 import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
-import type { IngestError, Logger, NoticeCategory, NoticePayload, Result, UpsertStatus } from './types.ts';
+import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
 export interface IngestStore {
   /** 이미 LH 상세까지 저장된 공고의 PAN_ID */
   lhDetailedPanIds(): Promise<Result<Set<string>>>;
   upsert(notice: NoticePayload & { content_hash: string }): Promise<Result<UpsertStatus>>;
+  /** 이미 GH 상세까지 저장된 공고 키(sr7150-931 꼴). 없으면 모두 미상세로 본다 */
+  ghDetailedIds?(): Promise<Result<Set<string>>>;
 }
 
 export interface IngestOptions {
@@ -39,6 +42,12 @@ export interface IngestOptions {
   boardClient?: ApiClient;
   /** 청년안심주택 목록을 몇 쪽까지 읽을지 (1쪽 10건, 기본 2) */
   socoPages?: number;
+  /** GH 게시판별로 몇 쪽까지 읽을지 (1쪽 10건, 기본 2) */
+  ghPages?: number;
+  /** GH 상세 페이지를 회차당 몇 건까지 읽을지 (기본 10) */
+  ghDetailBudget?: number;
+  /** 이 시각(epoch ms)이 지나면 남은 게시판 상세는 다음 회차로 미룬다 */
+  boardDeadline?: number;
 }
 
 export interface IngestStats {
@@ -48,6 +57,8 @@ export interface IngestStats {
   lh_detailed: number;
   applyhome_items: number;
   soco_items: number;
+  gh_items: number;
+  gh_detailed: number;
   /** 예산·시간이 모자라 다음 회차로 미룬 상세 */
   detail_deferred: number;
   notices: number;
@@ -123,6 +134,8 @@ export async function runIngest(
     lh_detailed: 0,
     applyhome_items: 0,
     soco_items: 0,
+    gh_items: 0,
+    gh_detailed: 0,
     detail_deferred: 0,
     notices: 0,
     inserted: 0,
@@ -267,8 +280,54 @@ export async function runIngest(
   const socoNotices = normalizeSoco(socoItems);
   stats.soco_items = socoNotices.length;
 
-  // 6. 합치고 저장
-  const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices];
+  // 6. GH 청약·임대센터: 게시판 둘의 최근 몇 쪽 + 상세(회차당 상한)
+  const ghItems = new Map<string, GhListItem>();
+  const ghDetails = new Map<string, GhDetail>();
+  if (opts.boardClient) {
+    const board = opts.boardClient;
+    for (const b of Object.keys(GH_BOARDS) as GhBoard[]) {
+      sourcesTried += 1;
+      let failed = false;
+      let prevFirst: string | null = null;
+      for (let page = 1; page <= Math.max(1, opts.ghPages ?? 2); page += 1) {
+        const res = await board.postText(`gh_${b}_list`, { pageIndex: String(page), currentPage: String(page), page: String(page) });
+        if (!res.ok) {
+          fail(res.error);
+          failed = true;
+          break;
+        }
+        const rows = parseGhList(res.value, b);
+        if (rows.length === 0 && page === 1) {
+          fail({ code: 'parse', source: `gh_${b}_list`, message: '목록 표를 읽지 못했다 (형식 변경?)' });
+          failed = true;
+          break;
+        }
+        // 끝 쪽을 넘으면 같은 쪽이 되풀이된다
+        if (rows.length === 0 || rows[0]?.pbancNo === prevFirst) break;
+        prevFirst = rows[0]?.pbancNo ?? null;
+        for (const r of rows) if (!ghItems.has(`${r.board}-${r.pbancNo}`)) ghItems.set(`${r.board}-${r.pbancNo}`, r);
+      }
+      if (!failed) sourcesOk += 1;
+    }
+    const detailedRes = store.ghDetailedIds ? await store.ghDetailedIds() : ok(new Set<string>());
+    if (!detailedRes.ok) fail(detailedRes.error);
+    const ghDetailed = detailedRes.ok ? detailedRes.value : new Set<string>();
+    for (const item of pickGhForDetail([...ghItems.values()], ghDetailed, opts.ghDetailBudget ?? 10)) {
+      if (opts.boardDeadline !== undefined && clock() > opts.boardDeadline) break;
+      const res = await board.getText(`gh_${item.board}_detail`, { pbancNo: item.pbancNo, ...(item.kndCd ? { pbancKndCd: item.kndCd } : {}) });
+      if (!res.ok) {
+        fail({ ...res.error, message: `${item.board}-${item.pbancNo}: ${res.error.message}` });
+        continue;
+      }
+      ghDetails.set(`${item.board}-${item.pbancNo}`, parseGhDetail(res.value));
+      stats.gh_detailed += 1;
+    }
+  }
+  const ghNotices = [...ghItems.entries()].map(([key, item]) => normalizeGh(item, ghDetails.get(key) ?? null));
+  stats.gh_items = ghNotices.length;
+
+  // 7. 합치고 저장
+  const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices, ...ghNotices];
   stats.notices = notices.length;
   const save = async (notice: NoticePayload) => {
     const res = await store.upsert({ ...notice, content_hash: await contentHash(notice) });

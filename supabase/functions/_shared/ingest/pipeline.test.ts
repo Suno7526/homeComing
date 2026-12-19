@@ -1,10 +1,10 @@
 import type { ApiClient, EndpointName } from './client.ts';
 import { lhWindow, myhomeWindow, pickForDetail, runIngest, type IngestStore } from './pipeline.ts';
 import type { LhListItem } from './lh.ts';
-import { loadFixture } from './testing.ts';
+import { loadFixture, loadTextFixture } from './testing.ts';
 import { err, ok, type LogEvent, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
-const fixtures = {
+const fixtures: Record<string, unknown> = {
   myhome_rent: loadFixture('myhome-rent'),
   myhome_sale: loadFixture('myhome-sale'),
   lh_list: loadFixture('lh-list'),
@@ -13,6 +13,12 @@ const fixtures = {
   applyhome_public_support: loadFixture('applyhome-public-support'),
   applyhome_urbty: loadFixture('applyhome-urbty'),
   soco_list: loadFixture('soco-list'),
+};
+const ghHtml: Record<string, string> = {
+  gh_sr7150_list: loadTextFixture('gh-sr7150-list.html'),
+  gh_sr7155_list: loadTextFixture('gh-sr7155-list.html'),
+  gh_sr7150_detail: loadTextFixture('gh-detail-931.html'),
+  gh_sr7155_detail: loadTextFixture('gh-detail-855.html'),
 };
 const emptyMyhome = { response: { header: { resultCode: '03' }, body: {} } };
 const emptyLh = [{ dsSch: [{}] }, { dsList: [], resHeader: [{ SS_CODE: 'Y' }] }];
@@ -30,12 +36,23 @@ function fakeClient(fail: Partial<Record<EndpointName, true>> = {}): ApiClient &
       if (endpoint.startsWith('myhome')) return ok(params.pageNo === '1' ? fixtures[endpoint] : emptyMyhome);
       if (endpoint === 'lh_list') return ok(params.UPP_AIS_TP_CD === '06' && params.PAGE === '1' ? fixtures.lh_list : emptyLh);
       if (endpoint.startsWith('applyhome')) return ok(params.page === '1' ? fixtures[endpoint] : { totalCount: 0, data: [] });
-      return ok(fixtures[endpoint]);
+      return ok(fixtures[endpoint as keyof typeof fixtures]);
     },
     async post(endpoint, form): Promise<Result<unknown>> {
       log.push({ endpoint, params: form });
       if (fail[endpoint]) return err({ code: 'http', source: endpoint, status: 403, message: 'HTTP 403' });
-      return ok(fixtures[endpoint]);
+      return ok(fixtures[endpoint as keyof typeof fixtures]);
+    },
+    async getText(endpoint, params): Promise<Result<string>> {
+      log.push({ endpoint, params });
+      if (fail[endpoint]) return err({ code: 'http', source: endpoint, status: 500, message: 'HTTP 500' });
+      return ok(ghHtml[endpoint] ?? '');
+    },
+    async postText(endpoint, form): Promise<Result<string>> {
+      log.push({ endpoint, params: form });
+      if (fail[endpoint]) return err({ code: 'http', source: endpoint, status: 500, message: 'HTTP 500' });
+      // 2쪽 이후는 1쪽이 되풀이된다 (실제 GH 동작)
+      return ok(ghHtml[endpoint] ?? '');
     },
   };
 }
@@ -164,7 +181,7 @@ describe('청약홈·청년안심주택 단계', () => {
     const { status, stats } = await runIngest(client, store, () => {}, { ...opts, applyhome: true, boardClient: board, socoPages: 2 });
     expect(status).toBe('ok');
     expect(client.log.filter((c) => c.endpoint.startsWith('applyhome')).map((c) => c.params.page)).toEqual(['1', '2', '1', '2']); // 2쪽은 빈 응답
-    expect(board.log.map((c) => c.params.pageIndex)).toEqual(['1', '2']);
+    expect(board.log.filter((c) => c.endpoint === 'soco_list').map((c) => c.params.pageIndex)).toEqual(['1', '2']);
     expect(stats.applyhome_items).toBeGreaterThan(0);
     expect(stats.soco_items).toBe(10); // 같은 쪽을 두 번 받아도 boardId로 한 번만
     const sources = new Set(store.saved.map((n) => n.source));
@@ -185,5 +202,38 @@ describe('청약홈·청년안심주택 단계', () => {
   it('boardClient가 없으면 게시판을 읽지 않는다', async () => {
     const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, opts);
     expect(stats.soco_items).toBe(0);
+  });
+});
+
+describe('GH 단계', () => {
+  it('게시판 둘을 읽고, 같은 쪽이 되풀이되면 멈추고, 상세는 상한까지만', async () => {
+    const board = fakeClient();
+    const store = fakeStore();
+    const { stats } = await runIngest(fakeClient(), store, () => {}, { ...opts, boardClient: board, ghPages: 3, ghDetailBudget: 3 });
+    const lists = board.log.filter((c) => c.endpoint.startsWith('gh_') && c.endpoint.endsWith('_list'));
+    expect(lists.map((c) => `${c.endpoint}:${c.params.pageIndex}`)).toEqual([
+      'gh_sr7150_list:1', 'gh_sr7150_list:2', 'gh_sr7155_list:1', 'gh_sr7155_list:2',
+    ]);
+    expect(stats.gh_items).toBe(20);
+    expect(stats.gh_detailed).toBe(3);
+    const gh = store.saved.filter((n) => n.source === 'gh');
+    expect(gh).toHaveLength(20);
+    expect(gh.filter((n) => n.providers.includes('gh_detail'))).toHaveLength(3);
+  });
+
+  it('게시판 시간 상한이 지나면 GH 상세를 미룬다', async () => {
+    const board = fakeClient();
+    const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, { ...opts, boardClient: board, ghPages: 1, boardDeadline: 0, clock: () => 1 });
+    expect(stats.gh_items).toBe(20);
+    expect(stats.gh_detailed).toBe(0);
+  });
+
+  it('이미 상세가 있는 마감 공고는 다시 읽지 않는다', async () => {
+    const board = fakeClient();
+    const store = { ...fakeStore(), ghDetailedIds: async () => ok(new Set(['sr7155-855'])) };
+    await runIngest(fakeClient(), store, () => {}, { ...opts, boardClient: board, ghPages: 1, ghDetailBudget: 100 });
+    const details = board.log.filter((c) => c.endpoint.endsWith('_detail')).map((c) => c.params.pbancNo);
+    expect(details).not.toContain('855');
+    expect(details).toHaveLength(19);
   });
 });
