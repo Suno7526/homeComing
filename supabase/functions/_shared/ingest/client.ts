@@ -7,16 +7,23 @@ export const ENDPOINTS = {
   lh_list: 'https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1',
   lh_detail: 'https://apis.data.go.kr/B552555/lhLeaseNoticeDtlInfo1/getLeaseNoticeDtlInfo1',
   lh_supply: 'https://apis.data.go.kr/B552555/lhLeaseNoticeSplInfo1/getLeaseNoticeSplInfo1',
+  applyhome_public_support: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getPblPvtRentLttotPblancDetail',
+  applyhome_urbty: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getUrbtyOfctlLttotPblancDetail',
+  /** 서울 청년안심주택 모집공고 목록 (POST 폼, 인증키 없음) */
+  soco_list: 'https://soco.seoul.go.kr/youth/pgm/home/yohome/bbsListJson.json',
 } as const;
 export type EndpointName = keyof typeof ENDPOINTS;
 
-/** LH 목록 API만 파라미터 이름이 ServiceKey(대문자)다 */
-const KEY_PARAM: Record<EndpointName, string> = {
+/** LH 목록 API만 파라미터 이름이 ServiceKey(대문자)다. null은 인증키를 붙이지 않는 공개 게시판 */
+const KEY_PARAM: Record<EndpointName, string | null> = {
   myhome_rent: 'serviceKey',
   myhome_sale: 'serviceKey',
   lh_list: 'ServiceKey',
   lh_detail: 'serviceKey',
   lh_supply: 'serviceKey',
+  applyhome_public_support: 'serviceKey',
+  applyhome_urbty: 'serviceKey',
+  soco_list: null,
 };
 
 /** 포털의 Encoding 키(%2B 등)를 받으면 한 번 디코드한다. URLSearchParams가 다시 인코딩한다 */
@@ -33,11 +40,15 @@ export interface ApiClientOptions {
   timeoutMs?: number;
   retries?: number;
   minIntervalMs?: number;
+  /** 게시판 운영자가 누구의 요청인지 알 수 있게 붙이는 식별 문자열 */
+  userAgent?: string;
   log?: Logger;
 }
 
 export interface ApiClient {
   get(endpoint: EndpointName, params: Record<string, string>): Promise<Result<unknown>>;
+  /** application/x-www-form-urlencoded POST */
+  post(endpoint: EndpointName, form: Record<string, string>): Promise<Result<unknown>>;
   calls(): number;
 }
 
@@ -61,7 +72,11 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
   let count = 0;
   let last = 0;
 
-  async function once(endpoint: EndpointName, params: Record<string, string>): Promise<Result<unknown> & { retry?: boolean }> {
+  async function once(
+    endpoint: EndpointName,
+    params: Record<string, string>,
+    method: 'GET' | 'POST',
+  ): Promise<Result<unknown> & { retry?: boolean }> {
     // 동시에 여러 호출이 와도 시작 시각이 minInterval 간격이 되도록 자리를 먼저 잡는다
     const slot = Math.max(now(), last + minInterval);
     last = slot;
@@ -69,12 +84,23 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
     if (wait > 0) await sleep(wait);
     count += 1;
 
-    const url = `${ENDPOINTS[endpoint]}?${new URLSearchParams({ [KEY_PARAM[endpoint]]: key, ...params })}`;
+    const keyParam = KEY_PARAM[endpoint];
+    const query = new URLSearchParams(keyParam ? { [keyParam]: key, ...(method === 'GET' ? params : {}) } : method === 'GET' ? params : {});
+    const qs = query.toString();
+    const url = qs ? `${ENDPOINTS[endpoint]}?${qs}` : ENDPOINTS[endpoint];
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (opts.userAgent) headers['User-Agent'] = opts.userAgent;
+    if (method === 'POST') headers['Content-Type'] = 'application/x-www-form-urlencoded';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const started = now();
     try {
-      const res = await doFetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      const res = await doFetch(url, {
+        method,
+        signal: controller.signal,
+        headers,
+        ...(method === 'POST' ? { body: new URLSearchParams(params).toString() } : {}),
+      });
       const text = await res.text();
       log({ level: res.ok ? 'info' : 'warn', event: 'api_call', endpoint, status: res.status, ms: now() - started });
       if (!res.ok) {
@@ -94,19 +120,22 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
     }
   }
 
-  return {
-    async get(endpoint, params) {
-      let attempt = 0;
-      for (;;) {
-        const r = await once(endpoint, params);
-        if (r.ok || !r.retry || attempt >= retries) {
-          if (r.ok) return ok(r.value);
-          return err(r.error);
-        }
-        attempt += 1;
-        await sleep(500 * 2 ** (attempt - 1));
+  async function call(endpoint: EndpointName, params: Record<string, string>, method: 'GET' | 'POST'): Promise<Result<unknown>> {
+    let attempt = 0;
+    for (;;) {
+      const r = await once(endpoint, params, method);
+      if (r.ok || !r.retry || attempt >= retries) {
+        if (r.ok) return ok(r.value);
+        return err(r.error);
       }
-    },
+      attempt += 1;
+      await sleep(500 * 2 ** (attempt - 1));
+    }
+  }
+
+  return {
+    get: (endpoint, params) => call(endpoint, params, 'GET'),
+    post: (endpoint, form) => call(endpoint, form, 'POST'),
     calls: () => count,
   };
 }

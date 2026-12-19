@@ -1,10 +1,13 @@
-// 수집 한 회차: 마이홈(임대·분양) + LH 목록 → LH 상세·공급(호출 예산 안에서) → 합치기 → 저장.
+// 수집 한 회차: 마이홈(임대·분양) + LH 목록 → LH 상세·공급(호출 예산 안에서) → 합치기
+//   + 청약홈(공공지원민간임대·민간임대) + 서울 청년안심주택 게시판(boardClient가 있을 때) → 저장.
 // 소스 하나가 실패해도 나머지는 저장하고 partial로 끝낸다.
+import { normalizeApplyhome, parseApplyhomeResponse, type ApplyhomeItem } from './applyhome.ts';
 import type { ApiClient } from './client.ts';
 import { contentHash } from './hash.ts';
 import { lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhBlocks, type LhListItem } from './lh.ts';
 import { mergeNotices } from './merge.ts';
 import { normalizeMyhome, parseMyhomeResponse, type MyhomeItem } from './myhome.ts';
+import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
 import type { IngestError, Logger, NoticeCategory, NoticePayload, Result, UpsertStatus } from './types.ts';
 
 export interface IngestStore {
@@ -30,6 +33,12 @@ export interface IngestOptions {
   /** 이 시각(epoch ms)이 지나면 남은 상세 호출은 다음 회차로 미룬다. Edge Function 실행 시간 제한 대비 */
   detailDeadline?: number;
   clock?: () => number;
+  /** 청약홈 API를 받을지 (기본 true) */
+  applyhome?: boolean;
+  /** 공개 게시판용 호출기 (요청 간격을 넉넉히 둔 별도 인스턴스). 없으면 게시판 수집을 건너뛴다 */
+  boardClient?: ApiClient;
+  /** 청년안심주택 목록을 몇 쪽까지 읽을지 (1쪽 10건, 기본 2) */
+  socoPages?: number;
 }
 
 export interface IngestStats {
@@ -37,6 +46,8 @@ export interface IngestStats {
   myhome_items: number;
   lh_items: number;
   lh_detailed: number;
+  applyhome_items: number;
+  soco_items: number;
   /** 예산·시간이 모자라 다음 회차로 미룬 상세 */
   detail_deferred: number;
   notices: number;
@@ -110,6 +121,8 @@ export async function runIngest(
     myhome_items: 0,
     lh_items: 0,
     lh_detailed: 0,
+    applyhome_items: 0,
+    soco_items: 0,
     detail_deferred: 0,
     notices: 0,
     inserted: 0,
@@ -206,8 +219,56 @@ export async function runIngest(
     return normalizeLh(item, e?.detail ?? null, e?.supply ?? null);
   });
 
-  // 4. 합치고 저장
-  const notices = mergeNotices(lhNotices, myhomeNotices);
+  // 4. 청약홈: 공공지원민간임대 + 도시형·오피스텔 중 민간임대
+  const applyhomeNotices: NoticePayload[] = [];
+  if (opts.applyhome !== false) {
+    for (const op of ['applyhome_public_support', 'applyhome_urbty'] as const) {
+      sourcesTried += 1;
+      const items: ApplyhomeItem[] = [];
+      let failed = false;
+      for (let page = 1; page <= maxPages; page += 1) {
+        const res = await client.get(op, { page: String(page), perPage: '500', returnType: 'JSON' });
+        const parsed = res.ok ? parseApplyhomeResponse(res.value, op) : res;
+        if (!parsed.ok) {
+          fail(parsed.error);
+          failed = true;
+          break;
+        }
+        items.push(...parsed.value.items);
+        if (parsed.value.items.length === 0 || items.length >= parsed.value.totalCount) break;
+      }
+      if (!failed) sourcesOk += 1;
+      const normalized = normalizeApplyhome(items, op);
+      stats.applyhome_items += normalized.length;
+      applyhomeNotices.push(...normalized);
+    }
+  }
+
+  // 5. 서울 청년안심주택 게시판: 최근 몇 쪽만
+  const socoItems: SocoItem[] = [];
+  if (opts.boardClient) {
+    sourcesTried += 1;
+    let failed = false;
+    let pages = Math.max(1, opts.socoPages ?? 2);
+    for (let page = 1; page <= pages; page += 1) {
+      const res = await opts.boardClient.post('soco_list', { bbsId: 'BMSR00015', pageIndex: String(page) });
+      const parsed = res.ok ? parseSocoList(res.value) : res;
+      if (!parsed.ok) {
+        fail(parsed.error);
+        failed = true;
+        break;
+      }
+      socoItems.push(...parsed.value.items);
+      pages = Math.min(pages, parsed.value.totalPages);
+      if (parsed.value.items.length === 0) break;
+    }
+    if (!failed || socoItems.length > 0) sourcesOk += 1;
+  }
+  const socoNotices = normalizeSoco(socoItems);
+  stats.soco_items = socoNotices.length;
+
+  // 6. 합치고 저장
+  const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices];
   stats.notices = notices.length;
   const save = async (notice: NoticePayload) => {
     const res = await store.upsert({ ...notice, content_hash: await contentHash(notice) });
@@ -222,7 +283,7 @@ export async function runIngest(
   await mapPool(notices.filter((n) => !n.is_correction), limit, save);
   await mapPool(notices.filter((n) => n.is_correction), limit, save);
 
-  stats.api_calls = client.calls();
+  stats.api_calls = client.calls() + (opts.boardClient?.calls() ?? 0);
   const status: RunStatus = sourcesOk === 0 ? 'failed' : stats.errors.length > 0 || sourcesOk < sourcesTried ? 'partial' : 'ok';
   log({ level: status === 'ok' ? 'info' : 'warn', event: 'ingest_done', status, ...stats, errors: stats.errors.length });
   return { status, stats };

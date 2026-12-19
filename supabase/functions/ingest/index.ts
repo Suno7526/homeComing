@@ -1,5 +1,6 @@
 // 공고 수집 Edge Function. pg_cron이 4시간마다 POST로 부른다 (migrations/20261219000400_ingest_cron.sql).
 // 인증: Authorization: Bearer <service_role 키>. anon 키·앱 사용자는 부를 수 없다.
+// 요청 body(선택): detail_budget, lh_types, applyhome(false면 끔), boards(false면 게시판 끔), soco_pages(1~60)
 // 환경 변수: DATA_GO_KR_KEY (공공데이터포털 인증키, `supabase secrets set`으로 등록), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (자동 주입)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
@@ -83,6 +84,17 @@ Deno.serve(async (req) => {
   try {
     const startedAt = Date.now();
     const client = createApiClient({ serviceKey: apiKey, log });
+    // 공개 게시판(청년안심주택)은 인증키 없이, 요청 사이 2초 이상·재시도 1회·식별 User-Agent로 읽는다
+    const boardClient = body.boards === false
+      ? undefined
+      : createApiClient({
+          serviceKey: '',
+          log,
+          minIntervalMs: 2_000,
+          retries: 1,
+          timeoutMs: 20_000,
+          userAgent: 'jibalim-ingest/0.1 (public housing notice alerts; low frequency; honors robots.txt)',
+        });
     const { status, stats } = await runIngest(client, store, log, {
       now: new Date(startedAt),
       lhTypes: lhTypes?.length ? lhTypes : undefined,
@@ -90,6 +102,10 @@ Deno.serve(async (req) => {
       detailConcurrency: 3,
       // 호스팅 Edge Function 실행 제한(150초) 안에 저장까지 끝내도록 상세 호출은 90초에서 끊는다
       detailDeadline: startedAt + 90_000,
+      applyhome: body.applyhome !== false,
+      boardClient,
+      // 평소에는 최근 2쪽(20건). 처음 채울 때만 body.soco_pages로 늘린다 (최대 60쪽)
+      socoPages: intIn(body.soco_pages, 1, 60, 2),
     });
     await db.from('ingest_runs').update({ status, stats, finished_at: new Date().toISOString() }).eq('id', runId);
     return json(200, { run_id: runId, status, stats });

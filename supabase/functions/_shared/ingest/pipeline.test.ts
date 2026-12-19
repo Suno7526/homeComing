@@ -10,6 +10,9 @@ const fixtures = {
   lh_list: loadFixture('lh-list'),
   lh_detail: loadFixture('lh-detail'),
   lh_supply: loadFixture('lh-supply'),
+  applyhome_public_support: loadFixture('applyhome-public-support'),
+  applyhome_urbty: loadFixture('applyhome-urbty'),
+  soco_list: loadFixture('soco-list'),
 };
 const emptyMyhome = { response: { header: { resultCode: '03' }, body: {} } };
 const emptyLh = [{ dsSch: [{}] }, { dsList: [], resHeader: [{ SS_CODE: 'Y' }] }];
@@ -26,6 +29,12 @@ function fakeClient(fail: Partial<Record<EndpointName, true>> = {}): ApiClient &
       if (fail[endpoint]) return err({ code: 'http', source: endpoint, status: 500, message: 'HTTP 500' });
       if (endpoint.startsWith('myhome')) return ok(params.pageNo === '1' ? fixtures[endpoint] : emptyMyhome);
       if (endpoint === 'lh_list') return ok(params.UPP_AIS_TP_CD === '06' && params.PAGE === '1' ? fixtures.lh_list : emptyLh);
+      if (endpoint.startsWith('applyhome')) return ok(params.page === '1' ? fixtures[endpoint] : { totalCount: 0, data: [] });
+      return ok(fixtures[endpoint]);
+    },
+    async post(endpoint, form): Promise<Result<unknown>> {
+      log.push({ endpoint, params: form });
+      if (fail[endpoint]) return err({ code: 'http', source: endpoint, status: 403, message: 'HTTP 403' });
       return ok(fixtures[endpoint]);
     },
   };
@@ -46,7 +55,7 @@ function fakeStore(detailed: string[] = []): IngestStore & { saved: Array<Notice
 }
 
 const NOW = new Date('2026-12-19T03:00:00Z'); // KST 12:00
-const opts = { now: NOW, detailBudget: 10, pageSize: 100 };
+const opts = { now: NOW, detailBudget: 10, pageSize: 100, applyhome: false };
 
 describe('수집 기간', () => {
   it('마이홈은 지난달~이번 달 (KST)', () => {
@@ -144,5 +153,37 @@ describe('runIngest', () => {
     const logs: LogEvent[] = [];
     await runIngest(fakeClient(), fakeStore(), (e) => logs.push(e), opts);
     expect(logs.at(-1)).toMatchObject({ event: 'ingest_done', status: 'ok', errors: 0 });
+  });
+});
+
+describe('청약홈·청년안심주택 단계', () => {
+  it('청약홈 두 목록과 청년안심주택 2쪽을 받아 저장한다', async () => {
+    const client = fakeClient();
+    const board = fakeClient();
+    const store = fakeStore();
+    const { status, stats } = await runIngest(client, store, () => {}, { ...opts, applyhome: true, boardClient: board, socoPages: 2 });
+    expect(status).toBe('ok');
+    expect(client.log.filter((c) => c.endpoint.startsWith('applyhome')).map((c) => c.params.page)).toEqual(['1', '2', '1', '2']); // 2쪽은 빈 응답
+    expect(board.log.map((c) => c.params.pageIndex)).toEqual(['1', '2']);
+    expect(stats.applyhome_items).toBeGreaterThan(0);
+    expect(stats.soco_items).toBe(10); // 같은 쪽을 두 번 받아도 boardId로 한 번만
+    const sources = new Set(store.saved.map((n) => n.source));
+    expect(sources.has('applyhome')).toBe(true);
+    expect(sources.has('seoul_youth')).toBe(true);
+    // 도시형·오피스텔 분양은 빠진다
+    expect(store.saved.filter((n) => n.source === 'applyhome').every((n) => n.category === 'rent')).toBe(true);
+  });
+
+  it('게시판이 막혀도 나머지는 저장하고 partial', async () => {
+    const store = fakeStore();
+    const { status, stats } = await runIngest(fakeClient(), store, () => {}, { ...opts, boardClient: fakeClient({ soco_list: true }) });
+    expect(status).toBe('partial');
+    expect(stats.soco_items).toBe(0);
+    expect(store.saved.length).toBeGreaterThan(0);
+  });
+
+  it('boardClient가 없으면 게시판을 읽지 않는다', async () => {
+    const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, opts);
+    expect(stats.soco_items).toBe(0);
   });
 });
