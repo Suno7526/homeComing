@@ -1,5 +1,5 @@
 import type { ApiClient, EndpointName } from './client.ts';
-import { lhWindow, myhomeWindow, pickForDetail, runIngest, type IngestStore } from './pipeline.ts';
+import { lhWindow, myhomeWindow, pickForDetail, runGhPdf, runIngest, type EligibilityWrite, type IngestStore, type PdfCandidate } from './pipeline.ts';
 import type { LhListItem } from './lh.ts';
 import { loadFixture, loadTextFixture } from './testing.ts';
 import { err, ok, type LogEvent, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
@@ -55,6 +55,11 @@ function fakeClient(fail: Partial<Record<EndpointName, true>> = {}): ApiClient &
       if (fail[endpoint]) return err({ code: 'http', source: endpoint, status: 500, message: 'HTTP 500' });
       // 2쪽 이후는 1쪽이 되풀이된다 (실제 GH 동작)
       return ok(ghHtml[endpoint] ?? '');
+    },
+    async getBytes(url): Promise<Result<Uint8Array>> {
+      log.push({ endpoint: 'gh_sr7150_detail', params: { url } });
+      if (url.includes('broken')) return err({ code: 'http', source: 'file', status: 500, message: 'HTTP 500' });
+      return ok(new TextEncoder().encode(url));
     },
   };
 }
@@ -281,5 +286,108 @@ describe('SH 단계', () => {
     board.postText = async (endpoint) => ok(endpoint === 'sh_list' ? '<html>점검 중</html>' : '');
     const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, { ...opts, boardClient: board });
     expect(stats.errors.some((e) => e.source === 'sh_list' && e.code === 'parse')).toBe(true);
+  });
+});
+
+describe('자격 조건', () => {
+  function eligibilityStore(cands: PdfCandidate[] = []) {
+    const writes: EligibilityWrite[] = [];
+    const store = {
+      ...fakeStore(),
+      writes,
+      async setEligibility(w: EligibilityWrite): Promise<Result<string>> {
+        writes.push(w);
+        return ok('set');
+      },
+      async ghPdfCandidates(limit: number): Promise<Result<PdfCandidate[]>> {
+        return ok(cands.slice(0, limit));
+      },
+    };
+    return store;
+  }
+
+  it('저장된 공고마다 계층별 자격 조건을 함께 저장하고, upsert에는 보내지 않는다', async () => {
+    const store = eligibilityStore();
+    const { stats } = await runIngest(fakeClient(), store, () => {}, { ...opts, boardClient: fakeClient(), shPages: 1, shDetailBudget: 1 });
+    expect(stats.eligibility_set).toBe(store.saved.length);
+    expect(store.saved.every((n) => !('eligibility' in n))).toBe(true);
+    // SH 상세 본문에서 읽은 신혼부부 공고
+    const sh = store.writes.find((w) => w.source === 'sh' && w.rows.some((r) => r.source === 'text'));
+    expect(sh?.rows.map((r) => r.target_group)).toEqual(['newlywed']);
+    // 본문이 없는 공고는 유형 기준
+    expect(store.writes.find((w) => w.source === 'lh')?.rows[0]?.source).toBe('law');
+  });
+
+  it('상세가 더 자세해서 건너뛴 공고는 비어 있을 때만 채운다', async () => {
+    const store = eligibilityStore();
+    store.upsert = async (n) => {
+      store.saved.push(n);
+      return ok('skipped_less_complete');
+    };
+    await runIngest(fakeClient(), store, () => {}, opts);
+    expect(store.writes.length).toBeGreaterThan(0);
+    expect(store.writes.every((w) => w.onlyIfEmpty === true)).toBe(true);
+  });
+
+  it('같은 입력이면 자격 조건을 넣은 해시도 같다 (매 회차 updated가 되지 않는다)', async () => {
+    const a = eligibilityStore();
+    await runIngest(fakeClient(), a, () => {}, opts);
+    const b = eligibilityStore();
+    const client = fakeClient();
+    await runIngest(client, b, () => {}, opts);
+    expect(b.saved.map((n) => n.content_hash)).toEqual(a.saved.map((n) => n.content_hash));
+  });
+
+  const pdfText = 'x'.repeat(600) + ' 청년 : 19세 이상 39세 이하 무주택자 도시근로자 가구원수별 가구당 월평균소득의 100% 이하';
+  const cand = (id: string, url: string): PdfCandidate => ({ source_notice_id: id, title: '청년 매입임대 모집공고', house_type: '매입임대', file_name: '공고문.pdf', file_url: url });
+
+  it('GH 공고문 PDF: 먼저 실패로 적고, 읽으면 성공으로 덮는다. 스캔본·받기 실패는 실패로 남는다', async () => {
+    const store = eligibilityStore([
+      cand('sr7155-1', 'https://apply-cdn.gh.or.kr/ok'),
+      cand('sr7155-2', 'https://apply-cdn.gh.or.kr/scan'),
+      cand('sr7155-3', 'https://apply-cdn.gh.or.kr/broken'),
+      cand('sr7155-4', 'https://apply-cdn.gh.or.kr/over-limit'),
+    ]);
+    const stats = await runGhPdf(fakeClient(), store, () => {}, {
+      limit: 3,
+      pdfText: async (bytes) => (new TextDecoder().decode(bytes).endsWith('/ok') ? pdfText : '   '),
+    });
+    expect(stats).toMatchObject({ candidates: 3, read: 1, failed: 2 });
+    expect(store.writes.map((w) => [w.source_notice_id, w.pdf?.ok, w.rows.length > 0])).toEqual([
+      ['sr7155-1', false, false],
+      ['sr7155-1', true, true],
+      ['sr7155-2', false, false],
+      ['sr7155-3', false, false],
+    ]);
+    expect(store.writes[1]?.rows[0]).toMatchObject({ target_group: 'youth', age_min: 19, age_max: 39, income_limit_pct: 100, source: 'pdf', source_ref: '공고문.pdf' });
+  });
+
+  it('PDF 글자 추출이 예외를 던지면 실패로 남는다', async () => {
+    const store = eligibilityStore([cand('sr7155-1', 'https://apply-cdn.gh.or.kr/ok')]);
+    const stats = await runGhPdf(fakeClient(), store, () => {}, { pdfText: async () => { throw new Error('bad pdf'); } });
+    expect(stats.failed).toBe(1);
+    expect(store.writes.map((w) => w.pdf)).toEqual([{ url: 'https://apply-cdn.gh.or.kr/ok', ok: false }]);
+  });
+
+  it('마감 시각이 지나면 건너뛰고, 저장소에 PDF 함수가 없으면 아무것도 안 한다', async () => {
+    const store = eligibilityStore([cand('sr7155-1', 'https://apply-cdn.gh.or.kr/ok')]);
+    const late = await runGhPdf(fakeClient(), store, () => {}, { pdfText: async () => pdfText, deadline: 0, clock: () => 1 });
+    expect(late).toMatchObject({ candidates: 1, read: 0 });
+    expect(store.writes).toHaveLength(0);
+    const none = await runGhPdf(fakeClient(), fakeStore(), () => {}, { pdfText: async () => pdfText });
+    expect(none.candidates).toBe(0);
+  });
+
+  it('후보 조회가 실패하면 오류로 남긴다', async () => {
+    const store = { ...eligibilityStore(), ghPdfCandidates: async () => err({ code: 'api' as const, source: 'db', message: 'down' }) };
+    const stats = await runGhPdf(fakeClient(), store, () => {}, { pdfText: async () => pdfText });
+    expect(stats.errors[0]?.message).toBe('down');
+  });
+
+  it('수집 회차는 PDF를 받지 않는다', async () => {
+    const store = eligibilityStore([cand('sr7155-1', 'https://apply-cdn.gh.or.kr/ok')]);
+    const client = fakeClient();
+    await runIngest(fakeClient(), store, () => {}, { ...opts, boardClient: client, ghPages: 1, ghDetailBudget: 0, shDetailBudget: 0 });
+    expect(client.log.some((c) => c.params.url !== undefined)).toBe(false);
   });
 });

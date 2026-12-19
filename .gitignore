@@ -14,3 +14,6 @@ supabase/.branches/
 # graphify 로컬 캐시
 graphify-out/cache/
 graphify-out/.graphify_labels.pending.json
+
+# 테스트 커버리지 결과
+coverage/

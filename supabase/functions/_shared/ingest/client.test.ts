@@ -119,3 +119,47 @@ describe('createApiClient', () => {
     expect(text).not.toContain('http');
   });
 });
+
+describe('getBytes', () => {
+  const pdf = 'https://apply-cdn.gh.or.kr/common/file/download?f=1';
+
+  it('허용한 호스트의 https 주소만 받는다', async () => {
+    const f = fakeFetch([]);
+    const client = createApiClient({ serviceKey: '', fetch: f.fn, sleep: noSleep });
+    for (const url of ['https://evil.example.com/a.pdf', 'http://apply-cdn.gh.or.kr/a.pdf', 'not a url', 'https://apply.lh.or.kr/lhapply/lhFile.do']) {
+      const r = await client.getBytes(url);
+      expect(r.ok).toBe(false);
+    }
+    expect(f.urls).toHaveLength(0);
+  });
+
+  it('본문을 바이트로, 크기 상한을 넘으면 실패', async () => {
+    const f = fakeFetch([
+      { status: 200, body: '%PDF-1.7 hello' },
+      { status: 200, body: 'x'.repeat(50) },
+    ]);
+    const client = createApiClient({ serviceKey: '', fetch: f.fn, sleep: noSleep, userAgent: 'test-agent' });
+    const r = await client.getBytes(pdf);
+    expect(r.ok && new TextDecoder().decode(r.value)).toBe('%PDF-1.7 hello');
+    const big = await client.getBytes(pdf, 10);
+    expect(big.ok).toBe(false);
+    expect(client.calls()).toBe(2);
+  });
+
+  it('content-length가 상한을 넘으면 본문을 읽지 않는다', async () => {
+    const fn = (async () => new Response('x', { status: 200, headers: { 'content-length': '99999999' } })) as unknown as typeof fetch;
+    const r = await createApiClient({ serviceKey: '', fetch: fn, sleep: noSleep }).getBytes(pdf);
+    expect(!r.ok && r.error.message).toMatch(/너무 크다/);
+  });
+
+  it('5xx·네트워크 오류는 재시도, 4xx는 바로 실패', async () => {
+    const f = fakeFetch([{ status: 502, body: '' }, new Error('reset'), { status: 200, body: 'ok' }]);
+    const r = await createApiClient({ serviceKey: '', fetch: f.fn, sleep: noSleep, retries: 2 }).getBytes(pdf);
+    expect(r.ok).toBe(true);
+    expect(f.urls).toHaveLength(3);
+    const g = fakeFetch([{ status: 404, body: '' }]);
+    const notFound = await createApiClient({ serviceKey: '', fetch: g.fn, sleep: noSleep, retries: 2 }).getBytes(pdf);
+    expect(!notFound.ok && notFound.error.status).toBe(404);
+    expect(g.urls).toHaveLength(1);
+  });
+});

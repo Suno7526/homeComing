@@ -6,6 +6,7 @@
 //  - 당첨자 발표·서류심사대상자 발표·임대상가·일정 연기 안내 글은 거른다 (zip9home은 모두 공고로 넣었다)
 //  - 자치구를 제목·본문에서 찾는다, 공급 호수·문의처·첨부 이름과 미리보기 링크를 저장한다
 // 첨부 파일은 내려받지 않는다 (링크만).
+import { extractEligibility } from '../eligibility/extract.ts';
 import { cleanText, inferSchedule, parseDate, parseNumber } from './parse.ts';
 import { fileKind, ghCategory, span, toRound } from './gh.ts';
 import { bulletFields, htmlText, parseSocoRange, seoulGuIn, type SocoRange } from './soco.ts';
@@ -74,6 +75,8 @@ export interface ShDetail {
   sigungu: string | null;
   contact: string | null;
   files: FilePayload[];
+  /** 글 본문 글자 (자격 조건 추출용, 저장하지 않는다) */
+  text: string;
 }
 
 /** "2026.12.14.( 월 ) 10 시", "오후 2시 30분", "2026.12.24.(목) 까지" → parseSocoRange가 읽는 꼴 */
@@ -198,6 +201,7 @@ export function parseShDetail(html: string): ShDetail {
     sigungu: singleGu(fields.find((f) => /단지|위치|소재지|주소/.test(f.label))?.value ?? ''),
     contact,
     files,
+    text,
   };
 }
 
@@ -259,6 +263,13 @@ export function normalizeSh(item: ShListItem, detail: ShDetail | null): NoticePa
     house_types: [],
     rounds,
     files: detail?.files ?? [],
+    eligibility: extractEligibility({
+      title: item.title,
+      houseType: shHouseType(item.title),
+      text: detail?.text ?? null,
+      source: 'text',
+      sourceRef: detail ? 'SH 상세 본문' : null,
+    }),
   };
 }
 

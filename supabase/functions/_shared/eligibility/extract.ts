@@ -1,0 +1,189 @@
+// 공고 자격 조건 추출: 유형별 법정 기준(law.ts) + 공고 본문/공고문 PDF 글자에서 읽은 값.
+// 규칙 기반이다. 읽은 근거가 많을수록 parse_confidence가 오르고, 낮으면 추천에서 "미충족"을 "확인 필요"로 낮춘다.
+// PDF 글자는 표 순서가 섞여 "세 이상 세 이하인19 39", "이하일 것100%"처럼 숫자가 뒤로 밀리기도 한다.
+import { lawFor, type LawEntry } from './law.ts';
+import type { EligibilityPayload, EligibilityRule, EligibilitySource, IncomeBasis, TargetGroup } from './types.ts';
+
+/** 앞부분만 본다. 자격·소득·자산 기준은 공고문 앞쪽에 있고, 뒤쪽 유의사항·갱신 조건이 섞이면 틀리기 쉽다 */
+export const TEXT_WINDOW = 32_000;
+
+export interface ExtractInput {
+  title: string;
+  houseType: string | null;
+  /** 본문 또는 PDF 글자. 없으면 유형 기준만 */
+  text?: string | null;
+  source?: Exclude<EligibilitySource, 'law'>;
+  /** 공고문 파일 이름 등 */
+  sourceRef?: string | null;
+}
+
+const GROUP_WORDS: Array<[TargetGroup, RegExp]> = [
+  ['student', /대학생|대학원생|취업준비생|기숙사|희망하우징/],
+  ['youth', /청년|사회초년생/],
+  ['newlywed', /신혼|신생아|한부모|예비부부/],
+  ['elderly', /고령자|어르신/],
+];
+
+export function detectGroups(text: string): TargetGroup[] {
+  const plain = text.replace(/\([^)]*\)/g, ' ');
+  return GROUP_WORDS.filter(([, re]) => re.test(plain)).map(([g]) => g);
+}
+
+const SIDO_NAMES: Record<string, string> = {
+  서울: '서울특별시', 서울특별시: '서울특별시', 경기: '경기도', 경기도: '경기도', 인천: '인천광역시', 인천광역시: '인천광역시',
+};
+
+const num = (s: string) => Number(s.replace(/,/g, ''));
+const manwon = (s: string | undefined) => (s ? num(s) * 10_000 : null);
+
+interface TextFacts {
+  groups: TargetGroup[];
+  excluded: TargetGroup[];
+  age: [number, number] | null;
+  incomes: Array<{ pct: number; basis: IncomeBasis }>;
+  asset: number | null;
+  car: number | null;
+  homeless: boolean;
+  marriageYears: number | null;
+  residence: string | null;
+}
+
+/** 소득 기준 % 후보. 임대료·갱신·할증·재계약 문맥과 가구원수 가산(1인(90%))은 뺀다 */
+function incomeCandidates(t: string): Array<{ pct: number; basis: IncomeBasis }> {
+  const out: Array<{ pct: number; basis: IncomeBasis }> = [];
+  const re = /(도시근로자|중위\s*소득)([^%]{0,45}?)(\d{2,3})\s*(?:%|퍼센트)/g;
+  for (const m of t.matchAll(re)) {
+    const inner = m[2] ?? '';
+    const before = t.slice(Math.max(0, m.index - 50), m.index);
+    const after = t.slice(m.index + m[0].length, m.index + m[0].length + 40);
+    if (/임대료|할증|갱신|재계약|연장|초과|구간/.test(before + inner + after)) continue;
+    if (/(인|인가구)\s*\(?\s*$|[~∼+]\s*$|\d\s*$/.test(inner)) continue;
+    const pct = Number(m[3]);
+    if (pct < 30 || pct > 200) continue;
+    out.push({ pct, basis: /중위/.test(m[1] ?? '') ? 'median' : 'urban_worker' });
+  }
+  return out;
+}
+
+function assetsIn(t: string): { asset: number | null; car: number | null } {
+  const summary = /자산\s*:\s*총자산가액\s*([\d,]+)\s*만\s*원[^.]{0,20}?자동차가액\s*([\d,]+)\s*만\s*원/.exec(t);
+  if (summary) return { asset: manwon(summary[1]), car: manwon(summary[2]) };
+  const other = /그\s*밖의\s*경우\s*-?\s*([\d,]+)\s*만\s*원\s*이하(?:\s*([\d,]+)\s*만\s*원\s*이하)?/.exec(t);
+  if (other) return { asset: manwon(other[1]), car: manwon(other[2]) };
+  const asset = /총\s*자산(?:가액)?\s*(?:범위)?[^\d]{0,30}?([\d,]{5,})\s*만\s*원/.exec(t);
+  const car = /자동차(?:가액)?\s*(?:범위)?[^\d]{0,30}?([\d,]{3,})\s*만\s*원/.exec(t);
+  return { asset: manwon(asset?.[1]), car: manwon(car?.[1]) };
+}
+
+export function readText(raw: string): TextFacts {
+  const t = raw.slice(0, TEXT_WINDOW).replace(/\s+/g, ' ');
+  const summary = /(?:신청|입주)\s*자격\s*[:：]\s*([^■□○※]{0,120})/.exec(t)?.[1] ?? '';
+  const excludedPhrase = /(?:금회|이번)\s*공고(?:는|에서는)\s*([^.]{0,80}?)\s*(?:을|를)?\s*모집하지\s*않/.exec(t)?.[1] ?? '';
+  const age =
+    /(?:만\s*)?(1[5-9]|2\d)\s*세\s*(?:이상|부터)\s*[~∼-]?\s*(?:만\s*)?([34]\d)\s*세\s*(?:이하|까지)/.exec(t) ??
+    /세\s*이상\s*세\s*이하[^\d]{0,60}?(1[5-9])\s*,?\s*([34]\d)(?!\d)/.exec(t);
+  const marriage = /혼인\s*(?:기간이?\s*)?(\d{1,2})\s*년\s*이내/.exec(t);
+  const residence = /(?:공고일|기준|현재)[^.]{0,60}?(서울특별시|서울|경기도|인천광역시)\s*에?\s*(?:거주|주민등록)/.exec(t);
+  const { asset, car } = assetsIn(t);
+  const ok = (v: number | null, lo: number, hi: number) => (v !== null && v >= lo && v <= hi ? v : null);
+  return {
+    groups: detectGroups(summary),
+    excluded: detectGroups(excludedPhrase),
+    age: age ? [Number(age[1]), Number(age[2])] : null,
+    incomes: incomeCandidates(t),
+    asset: ok(asset, 10_000_000, 2_000_000_000),
+    car: ok(car, 1_000_000, 200_000_000),
+    homeless: /무주택/.test(t),
+    marriageYears: marriage ? Number(marriage[1]) : null,
+    residence: residence ? (SIDO_NAMES[residence[1] ?? ''] ?? null) : null,
+  };
+}
+
+/** 가장 자주 나온 값 (같으면 먼저 나온 값). 법정 기준값이 후보에 있으면 그 값 */
+function pickIncome(cands: TextFacts['incomes'], law: EligibilityRule | undefined): { pct: number; basis: IncomeBasis } | null {
+  if (cands.length === 0) return null;
+  if (law?.income_limit_pct != null) {
+    const hit = cands.find((c) => c.pct === law.income_limit_pct && c.basis === law.income_basis);
+    if (hit) return hit;
+  }
+  const counts = new Map<string, { c: (typeof cands)[number]; n: number }>();
+  for (const c of cands) {
+    const k = `${c.basis}:${c.pct}`;
+    const e = counts.get(k);
+    if (e) e.n += 1;
+    else counts.set(k, { c, n: 1 });
+  }
+  return [...counts.values()].reduce((a, b) => (b.n > a.n ? b : a)).c;
+}
+
+const EMPTY: Required<EligibilityRule> = {
+  age_min: null,
+  age_max: null,
+  income_limit_pct: null,
+  income_basis: null,
+  asset_limit: null,
+  car_asset_limit: null,
+  homeless_required: null,
+  unmarried_required: null,
+  subscription_account_required: null,
+  subscription_months_min: null,
+  residence_region_required: null,
+  marriage_years_max: null,
+  children_min: null,
+};
+
+function chooseGroups(title: string, facts: TextFacts | null, law: LawEntry | null): TargetGroup[] {
+  const fromTitle = detectGroups(title);
+  const base = fromTitle.length ? fromTitle : facts?.groups.length ? facts.groups : law ? (Object.keys(law.groups) as TargetGroup[]) : [];
+  const groups = base.filter((g) => !facts?.excluded.includes(g));
+  return groups.length ? groups : ['general'];
+}
+
+export function extractEligibility(input: ExtractInput): EligibilityPayload[] {
+  const law = lawFor(input.houseType, input.title);
+  const facts = input.text ? readText(input.text) : null;
+  const groups = chooseGroups(input.title, facts, law);
+  const source: EligibilitySource = facts ? (input.source ?? 'text') : 'law';
+  const ref = [law?.ref, input.sourceRef].filter(Boolean).join(' · ') || null;
+
+  return groups.map((group) => {
+    const lawRule = law?.groups[group];
+    const row: Required<EligibilityRule> = { ...EMPTY, ...lawRule };
+    let found = 0;
+    let corroborated = false;
+    if (facts) {
+      if (group === 'youth' && facts.age) {
+        [row.age_min, row.age_max] = facts.age;
+        found += 1;
+      }
+      const income = pickIncome(facts.incomes, lawRule);
+      if (income) {
+        corroborated = lawRule?.income_limit_pct === income.pct;
+        row.income_limit_pct = income.pct;
+        row.income_basis = income.basis;
+        found += 1;
+      }
+      // 계층마다 자산 한도가 다른 공고가 많아 계층이 하나일 때만 넣는다
+      if (groups.length === 1 && facts.asset !== null) {
+        row.asset_limit = facts.asset;
+        row.car_asset_limit = facts.car;
+        found += 1;
+      }
+      if (facts.homeless) {
+        row.homeless_required = true;
+        found += 1;
+      }
+      if (group === 'newlywed' && facts.marriageYears !== null) {
+        row.marriage_years_max = facts.marriageYears;
+        found += 1;
+      }
+      if (facts.residence) {
+        row.residence_region_required = [facts.residence];
+        found += 1;
+      }
+    }
+    const base = law ? 0.7 : 0.5;
+    const confidence = Math.min(0.95, base + (found >= 2 ? 0.1 : 0) + (corroborated ? 0.1 : 0));
+    return { target_group: group, ...row, source, source_ref: ref, parse_confidence: Math.round(confidence * 100) / 100 };
+  });
+}

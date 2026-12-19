@@ -2,12 +2,15 @@
 // 인증: Authorization: Bearer <service_role 키>. anon 키·앱 사용자는 부를 수 없다.
 // 요청 body(선택): detail_budget, lh_types, applyhome(false면 끔), boards(false면 게시판 끔), soco_pages(1~60),
 //   gh_pages(1~30), gh_detail_budget(0~40), sh_pages(1~50), sh_detail_budget(0~40)
+// 공고문 PDF → 자격 조건은 CPU를 많이 써서 별도 함수 ingest-pdf가 한다.
 // 환경 변수: DATA_GO_KR_KEY (공공데이터포털 인증키, `supabase secrets set`으로 등록), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (자동 주입)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
   createApiClient,
   err,
+  intIn,
   ok,
+  safeEqual,
   runIngest,
   type IngestStore,
   type LogEvent,
@@ -18,19 +21,6 @@ const log = (e: LogEvent) => console.log(JSON.stringify({ ts: new Date().toISOSt
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-}
-
-function safeEqual(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i += 1) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-}
-
-function intIn(v: unknown, min: number, max: number, fallback: number): number {
-  const n = typeof v === 'number' ? Math.trunc(v) : Number.NaN;
-  return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
 }
 
 Deno.serve(async (req) => {
@@ -87,6 +77,17 @@ Deno.serve(async (req) => {
     async upsert(notice) {
       const r = await db.rpc('ingest_upsert_notice', { p: notice });
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(r.data as UpsertStatus);
+    },
+    async setEligibility(w) {
+      const p = {
+        source: w.source,
+        source_notice_id: w.source_notice_id,
+        rows: w.rows,
+        only_if_empty: w.onlyIfEmpty === true,
+        ...(w.pdf ? { pdf_url: w.pdf.url, pdf_ok: w.pdf.ok } : {}),
+      };
+      const r = await db.rpc('ingest_set_eligibility', { p });
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
     },
   };
 

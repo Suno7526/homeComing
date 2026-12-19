@@ -1,5 +1,6 @@
 // 수집 파이프라인 공용 타입. Deno(Edge Function)와 Node(Jest) 양쪽에서 쓰므로 런타임 전용 API를 쓰지 않는다.
 // *Payload 타입은 DB 컬럼명(snake_case)과 같다. ingest_upsert_notice(jsonb) RPC에 그대로 넘긴다.
+import type { EligibilityPayload } from '../eligibility/types.ts';
 
 export type Result<T, E = IngestError> = { ok: true; value: T } | { ok: false; error: E };
 
@@ -100,6 +101,8 @@ export interface NoticePayload {
   house_types: HouseTypePayload[];
   rounds: RoundPayload[];
   files: FilePayload[];
+  /** 자격 조건(공고 × 계층). 없으면 파이프라인이 유형 기준으로 채운다. 저장은 ingest_set_eligibility RPC가 따로 한다 */
+  eligibility?: EligibilityPayload[];
 }
 
 export type UpsertStatus = 'inserted' | 'updated' | 'unchanged' | 'skipped_less_complete';

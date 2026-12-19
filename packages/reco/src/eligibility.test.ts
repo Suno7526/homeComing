@@ -1,0 +1,195 @@
+import { evaluateEligibility, possibleAges } from './eligibility';
+import { NOW, eligibility, profile, youth, youthRule } from './testing';
+import type { EligibilityResult, ReasonField } from './types';
+
+const level = (r: EligibilityResult, field: ReasonField) => r.reasons.find((x) => x.field === field)?.level;
+
+describe('possibleAges (KST 기준 만 나이, 생일을 모르면 두 가지)', () => {
+  it('2026년에 2001년생은 만 24~25세', () => {
+    expect(possibleAges(2001, NOW)).toEqual([24, 25]);
+  });
+  it('KST로 해가 바뀐 순간부터 새해', () => {
+    expect(possibleAges(2001, new Date('2026-12-31T15:00:00Z'))).toEqual([25, 26]); // 2027-01-01 00:00 KST
+  });
+});
+
+describe('evaluateEligibility', () => {
+  it('청년: 모든 조건 충족 → eligible', () => {
+    const r = evaluateEligibility(youth, youthRule, NOW);
+    expect(r.status).toBe('eligible');
+    expect(r.reasons.every((x) => x.level === 'ok')).toBe(true);
+    expect(r.reasons.map((x) => x.field).sort()).toEqual(['age', 'assets', 'car', 'homeless', 'income', 'residence']);
+  });
+
+  describe('나이 상한 경계 (만 39세까지)', () => {
+    it.each([
+      [1988, 'ok'], // 37~38
+      [1987, 'ok'], // 38~39
+      [1986, 'check'], // 39~40: 생일에 따라 다름
+      [1985, 'fail'], // 40~41
+    ])('%i년생 → %s', (birth, expected) => {
+      expect(level(evaluateEligibility(profile({ birth_year: birth }), eligibility({ age_max: 39 }), NOW), 'age')).toBe(expected);
+    });
+  });
+
+  it('나이 하한 경계: 만 19세부터 (2007년생은 18~19 → 확인)', () => {
+    expect(level(evaluateEligibility(profile({ birth_year: 2007 }), eligibility({ age_min: 19 }), NOW), 'age')).toBe('check');
+    expect(level(evaluateEligibility(profile({ birth_year: 2008 }), eligibility({ age_min: 19 }), NOW), 'age')).toBe('fail');
+  });
+
+  it('고령자: 만 65세 이상', () => {
+    const rule = eligibility({ target_group: 'elderly', age_min: 65, homeless_required: true });
+    expect(evaluateEligibility(profile({ birth_year: 1955, is_homeless: true }), rule, NOW).status).toBe('eligible');
+    expect(evaluateEligibility(profile({ birth_year: 1970, is_homeless: true }), rule, NOW).status).toBe('ineligible');
+  });
+
+  describe('소득 % 경계 (구간 상한·하한으로 판정)', () => {
+    it.each([
+      [100, 100, 'ok'], // 100% 이하 구간 ≤ 100% 조건
+      [100, 70, 'ok'],
+      [100, 120, 'fail'], // 100% 초과 120% 이하 → 100% 넘음
+      [110, 120, 'check'], // 100~120% 구간이 110% 조건에 걸침
+      [150, 999, 'fail'], // 150% 초과
+      [150, 150, 'ok'],
+    ])('조건 %i%%, 구간 %i → %s', (limit, bracket, expected) => {
+      const r = evaluateEligibility(profile({ monthly_income_bracket: bracket }), eligibility({ income_limit_pct: limit }), NOW);
+      expect(level(r, 'income')).toBe(expected);
+    });
+  });
+
+  it('소득 초과 → ineligible, 사유에 조건과 구간', () => {
+    const r = evaluateEligibility({ ...youth, monthly_income_bracket: 120 }, youthRule, NOW);
+    expect(r.status).toBe('ineligible');
+    expect(r.reasons.find((x) => x.field === 'income')?.message).toMatch(/100%/);
+  });
+
+  it('자산: 구간이 한도 안 / 걸침 / 넘음', () => {
+    const rule = eligibility({ asset_limit: 345_000_000 });
+    expect(level(evaluateEligibility(profile({ total_assets_bracket: 34_500 }), rule, NOW), 'assets')).toBe('ok');
+    expect(level(evaluateEligibility(profile({ total_assets_bracket: 50_000 }), rule, NOW), 'assets')).toBe('fail');
+    expect(level(evaluateEligibility(profile({ total_assets_bracket: 34_500 }), eligibility({ asset_limit: 300_000_000 }), NOW), 'assets')).toBe('check');
+  });
+
+  it('자동차가액 초과', () => {
+    const r = evaluateEligibility(profile({ car_value_bracket: 4_563 }), eligibility({ car_asset_limit: 37_080_000 }), NOW);
+    expect(level(r, 'car')).toBe('fail');
+  });
+
+  it('무주택 아님 → ineligible', () => {
+    const r = evaluateEligibility({ ...youth, is_homeless: false }, youthRule, NOW);
+    expect(r.status).toBe('ineligible');
+    expect(level(r, 'homeless')).toBe('fail');
+  });
+
+  describe('신혼부부: 혼인 7년 이내', () => {
+    const rule = eligibility({ target_group: 'newlywed', marriage_years_max: 7 });
+    it.each([
+      [{ marital_status: 'married' as const, marriage_years: 7 }, 'ok'],
+      [{ marital_status: 'married' as const, marriage_years: 8 }, 'fail'],
+      [{ marital_status: 'married' as const, marriage_years: null }, 'check'],
+      [{ marital_status: 'engaged' as const }, 'ok'],
+      [{ marital_status: 'single' as const }, 'fail'],
+      [{}, 'check'],
+    ])('%o → %s', (over, expected) => {
+      expect(level(evaluateEligibility(profile(over), rule, NOW), 'marriage')).toBe(expected);
+    });
+  });
+
+  it('다자녀: 자녀 2명 이상', () => {
+    const rule = eligibility({ children_min: 2 });
+    expect(level(evaluateEligibility(profile({ children_count: 2 }), rule, NOW), 'children')).toBe('ok');
+    expect(level(evaluateEligibility(profile({ children_count: 1 }), rule, NOW), 'children')).toBe('fail');
+    expect(level(evaluateEligibility(profile(), rule, NOW), 'children')).toBe('check');
+  });
+
+  it('청약통장: 없음 / 납입 개월 부족 / 충족', () => {
+    const rule = eligibility({ subscription_account_required: true, subscription_months_min: 24 });
+    expect(level(evaluateEligibility(profile({ has_subscription_account: false }), rule, NOW), 'subscription_account')).toBe('fail');
+    expect(level(evaluateEligibility(profile({ has_subscription_account: true, subscription_months: 12 }), rule, NOW), 'subscription_months')).toBe('fail');
+    const ok = evaluateEligibility(profile({ has_subscription_account: true, subscription_months: 24 }), rule, NOW);
+    expect(ok.status).toBe('eligible');
+  });
+
+  describe('거주지', () => {
+    it('시도 요건', () => {
+      const rule = eligibility({ residence_region_required: ['서울특별시'] });
+      expect(level(evaluateEligibility(profile({ residence_sido: '서울특별시' }), rule, NOW), 'residence')).toBe('ok');
+      expect(level(evaluateEligibility(profile({ residence_sido: '경기도' }), rule, NOW), 'residence')).toBe('fail');
+    });
+    it('시군구 요건: 다른 구는 미충족, 구를 모르면 확인', () => {
+      const rule = eligibility({ residence_region_required: ['서울특별시 강남구'] });
+      expect(level(evaluateEligibility(profile({ residence_sido: '서울특별시', residence_sigungu: '강남구' }), rule, NOW), 'residence')).toBe('ok');
+      expect(level(evaluateEligibility(profile({ residence_sido: '서울특별시', residence_sigungu: '강동구' }), rule, NOW), 'residence')).toBe('fail');
+      expect(level(evaluateEligibility(profile({ residence_sido: '서울특별시' }), rule, NOW), 'residence')).toBe('check');
+    });
+    it('"서울" 같은 줄임 이름도 같은 시도로 본다', () => {
+      const rule = eligibility({ residence_region_required: ['서울'] });
+      expect(level(evaluateEligibility(profile({ residence_sido: '서울특별시' }), rule, NOW), 'residence')).toBe('ok');
+    });
+  });
+
+  it('정보 누락: 프로필이 비면 모든 조건이 확인 필요 → maybe', () => {
+    const r = evaluateEligibility(profile(), youthRule, NOW);
+    expect(r.status).toBe('maybe');
+    expect(r.reasons.every((x) => x.level === 'check')).toBe(true);
+  });
+
+  it('공고에 자격 정보가 없으면 maybe', () => {
+    const r = evaluateEligibility(youth, null, NOW);
+    expect(r.status).toBe('maybe');
+    expect(r.reasons).toEqual([{ field: 'notice', level: 'check', message: expect.stringMatching(/공고문/) }]);
+  });
+
+  it('추출 확신도가 낮으면 미충족을 확인 필요로 낮춘다', () => {
+    const r = evaluateEligibility({ ...youth, is_homeless: false }, { ...youthRule, parse_confidence: 0.4 }, NOW);
+    expect(r.status).toBe('maybe');
+    expect(level(r, 'homeless')).toBe('check');
+    expect(level(r, 'confidence')).toBe('check');
+  });
+
+  it('조건이 하나도 없으면 eligible이 아니라 maybe (확인할 근거가 없다)', () => {
+    expect(evaluateEligibility(youth, eligibility(), NOW).status).toBe('maybe');
+  });
+});
+
+describe('계층이 여럿인 공고', () => {
+  const youthRow = eligibility({ target_group: 'youth', age_min: 19, age_max: 39, unmarried_required: true });
+  const newlywedRow = eligibility({ target_group: 'newlywed', marriage_years_max: 7 });
+  const elderlyRow = eligibility({ target_group: 'elderly', age_min: 65 });
+
+  it('가장 유리한 계층으로 판정한다 (순서와 무관)', () => {
+    for (const rows of [[elderlyRow, youthRow, newlywedRow], [newlywedRow, youthRow, elderlyRow]]) {
+      const r = evaluateEligibility(youth, rows, NOW);
+      expect(r.status).toBe('eligible');
+      expect(r.group).toBe('youth');
+    }
+  });
+
+  it('기혼 청년은 청년 계층에서 미충족, 신혼부부 계층으로 충족', () => {
+    const married = profile({ birth_year: 1996, marital_status: 'married', marriage_years: 3 });
+    const r = evaluateEligibility(married, [youthRow, newlywedRow, elderlyRow], NOW);
+    expect(r.group).toBe('newlywed');
+    expect(r.status).toBe('eligible');
+    expect(level(evaluateEligibility(married, youthRow, NOW), 'unmarried')).toBe('fail');
+  });
+
+  it('모든 계층이 미충족이면 미충족', () => {
+    const old = profile({ birth_year: 1970, marital_status: 'single' });
+    expect(evaluateEligibility(old, [youthRow, newlywedRow, elderlyRow], NOW).status).toBe('ineligible');
+  });
+
+  it('빈 목록은 아직 모른다', () => {
+    expect(evaluateEligibility(youth, [], NOW)).toMatchObject({ status: 'maybe', group: null });
+  });
+
+  it('미혼 요건: 예비신혼은 충족, 혼인 상태를 모르면 확인 필요', () => {
+    expect(level(evaluateEligibility(profile({ marital_status: 'engaged' }), youthRow, NOW), 'unmarried')).toBe('ok');
+    expect(level(evaluateEligibility(profile({ marital_status: null }), youthRow, NOW), 'unmarried')).toBe('check');
+  });
+
+  it('기준 중위소득 기준은 프로필 구간과 비교하지 않고 확인 필요', () => {
+    const r = evaluateEligibility(youth, eligibility({ income_limit_pct: 150, income_basis: 'median' }), NOW);
+    expect(level(r, 'income')).toBe('check');
+    expect(r.reasons.find((x) => x.field === 'income')?.message).toMatch(/중위소득 150%/);
+  });
+});

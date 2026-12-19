@@ -66,8 +66,14 @@ export interface ApiClient {
   /** HTML 게시판용: 본문을 문자열 그대로 */
   getText(endpoint: EndpointName, params: Record<string, string>): Promise<Result<string>>;
   postText(endpoint: EndpointName, form: Record<string, string>): Promise<Result<string>>;
+  /** 첨부 파일 본문. BYTE_HOSTS의 https 주소만, maxBytes까지 받는다 */
+  getBytes(url: string, maxBytes?: number): Promise<Result<Uint8Array>>;
   calls(): number;
 }
+
+/** 첨부를 받아도 되는 호스트 (robots.txt 확인: GH 첨부 CDN은 Allow: /*). 저장된 주소를 그대로 따라가지 않도록 목록으로 막는다 */
+export const BYTE_HOSTS: ReadonlySet<string> = new Set(['apply-cdn.gh.or.kr']);
+export const MAX_FILE_BYTES = 15_000_000;
 
 /** 키 오류 등은 XML로 온다: <returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg> */
 function xmlErrorMessage(text: string): string {
@@ -157,11 +163,54 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
     }
   }
 
+  async function getBytes(raw: string, maxBytes = MAX_FILE_BYTES): Promise<Result<Uint8Array>> {
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      return err({ code: 'api', source: 'file', message: '주소가 아니다' });
+    }
+    if (url.protocol !== 'https:' || !BYTE_HOSTS.has(url.hostname)) return err({ code: 'api', source: 'file', message: `허용하지 않은 호스트 ${url.hostname}` });
+    for (let attempt = 0; ; attempt += 1) {
+      const slot = Math.max(now(), last + minInterval);
+      last = slot;
+      const wait = slot - now();
+      if (wait > 0) await sleep(wait);
+      count += 1;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const started = now();
+      let failure: Result<never> & { retry?: boolean };
+      try {
+        const headers: Record<string, string> = { Accept: 'application/pdf,application/octet-stream' };
+        if (opts.userAgent) headers['User-Agent'] = opts.userAgent;
+        const res = await doFetch(url.toString(), { method: 'GET', signal: controller.signal, headers });
+        log({ level: res.ok ? 'info' : 'warn', event: 'file_call', host: url.hostname, status: res.status, ms: now() - started });
+        const declared = Number(res.headers.get('content-length') ?? '0');
+        if (res.ok && declared > maxBytes) return err({ code: 'api', source: 'file', message: `파일이 너무 크다 (${declared}바이트)` });
+        if (res.ok) {
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          if (bytes.byteLength > maxBytes) return err({ code: 'api', source: 'file', message: `파일이 너무 크다 (${bytes.byteLength}바이트)` });
+          return ok(bytes);
+        }
+        failure = { ...err({ code: 'http', source: 'file', status: res.status, message: `HTTP ${res.status}` }), retry: retryable(res.status) };
+      } catch (e) {
+        const aborted = e instanceof Error && e.name === 'AbortError';
+        failure = { ...err({ code: aborted ? 'timeout' : 'network', source: 'file', message: aborted ? `${timeoutMs}ms 초과` : '네트워크 오류' }), retry: true };
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!failure.retry || attempt >= retries) return failure.ok ? failure : err(failure.error);
+      await sleep(500 * 2 ** attempt);
+    }
+  }
+
   return {
     get: (endpoint, params) => call(endpoint, params, 'GET'),
     post: (endpoint, form) => call(endpoint, form, 'POST'),
     getText: (endpoint, params) => call(endpoint, params, 'GET', 'text') as Promise<Result<string>>,
     postText: (endpoint, form) => call(endpoint, form, 'POST', 'text') as Promise<Result<string>>,
+    getBytes,
     calls: () => count,
   };
 }

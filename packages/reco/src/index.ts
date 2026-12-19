@@ -1,6 +1,12 @@
 /**
- * 추천 패키지 (M4에서 구현).
- * 순수 함수만 둔다: evaluateEligibility → scoreNotice → rankNotices.
+ * 추천 패키지 (M4).
+ * 순수 함수만 둔다: evaluateEligibility → scoreNotice → behaviorMultiplier → rankNotices.
  * 앱과 Supabase Edge Function이 같은 코드를 공유한다.
  */
-export {};
+export { behaviorMultiplier, buildPreferences, noticeFeatures } from './behavior';
+export { evaluateEligibility, possibleAges } from './eligibility';
+export { RECO_DISCLAIMER, rankNotices, type RankOptions } from './rank';
+export { recoConfig, type RecoConfig } from './reco.config';
+export { matchRegion, normalizeSido, parseRegion } from './region';
+export { isClosed, scoreNotice } from './score';
+export type * from './types';

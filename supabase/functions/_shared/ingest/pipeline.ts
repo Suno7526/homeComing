@@ -1,6 +1,8 @@
 // 수집 한 회차: 마이홈(임대·분양) + LH 목록 → LH 상세·공급(호출 예산 안에서) → 합치기
 //   + 청약홈(공공지원민간임대·민간임대) + 서울 청년안심주택·GH·SH 게시판(boardClient가 있을 때) → 저장.
 // 소스 하나가 실패해도 나머지는 저장하고 partial로 끝낸다.
+import { extractEligibility } from '../eligibility/extract.ts';
+import type { EligibilityPayload } from '../eligibility/types.ts';
 import { normalizeApplyhome, parseApplyhomeResponse, type ApplyhomeItem } from './applyhome.ts';
 import type { ApiClient } from './client.ts';
 import { contentHash } from './hash.ts';
@@ -20,6 +22,27 @@ export interface IngestStore {
   ghDetailedIds?(): Promise<Result<Set<string>>>;
   /** 이미 SH 상세까지 저장된 공고 seq */
   shDetailedIds?(): Promise<Result<Set<string>>>;
+  /** 자격 조건 저장 (ingest_set_eligibility). pdf가 있으면 공고문 PDF 시도도 기록한다 */
+  setEligibility?(input: EligibilityWrite): Promise<Result<string>>;
+  /** 공고문 PDF를 아직 읽지 않은 GH 공고 (ingest_gh_pdf_candidates) */
+  ghPdfCandidates?(limit: number): Promise<Result<PdfCandidate[]>>;
+}
+
+export interface EligibilityWrite {
+  source: NoticePayload['source'];
+  source_notice_id: string;
+  rows: EligibilityPayload[];
+  pdf?: { url: string; ok: boolean };
+  /** 이미 저장된 줄이 있으면 두기 */
+  onlyIfEmpty?: boolean;
+}
+
+export interface PdfCandidate {
+  source_notice_id: string;
+  title: string;
+  house_type: string | null;
+  file_name: string;
+  file_url: string;
 }
 
 export interface IngestOptions {
@@ -68,6 +91,8 @@ export interface IngestStats {
   gh_detailed: number;
   sh_items: number;
   sh_detailed: number;
+  /** 자격 조건을 새로 저장한 공고 */
+  eligibility_set: number;
   /** 예산·시간이 모자라 다음 회차로 미룬 상세 */
   detail_deferred: number;
   notices: number;
@@ -147,6 +172,7 @@ export async function runIngest(
     gh_detailed: 0,
     sh_items: 0,
     sh_detailed: 0,
+    eligibility_set: 0,
     detail_deferred: 0,
     notices: 0,
     inserted: 0,
@@ -385,10 +411,26 @@ export async function runIngest(
   // 8. 합치고 저장
   const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices, ...ghNotices, ...shNotices];
   stats.notices = notices.length;
-  const save = async (notice: NoticePayload) => {
-    const res = await store.upsert({ ...notice, content_hash: await contentHash(notice) });
-    if (res.ok) stats[res.value] += 1;
-    else {
+  const save = async (input: NoticePayload) => {
+    // 자격 조건도 해시에 넣어 기준이 바뀌면 다시 저장한다. upsert RPC에는 보내지 않는다
+    const eligibility = input.eligibility ?? extractEligibility({ title: input.title, houseType: input.house_type });
+    const { eligibility: _drop, ...notice } = input;
+    const res = await store.upsert({ ...notice, content_hash: await contentHash({ ...notice, eligibility }) });
+    if (res.ok) {
+      stats[res.value] += 1;
+      // 바뀐 공고는 새로 쓰고, 상세가 더 자세해서 건너뛴 공고는 비어 있을 때만 채운다
+      const write = res.value === 'inserted' || res.value === 'updated';
+      if ((write || res.value === 'skipped_less_complete') && store.setEligibility) {
+        const er = await store.setEligibility({
+          source: notice.source,
+          source_notice_id: notice.source_notice_id,
+          rows: eligibility,
+          ...(write ? {} : { onlyIfEmpty: true }),
+        });
+        if (!er.ok) fail({ ...er.error, message: `eligibility ${notice.source}:${notice.source_notice_id}: ${er.error.message}` });
+        else if (er.value === 'set') stats.eligibility_set += 1;
+      }
+    } else {
       stats.failed += 1;
       fail({ ...res.error, message: `${notice.source}:${notice.source_notice_id}: ${res.error.message}` });
     }
@@ -402,4 +444,77 @@ export async function runIngest(
   const status: RunStatus = sourcesOk === 0 ? 'failed' : stats.errors.length > 0 || sourcesOk < sourcesTried ? 'partial' : 'ok';
   log({ level: status === 'ok' ? 'info' : 'warn', event: 'ingest_done', status, ...stats, errors: stats.errors.length });
   return { status, stats };
+}
+
+// ───────── GH 공고문 PDF → 자격 조건 ─────────
+// 글자 추출은 CPU를 많이 써서 수집 함수(ingest)와 나눠 별도 Edge Function(ingest-pdf)에서 부른다.
+// PDF 파일과 글자는 저장하지 않는다. 자격 조건 값만 남긴다.
+
+/** 글자가 이보다 적으면 스캔본으로 보고 추출하지 않는다 */
+const MIN_PDF_TEXT = 500;
+
+export interface PdfOptions {
+  /** PDF 바이트 → 글자 (Edge Function은 npm:unpdf, 앞쪽 몇 쪽만) */
+  pdfText: (bytes: Uint8Array) => Promise<string>;
+  /** 한 번에 몇 건 (기본 1) */
+  limit?: number;
+  /** 이 시각(epoch ms)이 지나면 남은 건 다음 호출로 미룬다 */
+  deadline?: number;
+  clock?: () => number;
+}
+
+export interface PdfStats {
+  candidates: number;
+  read: number;
+  failed: number;
+  errors: IngestError[];
+}
+
+export async function runGhPdf(board: ApiClient, store: IngestStore, log: Logger, opts: PdfOptions): Promise<PdfStats> {
+  const stats: PdfStats = { candidates: 0, read: 0, failed: 0, errors: [] };
+  const fail = (e: IngestError) => {
+    if (stats.errors.length < MAX_ERRORS) stats.errors.push(e);
+    log({ level: 'warn', event: 'ingest_error', code: e.code, source: e.source, message: e.message });
+  };
+  if (!store.ghPdfCandidates || !store.setEligibility) return stats;
+  const clock = opts.clock ?? Date.now;
+  const cands = await store.ghPdfCandidates(opts.limit ?? 1);
+  if (!cands.ok) {
+    fail(cands.error);
+    return stats;
+  }
+  stats.candidates = cands.value.length;
+  for (const c of cands.value) {
+    if (opts.deadline !== undefined && clock() > opts.deadline) break;
+    // 먼저 실패로 적어 둔다: 받기·읽기 도중 함수가 강제 종료돼도 같은 파일을 매번 다시 받지 않는다
+    const mark = await store.setEligibility({ source: 'gh', source_notice_id: c.source_notice_id, rows: [], pdf: { url: c.file_url, ok: false } });
+    if (!mark.ok) {
+      fail({ ...mark.error, message: `gh-pdf ${c.source_notice_id}: ${mark.error.message}` });
+      continue;
+    }
+    const bytes = await board.getBytes(c.file_url);
+    if (!bytes.ok) {
+      stats.failed += 1;
+      fail({ ...bytes.error, message: `gh-pdf ${c.source_notice_id}: ${bytes.error.message}` });
+      continue;
+    }
+    let text = '';
+    try {
+      text = await opts.pdfText(bytes.value);
+    } catch (e) {
+      log({ level: 'warn', event: 'pdf_parse_failed', notice: c.source_notice_id, message: e instanceof Error ? e.message : String(e) });
+    }
+    if (text.replace(/\s/g, '').length < MIN_PDF_TEXT) {
+      stats.failed += 1;
+      continue;
+    }
+    const rows = extractEligibility({ title: c.title, houseType: c.house_type, text, source: 'pdf', sourceRef: c.file_name });
+    const r = await store.setEligibility({ source: 'gh', source_notice_id: c.source_notice_id, rows, pdf: { url: c.file_url, ok: true } });
+    if (r.ok) stats.read += 1;
+    else {
+      stats.failed += 1;
+      fail({ ...r.error, message: `gh-pdf ${c.source_notice_id}: ${r.error.message}` });
+    }
+  }
+  return stats;
 }
