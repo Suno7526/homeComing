@@ -1,0 +1,132 @@
+# 구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림)
+
+- 작성일: 2026-12-19 / 근거: [claude-code-prompt.md](../claude-code-prompt.md), [benchmark.md](benchmark.md), [data-sources.md](data-sources.md) (7절 실측 결과 우선)
+- 상태: **승인 대기**
+- 전체 복잡도: **High** (마일스톤 대부분은 Medium)
+
+## 1. 요구사항 재정리
+
+1. 마이홈 API와 LH API 3종(목록·상세·공급정보)으로 전국 공공주택 공고를 수집해 정규화한다.
+2. Expo 앱에서 목록·필터·정렬·지도·캘린더·상세·관심·비교를 제공한다. 디자인은 새로 만들고 벤치마크를 복제하지 않는다.
+3. 사용자 프로필(선택 입력, 소득·자산은 구간)로 **자격 판정 → 점수 → 행동 기반 보정** 순서로 추천한다.
+4. 사용자가 공고별 "알림 받기"를 켜면 D-3/D-1/당일/마감 전 중 고른 시점에 Expo 푸시를 보낸다. 야간(21–08시 KST)에는 보내지 않는다.
+5. **SH·GH·서울 청년안심주택**: 공식 API가 없으므로 **기관 공식 게시판을 저빈도로 수집**한다(마일스톤 M2b). robots.txt·약관 검토를 먼저 하고, 허용 범위 안에서 하루 몇 회 이하로 수집한다. 수집률이 많이 낮으면 공공데이터포털 '데이터 제공신청'([초안](data-offer-requests.md))을 추가로 진행한다.
+6. **범위 밖**: 사전청약, 토지·상가 공고(LH 유형 01·22)
+
+## 2. 코드 패턴 근거
+
+저장소에는 아직 애플리케이션 코드가 없다 (`scripts/probe-apis.mjs` 점검 스크립트뿐). 따를 기존 패턴이 없으므로 M0에서 아래 규칙을 정해 `CLAUDE.md`에 기록한다.
+
+| 항목 | 정할 규칙 |
+|---|---|
+| 이름 | 파일 kebab-case, React 컴포넌트 PascalCase, DB snake_case |
+| 오류 | 어댑터는 `Result<T, IngestError>`를 반환하고, Edge Function은 구조화 로그 후 실패 건만 건너뛴다 |
+| 로깅 | JSON 한 줄 로그 `{fn, source, level, msg, count}`. 인증키·개인정보는 기록하지 않는다 |
+| 데이터 접근 | 앱은 Supabase JS + TanStack Query, 서버는 SQL 함수 / Edge Function |
+| 테스트 | Jest, `*.test.ts`는 코드 옆에 둔다. API 샘플은 `fixtures/*.json`을 쓴다 |
+
+## 3. 아키텍처 개요
+
+```
+data.go.kr ──pg_cron──▶ Edge: ingest-myhome ─┐
+             (06/12/18/23시) Edge: ingest-lh ─┼─▶ notices / notice_units / notice_rounds / notice_files
+                                              │        └─ 변경 감지 → notice_schedule_changes → 예약 푸시 재계산
+                                              └─▶ (M3) Edge: extract-eligibility ← 공고문 PDF(dsAhflInfo)
+Expo 앱 ──Supabase(익명 Auth + RLS)──▶ 조회 · 프로필 · 이벤트 · 알림 구독
+pg_cron(5분) ─▶ Edge: send-due-pushes ─▶ Expo Push API ─▶ receipts 확인 · 무효 토큰 정리
+packages/reco (순수 TS) ── 앱과 Edge Function이 공유
+```
+
+정규화 핵심 (data-sources 7절 기준):
+- 공고 1 : 단지 N (`houseSn`, `dsSbd`) : 주택형 N (`dsList01`)
+- **일정은 회차 배열** `notice_rounds(kind: subscription|documents|winner|contract, starts_at, ends_at, label)`. `schedule_kind`(fixed / rolling / until_notice / tbd)도 둔다.
+- 마이홈 행의 `url`에서 `panId`를 뽑아 LH 공고와 **정확히 매칭**한다. 매칭되면 LH 상세가 우선한다.
+- 금액은 `number | null`과 `amount_note`("공고문 참조")로 저장한다.
+- 진행 상태(접수예정·접수중·마감)는 저장하지 않고 일정으로 계산한다 (마이홈 `sttusNm`은 일반/정정 구분일 뿐이다).
+
+## 4. 마일스톤
+
+| # | 마일스톤 | 핵심 산출물 | 의존 | 복잡도 |
+|---|---|---|---|---|
+| M0 | 기반 세팅 | npm workspaces 모노레포(pnpm 미설치라 npm 사용, `apps/mobile`, `supabase/`, `packages/reco`, `packages/shared`), TS strict, ESLint/Prettier, Jest, CLAUDE.md 규칙, Supabase 로컬 | — | Low |
+| M1 | DB 스키마·RLS | 마이그레이션: notices, notice_units, notice_rounds, notice_files, notice_eligibility, user_profiles, user_events, push_tokens, push_subscriptions, scheduled_pushes. RLS 정책과 테스트 | M0 | Medium |
+| M2 | 수집 파이프라인 | `packages/shared`에 zod 스키마, 마이홈·LH 어댑터(fixtures 기반 TDD), Edge Function `ingest-*`, pg_cron, 변경 감지, 코드표 정리(`docs/codes/`) | M1 | **High** |
+| M2b | SH·GH·청년안심 게시판 수집 | 기관별 robots.txt·약관 검토 보고서(**사용자 승인 필요**) → 승인된 기관만 어댑터 작성(목록만 하루 2~4회, 요청 간격 지연, 식별 가능한 User-Agent, 캐시) → 기관별 **수집률** 지표 | M2 | Medium |
+| M3 | 자격 조건 추출 | 공고문 PDF → 텍스트 → 규칙 기반 추출(나이·소득 %·무주택·혼인기간·자녀·청약통장·거주지) + `parse_confidence`. 정답셋 20건으로 정확도 측정 | M2 | **High** |
+| M4 | 추천 패키지 | `evaluateEligibility`, `scoreNotice`, `rankNotices`, 설명문 생성. 경계값 TDD, 커버리지 80% 이상 | M0 (M3 스키마) | Medium |
+| M5 | 앱 골격·목록·상세 | **M5a 디자인 시스템 먼저**: [DESIGN.md](../DESIGN.md) 토큰 코드화(`packages/shared/theme.ts`, `motion.ts`), Pretendard, 기본 컴포넌트(Pressable 카드·버튼·칩·D-day 배지·타임라인), 컴포넌트 미리보기 화면 → 사용자 디자인 확인. **M5b**: NativeTabs·큰 제목, 목록(필터·정렬·D-day), 상세(일정 타임라인·주택형 칩·원문 링크) | M2 | **High** |
+| M6 | 온보딩·프로필·추천 홈 | 단계별 선택 입력, 익명 Auth, "나에게 맞는 공고" 홈, 추천 사유, 내 정보 삭제 | M4, M5 | Medium |
+| M7 | 푸시 알림 | 권한 프라이밍, 공고별 구독, 시점 설정, `scheduled_pushes` 계산·재계산, `send-due-pushes`, 딥링크, 야간 차단 | M5, M1 | **High** |
+| M8 | 지도·캘린더·관심·비교 | react-native-maps 클러스터, 일정 캘린더, 관심·최근 본·비교(최대 3개) | M5 | Medium |
+| M9 | 행동 기반 보정 | `user_events` 수집, 선호 벡터(지수 감쇠), ±20% 보정, 콜드스타트 20건 기준, 설정값 분리 | M4, M6 | Medium |
+| M10 | QA·출시 준비 | Maestro E2E, 접근성(Dynamic Type·스크린리더·모션 감소), 개인정보 처리방침, EAS 빌드, 스토어 메타 | 전체 | Medium |
+| P | 데이터 제공신청 (조건부, 비개발) | M2b 수집률이 많이 낮은 기관만 대상. 초안은 [data-offer-requests.md](data-offer-requests.md)에 작성 완료 → **사용자가 직접 제출** | M2b 결과 | Low |
+
+권장 순서: M0 → M1 → M2 → M2b → (M3 ∥ M4) → M5 → M6 → M7 → M8 → M9 → M10. P는 M2b 결과를 보고 결정한다.
+
+**수집률 정의 (M2b)**: 기관 게시판에 올라온 입주자 모집공고 중 우리 DB에 일정(접수 시작·마감)까지 정상 반영된 비율. 기준 기간 4주, 수동 표본 대조로 측정한다. **80% 미만이면 "많이 낮음"으로 보고 P를 진행한다** (기준값은 M2b 보고 때 사용자와 확정).
+
+## 체크리스트
+
+진행하면서 체크한다. 사용자 작업은 **(사용자)**로 표시한다.
+
+- [x] 공식 API 실호출 확인 (마이홈·LH 3종), 샘플 `fixtures/` 저장
+- [x] 데이터 제공신청서 초안 작성 ([data-offer-requests.md](data-offer-requests.md))
+- [ ] 계획 승인 **(사용자)**
+- [x] M0 기반 세팅 (npm workspaces, Expo SDK 58, `@homecoming/shared` 토큰 + 대비 테스트 23개, expo-doctor 20/20)
+- [x] M1 DB 스키마·RLS 작성 (`supabase/migrations/`, pgTAP 15개 `supabase/tests/database/`)
+- [x] M1 로컬 Supabase에서 마이그레이션 적용 + pgTAP 15/15 통과, `db lint` public 스키마 이슈 없음 (2026-12-19)
+- [ ] M2 마이홈·LH 수집 파이프라인
+- [ ] M2b-1 SH 게시판 robots.txt·약관 검토 → 보고
+- [ ] M2b-2 GH 게시판 robots.txt·약관 검토 → 보고
+- [ ] M2b-3 서울 청년안심주택 게시판 robots.txt·약관 검토 → 보고
+- [ ] M2b-4 기관별 수집 허용 여부 승인 **(사용자)**
+- [ ] M2b-5 승인된 기관 어댑터 구현 (저빈도·캐시·실패 격리)
+- [ ] M2b-6 기관별 수집률 4주 측정 → 보고
+- [ ] P 수집률이 많이 낮은 기관이 있으면 제공신청서 제출 **(사용자)** → 결과를 data-offer-requests.md에 기록
+- [ ] M3 자격 조건 추출
+- [ ] M4 추천 패키지
+- [x] 디자인 방향·토큰 정의 ([DESIGN.md](../DESIGN.md))
+- [ ] M5a 디자인 시스템 코드화 + 컴포넌트 미리보기
+- [ ] M5a 디자인 확인 **(사용자)**
+- [ ] M5b 앱 골격·목록·상세
+- [ ] M6 온보딩·프로필·추천 홈
+- [ ] M7 푸시 알림
+- [ ] M8 지도·캘린더·관심·비교
+- [ ] M9 행동 기반 보정
+- [ ] M10 QA·출시 준비
+
+### 마일스톤별 완료 기준 (요약)
+- **M2**: 로컬에서 `ingest-*`를 실행하면 실제 공고가 notices에 들어가고, 같은 실행을 반복해도 중복이 생기지 않는다(멱등). 정정공고가 이전 공고와 연결된다.
+- **M3**: 정답셋 기준으로 필드별 정확도를 보고한다. 확신도가 낮은 필드는 `maybe`로 처리된다.
+- **M4**: 청년·신혼·고령·다자녀·소득 초과·유주택·정보 누락 케이스가 통과한다.
+- **M7**: 테스트 공고 일정으로 실제 기기에 예약 푸시가 도착하고, 탭하면 상세로 이동한다. 일정이 바뀌면 예약이 다시 계산된다.
+
+### 마일스톤마다 거치는 게이트
+TDD(`tdd-workflow`) → 구현 → `/code-review` → (UI면) DESIGN.md 7절 디자인 게이트 + `/emil:review-animations` → (Auth·개인정보·푸시면) `security-review` → `graphify update .` → 변경 요약과 남은 위험 보고
+
+## 5. 위험
+
+| 위험 | 수준 | 대응 |
+|---|---|---|
+| 자격 조건이 PDF 자유 텍스트라 추출이 부정확함 | **높음** | 확신도·"확인 필요" 표시, 원문 링크 상시 노출, 정답셋으로 측정. 규칙 기반이 부족하면 LLM 추출 도입 여부를 그때 결정 |
+| 마이홈 개발계정 1,000건/일 한도 | 중간 | numOfRows=100, 하루 4회, 변경분만 LH 상세 호출. 출시 전 운영계정(활용사례 등록) 증량 신청 |
+| API 필드·형식 변경, `"공고문 참조"` 같은 비정형 값 | 중간 | zod 검증으로 실패 건만 격리하고 알림 로그를 남김. fixtures 회귀 테스트 |
+| 접수 일정 변경·정정공고로 잘못된 시점에 푸시 | 중간 | 수집 때마다 변경 감지 → 예약 재계산 + "일정 변경" 알림 |
+| 민감 개인정보(소득·자산·혼인) 보관 | 중간 | 구간값만 받음, RLS, 삭제 기능, 처리방침. 프로필을 기기에만 두는 방식도 M6에서 검토 |
+| SH·GH 게시판 구조 변경으로 수집 중단 | 중간 | 기관별 어댑터 분리, 0건 수집 시 경고, 수집률 모니터링. 낮으면 제공신청(P) |
+| 게시판 수집의 약관·법적 문제 | 중간 | 수집 전 robots.txt·약관 검토와 사용자 승인. 목록·링크만 저장하고 원문은 재배포하지 않음 |
+| iOS 푸시 인증서·EAS 설정 지연 | 낮음 | M7 시작 전에 Apple Developer 계정 준비 (사용자 작업) |
+| ECC 전체 플러그인의 세션당 약 35k 토큰 | 낮음 | 사용자 결정으로 유지. Headroom 프록시로 일부 상쇄 |
+
+## 6. 사용자가 해야 할 일
+
+- Supabase 프로젝트 생성 (M1 원격 배포 전)
+- Expo 계정·EAS, Apple Developer / Google Play 계정 (M7, M10)
+- M2b 기관별 수집 허용 여부 승인
+- (수집률이 낮을 때) 데이터 제공신청서 제출 (P)
+- 출시 전 앱 이름 확정
+
+## 7. 다음 행동
+
+승인하면 **M0(기반 세팅) → M1(스키마)** 부터 시작한다. 각 마일스톤이 끝날 때마다 보고하고 다음으로 넘어간다.

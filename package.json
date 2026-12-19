@@ -1,0 +1,20 @@
+{
+  "name": "homecoming",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "jest",
+    "typecheck": "tsc -p packages/shared --noEmit && tsc -p packages/reco --noEmit && tsc -p apps/mobile --noEmit",
+    "mobile": "npm --workspace mobile run start",
+    "probe": "node --env-file=.env scripts/probe-apis.mjs"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.5",
+    "typescript": "~6.0.3"
+  }
+}
