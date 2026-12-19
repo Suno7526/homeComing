@@ -7,9 +7,10 @@
   ],
   "scripts": {
     "test": "jest",
-    "typecheck": "tsc -p packages/shared --noEmit && tsc -p packages/reco --noEmit && tsc -p apps/mobile --noEmit",
+    "typecheck": "tsc -p packages/shared --noEmit && tsc -p packages/reco --noEmit && tsc -p supabase/functions/_shared && tsc -p apps/mobile --noEmit",
     "mobile": "npm --workspace mobile run start",
-    "probe": "node --env-file=.env scripts/probe-apis.mjs"
+    "probe": "node --env-file=.env scripts/probe-apis.mjs",
+    "test:db": "supabase test db"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

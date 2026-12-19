@@ -41,7 +41,7 @@ set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 
 -- 3
-select is((select count(*)::int from public.notices), 1, 'anon은 공고를 읽을 수 있다');
+select is((select count(*)::int from public.notices where source_notice_id = 'TEST-1'), 1, 'anon은 공고를 읽을 수 있다');
 -- 4
 select throws_ok(
   $$insert into public.notices (source, source_notice_id, agency_name, title, category)

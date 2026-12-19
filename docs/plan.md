@@ -50,7 +50,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
 |---|---|---|---|---|
 | M0 | 기반 세팅 | npm workspaces 모노레포(pnpm 미설치라 npm 사용, `apps/mobile`, `supabase/`, `packages/reco`, `packages/shared`), TS strict, ESLint/Prettier, Jest, CLAUDE.md 규칙, Supabase 로컬 | — | Low |
 | M1 | DB 스키마·RLS | 마이그레이션: notices, notice_units, notice_rounds, notice_files, notice_eligibility, user_profiles, user_events, push_tokens, push_subscriptions, scheduled_pushes. RLS 정책과 테스트 | M0 | Medium |
-| M2 | 수집 파이프라인 | `packages/shared`에 zod 스키마, 마이홈·LH 어댑터(fixtures 기반 TDD), Edge Function `ingest-*`, pg_cron, 변경 감지, 코드표 정리(`docs/codes/`) | M1 | **High** |
+| M2 | 수집 파이프라인 | 마이홈·LH 어댑터(fixtures 기반 TDD), Edge Function `ingest`, pg_cron, 변경 감지. **실제 구현**: 공용 코드는 Deno·Node 겸용 순수 TS(`supabase/functions/_shared/ingest/`)로 두고 zod 대신 손으로 쓴 응답 검사(의존성 없이 Deno 배포). 코드표 정리는 필요해질 때로 미룸 | M1 | **High** |
 | M2b | SH·GH·청년안심 게시판 수집 | 기관별 robots.txt·약관 검토 보고서(**사용자 승인 필요**) → 승인된 기관만 어댑터 작성(목록만 하루 2~4회, 요청 간격 지연, 식별 가능한 User-Agent, 캐시) → 기관별 **수집률** 지표 | M2 | Medium |
 | M3 | 자격 조건 추출 | 공고문 PDF → 텍스트 → 규칙 기반 추출(나이·소득 %·무주택·혼인기간·자녀·청약통장·거주지) + `parse_confidence`. 정답셋 20건으로 정확도 측정 | M2 | **High** |
 | M4 | 추천 패키지 | `evaluateEligibility`, `scoreNotice`, `rankNotices`, 설명문 생성. 경계값 TDD, 커버리지 80% 이상 | M0 (M3 스키마) | Medium |
@@ -76,7 +76,10 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
 - [x] M0 기반 세팅 (npm workspaces, Expo SDK 58, `@homecoming/shared` 토큰 + 대비 테스트 23개, expo-doctor 20/20)
 - [x] M1 DB 스키마·RLS 작성 (`supabase/migrations/`, pgTAP 15개 `supabase/tests/database/`)
 - [x] M1 로컬 Supabase에서 마이그레이션 적용 + pgTAP 15/15 통과, `db lint` public 스키마 이슈 없음 (2026-12-19)
-- [ ] M2 마이홈·LH 수집 파이프라인
+- [x] M2 마이홈·LH 수집 파이프라인 ([ingest.md](ingest.md)): 어댑터·합치기·정정 연결·저장 RPC·pg_cron. Jest 99개 + pgTAP 37개, 로컬 실수집으로 멱등성 확인 (2026-12-19)
+- [ ] M2 운영 배포: `db push`·`functions deploy ingest`·Vault 비밀 등록 **(사용자 확인 후)**
+- [ ] M2 분양(05) 공급정보 금액 필드 실측 → `sale_price` 채우기
+- [ ] M5b 목록에서 정정된 원공고 숨기기 (`previous_notice_id`로 참조되는 공고)
 - [ ] M2b-1 SH 게시판 robots.txt·약관 검토 → 보고
 - [ ] M2b-2 GH 게시판 robots.txt·약관 검토 → 보고
 - [ ] M2b-3 서울 청년안심주택 게시판 robots.txt·약관 검토 → 보고

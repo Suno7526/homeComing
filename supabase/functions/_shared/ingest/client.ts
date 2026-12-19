@@ -1,0 +1,112 @@
+// data.go.kr 호출기. 재시도·타임아웃·호출 간격을 지키고, 인증키와 쿼리스트링은 로그에 남기지 않는다.
+import { err, ok, type Logger, type Result } from './types.ts';
+
+export const ENDPOINTS = {
+  myhome_rent: 'https://apis.data.go.kr/1613000/HWSPR02/rsdtRcritNtcList',
+  myhome_sale: 'https://apis.data.go.kr/1613000/HWSPR02/ltRsdtRcritNtcList',
+  lh_list: 'https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1',
+  lh_detail: 'https://apis.data.go.kr/B552555/lhLeaseNoticeDtlInfo1/getLeaseNoticeDtlInfo1',
+  lh_supply: 'https://apis.data.go.kr/B552555/lhLeaseNoticeSplInfo1/getLeaseNoticeSplInfo1',
+} as const;
+export type EndpointName = keyof typeof ENDPOINTS;
+
+/** LH 목록 API만 파라미터 이름이 ServiceKey(대문자)다 */
+const KEY_PARAM: Record<EndpointName, string> = {
+  myhome_rent: 'serviceKey',
+  myhome_sale: 'serviceKey',
+  lh_list: 'ServiceKey',
+  lh_detail: 'serviceKey',
+  lh_supply: 'serviceKey',
+};
+
+/** 포털의 Encoding 키(%2B 등)를 받으면 한 번 디코드한다. URLSearchParams가 다시 인코딩한다 */
+export function normalizeServiceKey(raw: string): string {
+  const key = raw.trim();
+  return key.includes('%') ? decodeURIComponent(key) : key;
+}
+
+export interface ApiClientOptions {
+  serviceKey: string;
+  fetch?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  timeoutMs?: number;
+  retries?: number;
+  minIntervalMs?: number;
+  log?: Logger;
+}
+
+export interface ApiClient {
+  get(endpoint: EndpointName, params: Record<string, string>): Promise<Result<unknown>>;
+  calls(): number;
+}
+
+/** 키 오류 등은 XML로 온다: <returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg> */
+function xmlErrorMessage(text: string): string {
+  const m = /<(returnAuthMsg|errMsg|resultMsg)>([^<]*)</.exec(text);
+  return m?.[2]?.trim() || 'JSON이 아닌 응답';
+}
+
+const retryable = (status: number) => status === 429 || status >= 500;
+
+export function createApiClient(opts: ApiClientOptions): ApiClient {
+  const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = opts.now ?? Date.now;
+  const timeoutMs = opts.timeoutMs ?? 15_000;
+  const retries = opts.retries ?? 2;
+  const minInterval = opts.minIntervalMs ?? 150;
+  const log: Logger = opts.log ?? (() => {});
+  const key = normalizeServiceKey(opts.serviceKey);
+  let count = 0;
+  let last = 0;
+
+  async function once(endpoint: EndpointName, params: Record<string, string>): Promise<Result<unknown> & { retry?: boolean }> {
+    // 동시에 여러 호출이 와도 시작 시각이 minInterval 간격이 되도록 자리를 먼저 잡는다
+    const slot = Math.max(now(), last + minInterval);
+    last = slot;
+    const wait = slot - now();
+    if (wait > 0) await sleep(wait);
+    count += 1;
+
+    const url = `${ENDPOINTS[endpoint]}?${new URLSearchParams({ [KEY_PARAM[endpoint]]: key, ...params })}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const started = now();
+    try {
+      const res = await doFetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      const text = await res.text();
+      log({ level: res.ok ? 'info' : 'warn', event: 'api_call', endpoint, status: res.status, ms: now() - started });
+      if (!res.ok) {
+        return { ...err({ code: 'http', source: endpoint, status: res.status, message: `HTTP ${res.status}` }), retry: retryable(res.status) };
+      }
+      try {
+        return ok(JSON.parse(text) as unknown);
+      } catch {
+        return err({ code: 'api', source: endpoint, message: xmlErrorMessage(text) });
+      }
+    } catch (e) {
+      const aborted = e instanceof Error && e.name === 'AbortError';
+      log({ level: 'warn', event: 'api_call_failed', endpoint, reason: aborted ? 'timeout' : 'network' });
+      return { ...err({ code: aborted ? 'timeout' : 'network', source: endpoint, message: aborted ? `${timeoutMs}ms 초과` : '네트워크 오류' }), retry: true };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    async get(endpoint, params) {
+      let attempt = 0;
+      for (;;) {
+        const r = await once(endpoint, params);
+        if (r.ok || !r.retry || attempt >= retries) {
+          if (r.ok) return ok(r.value);
+          return err(r.error);
+        }
+        attempt += 1;
+        await sleep(500 * 2 ** (attempt - 1));
+      }
+    },
+    calls: () => count,
+  };
+}

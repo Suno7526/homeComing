@@ -12,6 +12,7 @@
 - 계획과 체크리스트: [docs/plan.md](docs/plan.md)
 - 데이터 소스: [docs/data-sources.md](docs/data-sources.md)
 - 벤치마크: [docs/benchmark.md](docs/benchmark.md)
+- 수집 파이프라인 운영: [docs/ingest.md](docs/ingest.md)
 
 ## graphify
 

@@ -1,0 +1,148 @@
+import type { ApiClient, EndpointName } from './client.ts';
+import { lhWindow, myhomeWindow, pickForDetail, runIngest, type IngestStore } from './pipeline.ts';
+import type { LhListItem } from './lh.ts';
+import { loadFixture } from './testing.ts';
+import { err, ok, type LogEvent, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
+
+const fixtures = {
+  myhome_rent: loadFixture('myhome-rent'),
+  myhome_sale: loadFixture('myhome-sale'),
+  lh_list: loadFixture('lh-list'),
+  lh_detail: loadFixture('lh-detail'),
+  lh_supply: loadFixture('lh-supply'),
+};
+const emptyMyhome = { response: { header: { resultCode: '03' }, body: {} } };
+const emptyLh = [{ dsSch: [{}] }, { dsList: [], resHeader: [{ SS_CODE: 'Y' }] }];
+
+type Call = { endpoint: EndpointName; params: Record<string, string> };
+
+function fakeClient(fail: Partial<Record<EndpointName, true>> = {}): ApiClient & { log: Call[] } {
+  const log: Call[] = [];
+  return {
+    log,
+    calls: () => log.length,
+    async get(endpoint, params): Promise<Result<unknown>> {
+      log.push({ endpoint, params });
+      if (fail[endpoint]) return err({ code: 'http', source: endpoint, status: 500, message: 'HTTP 500' });
+      if (endpoint.startsWith('myhome')) return ok(params.pageNo === '1' ? fixtures[endpoint] : emptyMyhome);
+      if (endpoint === 'lh_list') return ok(params.UPP_AIS_TP_CD === '06' && params.PAGE === '1' ? fixtures.lh_list : emptyLh);
+      return ok(fixtures[endpoint]);
+    },
+  };
+}
+
+function fakeStore(detailed: string[] = []): IngestStore & { saved: Array<NoticePayload & { content_hash: string }> } {
+  const saved: Array<NoticePayload & { content_hash: string }> = [];
+  return {
+    saved,
+    async lhDetailedPanIds() {
+      return ok(new Set(detailed));
+    },
+    async upsert(n): Promise<Result<UpsertStatus>> {
+      saved.push(n);
+      return ok('inserted');
+    },
+  };
+}
+
+const NOW = new Date('2026-12-19T03:00:00Z'); // KST 12:00
+const opts = { now: NOW, detailBudget: 10, pageSize: 100 };
+
+describe('수집 기간', () => {
+  it('마이홈은 지난달~이번 달 (KST)', () => {
+    expect(myhomeWindow(NOW, 1)).toEqual({ yearMtBegin: '202611', yearMtEnd: '202612' });
+    expect(myhomeWindow(new Date('2026-12-31T16:00:00Z'), 1)).toEqual({ yearMtBegin: '202612', yearMtEnd: '202701' });
+  });
+  it('LH는 게시일 90일 전부터, 마감일 400일 뒤까지', () => {
+    expect(lhWindow(NOW, 90)).toEqual({ PAN_NT_ST_DT: '2026.09.20', CLSG_DT: '2028.01.23' });
+  });
+});
+
+describe('pickForDetail', () => {
+  const item = (id: string, date: string, ss = '공고중') => ({ PAN_ID: id, PAN_NM: id, PAN_NT_ST_DT: date, PAN_SS: ss }) as LhListItem;
+  it('상세가 없는 공고 먼저, 그다음 마감 전 공고. 마감된 공고는 다시 받지 않는다', () => {
+    const items = [item('a', '2026.12.01'), item('b', '2026.12.10'), item('c', '2026.12.05', '접수마감'), item('d', '2026.11.01')];
+    expect(pickForDetail(items, new Set(['a', 'c']), 10).map((i) => i.PAN_ID)).toEqual(['b', 'd', 'a']);
+    expect(pickForDetail(items, new Set(), 2).map((i) => i.PAN_ID)).toEqual(['b', 'c']);
+  });
+});
+
+describe('runIngest', () => {
+  it('모든 소스를 받아 합친 뒤 해시와 함께 저장한다', async () => {
+    const client = fakeClient();
+    const store = fakeStore();
+    const { status, stats } = await runIngest(client, store, () => {}, opts);
+
+    expect(status).toBe('ok');
+    expect(stats).toMatchObject({ myhome_items: 107, lh_items: 50, lh_detailed: 5, inserted: stats.notices, failed: 0 });
+    expect(store.saved.every((n) => /^[0-9a-f]{64}$/.test(n.content_hash))).toBe(true);
+    // 같은 LH 공고는 한 번만 저장
+    const keys = store.saved.map((n) => `${n.source}:${n.source_notice_id}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    // 상세 예산 10회 = 공고 5개 × (상세+공급)
+    expect(client.log.filter((c) => c.endpoint === 'lh_detail' || c.endpoint === 'lh_supply')).toHaveLength(10);
+    expect(stats.api_calls).toBe(client.log.length);
+  });
+
+  it('LH 4개 공고유형을 모두 조회한다', async () => {
+    const client = fakeClient();
+    await runIngest(client, fakeStore(), () => {}, opts);
+    expect(client.log.filter((c) => c.endpoint === 'lh_list').map((c) => c.params.UPP_AIS_TP_CD)).toEqual(['05', '06', '13', '39']);
+  });
+
+  it('소스 하나가 실패하면 나머지는 저장하고 partial', async () => {
+    const store = fakeStore();
+    const { status, stats } = await runIngest(fakeClient({ myhome_sale: true }), store, () => {}, opts);
+    expect(status).toBe('partial');
+    expect(stats.errors[0]).toMatchObject({ source: 'myhome_sale', code: 'http' });
+    expect(store.saved.length).toBeGreaterThan(0);
+  });
+
+  it('모든 소스가 실패하면 failed', async () => {
+    const { status } = await runIngest(
+      fakeClient({ myhome_rent: true, myhome_sale: true, lh_list: true }),
+      fakeStore(),
+      () => {},
+      opts,
+    );
+    expect(status).toBe('failed');
+  });
+
+  it('저장 실패는 세고 계속 진행한다', async () => {
+    const store = fakeStore();
+    let n = 0;
+    store.upsert = async () => (n++ === 0 ? err({ code: 'api', message: 'boom' }) : ok('unchanged' as const));
+    const { stats } = await runIngest(fakeClient(), store, () => {}, opts);
+    expect(stats.failed).toBe(1);
+    expect(stats.unchanged).toBe(stats.notices - 1);
+  });
+
+  it('예산을 넘는 상세는 다음 회차로 미룬다', async () => {
+    const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, opts);
+    expect(stats.lh_detailed).toBe(5);
+    expect(stats.detail_deferred).toBe(45);
+  });
+
+  it('마감 시각이 지나면 상세 호출을 멈춘다', async () => {
+    const client = fakeClient();
+    const { status, stats } = await runIngest(client, fakeStore(), () => {}, { ...opts, detailDeadline: 0, clock: () => 1 });
+    expect(stats.lh_detailed).toBe(0);
+    expect(stats.detail_deferred).toBe(50);
+    expect(client.log.some((c) => c.endpoint === 'lh_detail')).toBe(false);
+    expect(status).toBe('ok');
+  });
+
+  it('동시 저장이어도 원공고를 정정공고보다 먼저 저장한다', async () => {
+    const store = fakeStore();
+    await runIngest(fakeClient(), store, () => {}, { ...opts, upsertConcurrency: 8 });
+    const firstCorrection = store.saved.findIndex((n) => n.is_correction);
+    expect(firstCorrection).toBeGreaterThan(0);
+    expect(store.saved.slice(firstCorrection).every((n) => n.is_correction)).toBe(true);
+  });
+
+  it('완료 로그를 남긴다 (오류 목록 대신 개수)', async () => {
+    const logs: LogEvent[] = [];
+    await runIngest(fakeClient(), fakeStore(), (e) => logs.push(e), opts);
+    expect(logs.at(-1)).toMatchObject({ event: 'ingest_done', status: 'ok', errors: 0 });
+  });
+});

@@ -1,0 +1,102 @@
+// 공고 수집 Edge Function. pg_cron이 4시간마다 POST로 부른다 (migrations/20261219000400_ingest_cron.sql).
+// 인증: Authorization: Bearer <service_role 키>. anon 키·앱 사용자는 부를 수 없다.
+// 환경 변수: DATA_GO_KR_KEY (공공데이터포털 인증키, `supabase secrets set`으로 등록), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (자동 주입)
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import {
+  createApiClient,
+  err,
+  ok,
+  runIngest,
+  type IngestStore,
+  type LogEvent,
+  type UpsertStatus,
+} from '../_shared/ingest/index.ts';
+
+const log = (e: LogEvent) => console.log(JSON.stringify({ ts: new Date().toISOString(), fn: 'ingest', ...e }));
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i += 1) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
+function intIn(v: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof v === 'number' ? Math.trunc(v) : Number.NaN;
+  return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json(405, { error: 'POST만 받습니다' });
+
+  const url = Deno.env.get('SUPABASE_URL');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const apiKey = Deno.env.get('DATA_GO_KR_KEY');
+  if (!url || !serviceKey) return json(500, { error: 'SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY 없음' });
+  if (!safeEqual(req.headers.get('Authorization') ?? '', `Bearer ${serviceKey}`)) return json(401, { error: 'unauthorized' });
+  if (!apiKey) return json(500, { error: 'DATA_GO_KR_KEY가 설정되지 않았습니다' });
+
+  const body: Record<string, unknown> = await req.json().catch(() => ({}));
+  const lhTypes = Array.isArray(body.lh_types)
+    ? body.lh_types.filter((t): t is string => typeof t === 'string' && /^(05|06|13|39)$/.test(t))
+    : undefined;
+
+  const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  // 실행 제한에 걸려 끝을 못 적은 회차는 실패로 닫고, 진행 중인 회차가 있으면 겹쳐 돌지 않는다
+  const tenMinutesAgo = new Date(Date.now() - 10 * 60_000).toISOString();
+  await db
+    .from('ingest_runs')
+    .update({ status: 'failed', error: '실행 시간 초과로 종료됨', finished_at: new Date().toISOString() })
+    .eq('status', 'running')
+    .lt('started_at', tenMinutesAgo);
+  const active = await db
+    .from('ingest_runs')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'running')
+    .gte('started_at', new Date(Date.now() - 5 * 60_000).toISOString());
+  if ((active.count ?? 0) > 0) return json(409, { error: '이미 수집 중입니다' });
+
+  const run = await db.from('ingest_runs').insert({}).select('id').single();
+  if (run.error) {
+    log({ level: 'error', event: 'run_start_failed', message: run.error.message });
+    return json(500, { error: 'ingest_runs 기록 실패' });
+  }
+  const runId: number = run.data.id;
+
+  const store: IngestStore = {
+    async lhDetailedPanIds() {
+      const r = await db.rpc('ingest_lh_detailed_ids');
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
+    },
+    async upsert(notice) {
+      const r = await db.rpc('ingest_upsert_notice', { p: notice });
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(r.data as UpsertStatus);
+    },
+  };
+
+  try {
+    const startedAt = Date.now();
+    const client = createApiClient({ serviceKey: apiKey, log });
+    const { status, stats } = await runIngest(client, store, log, {
+      now: new Date(startedAt),
+      lhTypes: lhTypes?.length ? lhTypes : undefined,
+      detailBudget: intIn(body.detail_budget, 0, 400, 120),
+      detailConcurrency: 3,
+      // 호스팅 Edge Function 실행 제한(150초) 안에 저장까지 끝내도록 상세 호출은 90초에서 끊는다
+      detailDeadline: startedAt + 90_000,
+    });
+    await db.from('ingest_runs').update({ status, stats, finished_at: new Date().toISOString() }).eq('id', runId);
+    return json(200, { run_id: runId, status, stats });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    log({ level: 'error', event: 'ingest_crashed', message });
+    await db.from('ingest_runs').update({ status: 'failed', error: message, finished_at: new Date().toISOString() }).eq('id', runId);
+    return json(500, { run_id: runId, status: 'failed' });
+  }
+});

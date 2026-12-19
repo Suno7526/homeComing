@@ -1,0 +1,75 @@
+# 공고 수집 파이프라인 (M2)
+
+마이홈포털 API(임대·분양)와 LH API 3종(목록·상세·공급)에서 공고를 받아 Supabase에 저장한다.
+
+## 구조
+
+```
+pg_cron (4시간마다, KST 01·05·09·13·17·21시 10분)
+  └─ private.trigger_ingest()          Vault의 URL·키로 pg_net POST
+       └─ Edge Function  ingest        supabase/functions/ingest/index.ts
+            └─ runIngest()             supabase/functions/_shared/ingest/pipeline.ts
+                 ├─ 마이홈 임대·분양 목록     myhome.ts
+                 ├─ LH 목록 (05·06·13·39)   lh.ts
+                 ├─ LH 상세·공급 (예산 안에서)
+                 ├─ 합치기·정정 연결         merge.ts
+                 └─ 공고마다 RPC ingest_upsert_notice(jsonb)   migrations/…000300_ingest.sql
+```
+
+- `_shared/ingest/`는 Deno·Node 양쪽에서 도는 순수 TS다. 테스트는 Jest(`npm test`), 실제 응답 샘플은 `fixtures/`.
+- 실행 기록은 `ingest_runs`(서버 전용)에 남는다. 상태: `ok` / `partial`(소스 일부 실패) / `failed`.
+
+## 규칙
+
+| 항목 | 내용 |
+| --- | --- |
+| 공고 키 | LH 공고는 마이홈에서 왔든 LH에서 왔든 `lh:PAN_ID`. 그 밖은 `myhome:rent:<pblancId>` 식 |
+| 합치기 | 같은 LH 공고는 LH 값을 쓰고 빈 칸만 마이홈으로 채운다 |
+| 덮어쓰기 방지 | 저장된 것보다 덜 완전한 데이터(`providers`가 부분집합이 아님)는 건너뛴다 (`skipped_less_complete`) |
+| 변경 감지 | `raw`를 뺀 내용의 SHA-256(`content_hash`)이 같으면 `unchanged` |
+| 회차 | (종류, 라벨)로 같은 행을 갱신한다. 예약 푸시가 회차를 참조하므로 지우고 다시 넣지 않는다 |
+| 일정 변경 기록 | 있던 **접수** 일정이 바뀐 경우만 `notice_schedule_changes`에 남긴다 (M7 푸시 재계산 근거) |
+| 정정공고 | 제목이 `[정정공고]`로 시작하면 정정. 마이홈 `beforePblancId` 또는 같은 제목의 원공고에 `previous_notice_id`로 잇는다. LH `PAN_SS='정정공고중'`은 정정된 **원공고**에 붙는 값이다 |
+| 날짜 | 모두 KST(+09:00). 시작은 00:00, 끝은 23:59:59. LH 신청일시(`ACP_DTTM`)에 시각이 있으면 그 시각. `9999.12.31`은 미정(null) |
+| 금액 | 원 단위. "공고문 참조"는 `amount_note` |
+
+## 호출량과 실행 시간 (2026-12-19 로컬 실측)
+
+- 한 회차: 마이홈 약 3회 + LH 목록 약 6회 + 상세·공급 최대 120회(공고 60개). data.go.kr 응답이 호출당 약 1초라 상세는 3개씩 동시에 받는다.
+- 소요 66~84초. 호스팅 Edge Function 실행 제한(150초)에 맞춰 상세 호출은 시작 후 90초에서 멈추고 나머지는 다음 회차로 미룬다(`detail_deferred`).
+- 우선순위: 상세가 없는 공고 → 접수 마감 전 공고. 마감됐고 상세가 있는 공고는 다시 받지 않는다.
+- 하루 6회 기준: 마이홈 약 18회/일(한도 1,000), LH 약 760회/일(한도 10,000).
+
+## 로컬 실행
+
+```powershell
+npx supabase start
+npx supabase functions serve --env-file <DATA_GO_KR_KEY 한 줄만 든 파일>
+```
+
+다른 터미널에서 (`supabase status -o env`의 `API_URL`, `SERVICE_ROLE_KEY`):
+
+```powershell
+curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "Content-Type: application/json" -d "{}"
+```
+
+본문 옵션: `{"detail_budget": 0~400, "lh_types": ["06"]}`.
+
+## 배포 (사용자 확인 후)
+
+1. `npx supabase link --project-ref <ref>` → `npx supabase db push`
+2. `npx supabase secrets set DATA_GO_KR_KEY=<인증키>` (Encoding·Decoding 키 모두 가능)
+3. `npx supabase functions deploy ingest`
+4. SQL 편집기에서 Vault 등록 (값은 채팅·파일에 남기지 않는다):
+   ```sql
+   select vault.create_secret('https://<ref>.supabase.co', 'ingest_project_url');
+   select vault.create_secret('<service_role 키>', 'ingest_service_role_key');
+   ```
+5. 확인: `select * from public.ingest_runs order by id desc limit 5;`
+
+## 남은 일
+
+- 분양(05) 공급정보 API의 금액 필드는 아직 실측하지 못했다. 현재 `sale_price`는 비워 둔다.
+- 마이홈 코드표(xlsx) 정리(`docs/codes/`)는 지역 필터에 코드가 필요해지면 한다. 지금은 응답의 시도·시군구 이름을 쓴다.
+- 원공고가 수집 기간(게시 90일) 밖이면 정정공고가 원공고에 이어지지 않는다.
+- 앱 목록은 정정된 원공고(다른 공고의 `previous_notice_id`로 참조되는 공고)를 숨겨야 한다 → M5b 목록 쿼리.
