@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "packages/reco/src/index.ts": {
-    "mtime": 1797762282.641613,
-    "seen": 1797762409.0749822,
-    "ast_hash": "97da0251f163f7d414517482a551ded4",
+    "mtime": 1797762678.5789316,
+    "seen": 1797763009.2420287,
+    "ast_hash": "bfe4c41894a0af950ff4fe10520ea5b1",
     "semantic_hash": ""
   },
   "packages/reco/tsconfig.json": {
@@ -204,15 +204,15 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/lh.test.ts": {
-    "mtime": 1797698437.7628925,
-    "seen": 1797698892.182852,
-    "ast_hash": "a08f3f5ec40c1dcc693264cb5f3927bb",
+    "mtime": 1797762922.3704317,
+    "seen": 1797763009.2596107,
+    "ast_hash": "5c05505d16acb2cfc3c01ba1949fcfb7",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/lh.ts": {
-    "mtime": 1797698437.759915,
-    "seen": 1797698892.1828554,
-    "ast_hash": "27d59658136d12f878b14d31a51848d1",
+    "mtime": 1797763014.307145,
+    "seen": 1797763058.3702455,
+    "ast_hash": "1ed5d4befe9780f1588d5a25179e2cd7",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/merge.test.ts": {
@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   "docs/data-sources.md": {
-    "mtime": 1797725829.9570847,
-    "seen": 1797727813.753646,
-    "ast_hash": "7e73f11e66e1c9521e65d1a08692637f",
+    "mtime": 1797762981.8431911,
+    "seen": 1797763009.2668138,
+    "ast_hash": "ae5dc35c7a86ea991b7ead53467a80e6",
     "semantic_hash": ""
   },
   "docs/ingest.md": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1797762311.343968,
-    "seen": 1797762409.1198432,
-    "ast_hash": "d3d223cf27bc4ca19bf8d84150c42215",
+    "mtime": 1797762975.1923914,
+    "seen": 1797763009.2678602,
+    "ast_hash": "31f1ed3e83fbee994c0365e663f47e9e",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -654,9 +654,9 @@
     "semantic_hash": ""
   },
   "packages/reco/src/behavior.ts": {
-    "mtime": 1797762280.753614,
-    "seen": 1797762409.073628,
-    "ast_hash": "4b52f6c37901e77622f0a2875d874fad",
+    "mtime": 1797762678.5778654,
+    "seen": 1797763009.2412484,
+    "ast_hash": "f52d1998f7ebe45f213a51d958519269",
     "semantic_hash": ""
   },
   "packages/reco/src/eligibility.test.ts": {
@@ -1152,9 +1152,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/app/(tabs)/(home)/index.tsx": {
-    "mtime": 1797762311.2331047,
-    "seen": 1797762409.0436766,
-    "ast_hash": "366035abdab8bbb780910cf3cbd9a994",
+    "mtime": 1797762678.5511367,
+    "seen": 1797763009.2211397,
+    "ast_hash": "d649d5b870897f8a8ae094294c44b4af",
     "semantic_hash": ""
   },
   "apps/mobile/src/app/(tabs)/(me)/_layout.tsx": {
@@ -1230,15 +1230,15 @@
     "semantic_hash": ""
   },
   "packages/reco/src/tags.test.ts": {
-    "mtime": 1797762299.851225,
-    "seen": 1797762409.0778034,
-    "ast_hash": "3d6173932bc38899c803b45e180b5f4c",
+    "mtime": 1797762678.5809736,
+    "seen": 1797763009.2443504,
+    "ast_hash": "6fffc93eaf604daadfffc300997fbfe1",
     "semantic_hash": ""
   },
   "packages/reco/src/tags.ts": {
-    "mtime": 1797762298.7061212,
-    "seen": 1797762409.0778055,
-    "ast_hash": "50018ab3c177587c9ced42a643cc9414",
+    "mtime": 1797762678.5825162,
+    "seen": 1797763009.2443533,
+    "ast_hash": "7ba217d6f7f1f3e430767a07c2c96d0a",
     "semantic_hash": ""
   },
   "packages/shared/src/profile.test.ts": {

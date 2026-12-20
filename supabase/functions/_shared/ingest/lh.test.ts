@@ -165,3 +165,43 @@ describe('공공임대(리츠) 공급정보 칸 이름', () => {
     expect(n.price_rent_min).toBe(355090);
   });
 });
+
+describe('분양 공급정보 금액 (칸 이름 줄 기준)', () => {
+  const sale = (): LhListItem => ({ ...target(), UPP_AIS_TP_CD: '05', AIS_TP_CD_NM: '공공분양' });
+  const sbd = { BZDT_NM: '고양장항 A-4', LCT_ARA_ADR: '경기도 고양시 일산동구 장항동' };
+
+  it('SIL_AMT(평균분양가격)·SIL_HSH_CNT(금회공급)를 읽는다', () => {
+    const n = normalizeLh(sale(), { dsSbd: [sbd] }, {
+      dsList01: [{ HTY_NM: '55.0000A', SIL_AMT: '352054000', SIL_HSH_CNT: '110', TOT_HSH_CNT: '118', RSDN_DDO_AR: '55.66', BZDT_NM: sbd.BZDT_NM }],
+      dsList01Nm: [{ HTY_NM: '주택형', SIL_AMT: '평균분양가격(원)', SIL_HSH_CNT: '금회공급세대수', TOT_HSH_CNT: '세대수' }],
+    });
+    expect(n.house_types[0]).toMatchObject({ house_type_name: '55A', sale_price: 352054000, supply_households: 110, deposit: null, monthly_rent: null });
+    expect(n.price_sale_min).toBe(352054000);
+    expect(n.units[0]?.min_sale_price).toBe(352054000);
+  });
+
+  it('LS_GMY가 "평균분양가격"이면 보증금이 아니라 분양가로 본다 ("공고문 참조"는 메모로)', () => {
+    const n = normalizeLh(sale(), null, {
+      dsList01: [{ HTY_NNA: '059.9800A', LS_GMY: '공고문 참조', NOW_HSH_CNT: '12', SBD_LGO_NM: '광교신도시 A27블록' }],
+      dsList01Nm: [{ HTY_NNA: '주택형', LS_GMY: '평균분양가격(원)', NOW_HSH_CNT: '금회공급 세대수' }],
+    });
+    expect(n.house_types[0]).toMatchObject({ sale_price: null, deposit: null, supply_households: 12, amount_note: '공고문 참조' });
+  });
+
+  it('1천만 원보다 싼 분양가는 단위 오류로 보고 비운다', () => {
+    const n = normalizeLh(sale(), null, {
+      dsList01: [{ HTY_NM: '59.0000A', SIL_AMT: '502000', SIL_HSH_CNT: '146', BZDT_NM: '수원당수 B3' }],
+      dsList01Nm: [{ HTY_NM: '주택형', SIL_AMT: '평균분양가격(원)', SIL_HSH_CNT: '금회공급세대수' }],
+    });
+    expect(n.house_types[0]).toMatchObject({ sale_price: null, amount_note: '분양가 단위 확인 필요', supply_households: 146 });
+    expect(n.price_sale_min).toBeNull();
+  });
+
+  it('임대 공고는 이름 줄이 "임대보증금"인 LS_GMY를 보증금으로 읽는다', () => {
+    const n = normalizeLh(target(), null, {
+      dsList01: [{ HTY_NNA: '26A', LS_GMY: '20000000', RFE: '100000', NOW_HSH_CNT: '5' }],
+      dsList01Nm: [{ HTY_NNA: '주택형', LS_GMY: '임대보증금(원)', RFE: '월임대료(원)', NOW_HSH_CNT: '금회공급 세대수' }],
+    });
+    expect(n.house_types[0]).toMatchObject({ deposit: 20000000, monthly_rent: 100000, sale_price: null, supply_households: 5 });
+  });
+});

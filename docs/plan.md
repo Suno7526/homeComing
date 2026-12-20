@@ -78,7 +78,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
 - [x] M1 로컬 Supabase에서 마이그레이션 적용 + pgTAP 15/15 통과, `db lint` public 스키마 이슈 없음 (2026-12-19)
 - [x] M2 마이홈·LH 수집 파이프라인 ([ingest.md](ingest.md)): 어댑터·합치기·정정 연결·저장 RPC·pg_cron. Jest 99개 + pgTAP 37개, 로컬 실수집으로 멱등성 확인 (2026-12-19)
 - [ ] M2 운영 배포: `db push`·`functions deploy ingest`·Vault 비밀 등록 **(사용자 확인 후)**
-- [ ] M2 분양(05) 공급정보 금액 필드 실측 → `sale_price` 채우기
+- [x] M2 분양(05) 공급정보 금액 필드 실측 → `sale_price` 채우기 (2026-12-20): 블록마다 오는 칸 이름 줄(`dsListNNNm`)로 매핑. 분양가 `SIL_AMT`(또는 이름이 "평균분양가격"인 `LS_GMY`), 금회공급 `SIL_HSH_CNT`. 1천만 원 미만 분양가는 단위 오류로 보고 비움(수원당수 B-3 실측: 천 원 단위). 로컬 LH 분양 36건 중 8건에 분양가
 - [x] M5b 목록에서 정정된 원공고 숨기기 (`previous_notice_id`로 참조되는 공고) → `notice_cards` 뷰에서 뺀다
 - [x] M2b-1 SH 게시판 검토 → 2026-12-19 오후 재확인: 모집공고 게시판 경로는 `*`에 허용, AI 크롤러만 전체 차단 → 2026-12-19 사용자 승인("네, 만들어줘") ([board-review.md](board-review.md))
 - [x] M2b-2 GH 게시판 검토 → 본사 gh.or.kr은 `Disallow: /`, **청약·임대센터 apply.gh.or.kr은 `Allow: /*` → 수집 가능** ([board-review.md](board-review.md))

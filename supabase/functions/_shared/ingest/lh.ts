@@ -129,11 +129,36 @@ function toFiles(blocks: LhBlocks): FilePayload[] {
   return files;
 }
 
-function supplyRows(blocks: LhBlocks | null): Row[] {
+/** 공급정보 행 + 그 블록의 칸 이름 줄 (dsList01 → dsList01Nm: {SIL_AMT: "평균분양가격(원)", ...}) */
+interface SupplyRow {
+  row: Row;
+  labels: Record<string, string>;
+}
+
+function supplyRows(blocks: LhBlocks | null): SupplyRow[] {
   if (!blocks) return [];
   return Object.entries(blocks)
     .filter(([name]) => name.startsWith('dsList') && !name.endsWith('Nm'))
-    .flatMap(([, rows]) => rows);
+    .flatMap(([name, rows]) => {
+      const head = blocks[`${name}Nm`]?.[0] ?? {};
+      const labels = Object.fromEntries(Object.entries(head).map(([k, v]) => [k, cleanText(v) ?? '']));
+      return rows.map((row) => ({ row, labels }));
+    });
+}
+
+/**
+ * 칸 이름 줄로 값을 고른다. 같은 칸도 공고마다 뜻이 다르다
+ * (LS_GMY: 임대 공고는 "임대보증금(원)", 일부 분양 공고는 "평균분양가격(원)").
+ * 이름 줄이 없을 때만 알려진 칸 이름(fallback)을 쓴다.
+ */
+function byLabel(r: SupplyRow, label: RegExp, fallback: readonly string[]): unknown {
+  const keys = Object.keys(r.labels);
+  if (keys.length > 0) {
+    const key = keys.find((k) => label.test(r.labels[k] ?? '') && r.row[k] !== undefined);
+    return key ? r.row[key] : undefined;
+  }
+  const key = fallback.find((k) => r.row[k] !== undefined);
+  return key ? r.row[key] : undefined;
 }
 
 /** 공공임대(리츠 등) 공급정보의 주택형 이름 "59.0000A" → "59A", "51.0000" → "51" */
@@ -144,25 +169,36 @@ export function lhTypeName(v: unknown): string | null {
   return m ? `${m[1]}${m[2]}` : s;
 }
 
-// 공급정보 행은 공고 유형마다 칸 이름이 다르다.
-// 행복·국민임대: HTY_NNA·DDO_AR·HSH_CNT·NOW_HSH_CNT·RFE·SBD_LGO_NM
-// 공공임대(리츠): HTY_NM·RSDN_DDO_AR·TOT_HSH_CNT·MM_RFE·BZDT_NM (이번 공급 세대수 칸 없음)
-function toHouseTypes(rows: Row[], category: NoticeCategory): HouseTypePayload[] {
-  return rows.map((row) => {
-    const deposit = parseAmount(row.LS_GMY);
-    const rent = parseAmount(row.RFE ?? row.MM_RFE);
-    const notes = [...new Set([deposit.note, rent.note].filter((n): n is string => n !== null))];
+// 공급정보 행은 공고 유형마다 칸 이름이 다르다 (2026-12-20 로컬 저장 원본 실측).
+// 행복·국민임대: HTY_NNA·DDO_AR·HSH_CNT·NOW_HSH_CNT·LS_GMY(임대보증금)·RFE·SBD_LGO_NM
+// 공공임대(리츠)·공공분양: HTY_NM·RSDN_DDO_AR·TOT_HSH_CNT·SIL_HSH_CNT(금회공급)·MM_RFE·SIL_AMT(평균분양가격)·BZDT_NM
+// 일부 분양: LS_GMY가 "평균분양가격(원)"이고 값은 "공고문 참조"
+/** 이보다 싼 분양가는 단위가 잘못 들어간 값으로 본다 (실측: "평균분양가격(원)" 칸에 502000 = 천 원 단위) */
+const MIN_PLAUSIBLE_SALE = 10_000_000;
+
+function plausibleSale(a: { value: number | null; note: string | null }) {
+  if (a.value === null || a.value >= MIN_PLAUSIBLE_SALE) return a;
+  return { value: null, note: '분양가 단위 확인 필요' };
+}
+
+function toHouseTypes(rows: SupplyRow[], category: NoticeCategory): HouseTypePayload[] {
+  return rows.map((r) => {
+    const { row } = r;
+    const deposit = parseAmount(byLabel(r, /임대보증금/, ['LS_GMY']));
+    const rent = parseAmount(byLabel(r, /월임대료/, ['RFE', 'MM_RFE']));
+    const sale = plausibleSale(parseAmount(byLabel(r, /분양가/, ['SIL_AMT'])));
+    const used = category === 'sale' ? [sale] : [deposit, rent];
+    const notes = [...new Set(used.map((a) => a.note).filter((n): n is string => n !== null))];
     return {
       unit_key: cleanText(row.SBD_LGO_NM) ?? cleanText(row.BZDT_NM),
       house_type_name: cleanText(row.HTY_NNA) ?? lhTypeName(row.HTY_NM) ?? '주택형 미상',
       exclusive_area: parseNumber(row.DDO_AR ?? row.RSDN_DDO_AR),
       supply_area: parseNumber(row.SPL_AR),
       households: parseNumber(row.HSH_CNT ?? row.TOT_HSH_CNT),
-      supply_households: parseNumber(row.NOW_HSH_CNT),
+      supply_households: parseNumber(byLabel(r, /금회\s*공급/, ['NOW_HSH_CNT', 'SIL_HSH_CNT'])),
       deposit: category === 'rent' ? deposit.value : null,
       monthly_rent: category === 'rent' ? rent.value : null,
-      // 분양 공급정보의 금액 필드는 아직 실측하지 못했다 (임대만 확인). 확인 전까지 비워 둔다
-      sale_price: null,
+      sale_price: category === 'sale' ? sale.value : null,
       amount_note: notes.length ? notes.join(', ') : null,
     };
   });
