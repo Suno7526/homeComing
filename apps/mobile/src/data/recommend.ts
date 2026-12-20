@@ -1,8 +1,10 @@
-// 추천 홈 (M6) 데이터. 접수가 끝나지 않은 공고와 계층별 자격 조건을 읽고, 순위는 기기에서 매긴다 (@homecoming/reco).
+// 추천 홈 (M6·M9) 데이터. 접수가 끝나지 않은 공고와 계층별 자격 조건을 읽고, 순위는 기기에서 매긴다 (@homecoming/reco).
+// 행동 보정 선호(M9)는 data/behavior가 만들어 넘긴다.
 // 프로필은 서버에서 다시 읽지 않고 profile 모듈의 값을 그대로 쓴다 → 프로필을 고치면 다시 받지 않고 순위만 바뀐다.
 import {
   rankNotices,
   type NoticeEligibility,
+  type PreferenceVector,
   type RankedNotice,
   type RecoNotice,
   type RecoProfile,
@@ -128,8 +130,15 @@ export type RecoState =
   | { status: 'error'; message: string }
   | { status: 'ready'; ranked: RankedNotice<RecoItem>[]; total: number };
 
-/** 프로필로 순위를 매긴 공고. 부적합 공고는 뺀다 */
-export function useRecommendations(profile: ProfileAnswers | null, now: Date): RecoState & { reload: () => void } {
+/**
+ * 프로필로 순위를 매긴 공고. 부적합 공고는 뺀다.
+ * prefs: 행동 보정 선호 (null이면 보정 없음, undefined면 아직 읽는 중 → 순서가 바뀌어 보이지 않게 기다린다)
+ */
+export function useRecommendations(
+  profile: ProfileAnswers | null,
+  now: Date,
+  prefs: PreferenceVector | null | undefined,
+): RecoState & { reload: () => void } {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ attempt: number; items: RecoItem[] } | { attempt: number; error: string } | null>(null);
 
@@ -149,11 +158,11 @@ export function useRecommendations(profile: ProfileAnswers | null, now: Date): R
 
   const state = useMemo<RecoState>(() => {
     if (!supabaseConfigured) return { status: 'error', message: 'Supabase 주소가 설정되지 않았어요 (.env.local)' };
-    if (!result) return { status: 'loading' };
+    if (!result || prefs === undefined) return { status: 'loading' };
     if ('error' in result) return { status: 'error', message: result.error };
-    const ranked = rankNotices(toRecoProfile(profile), null, result.items, { now });
+    const ranked = rankNotices(toRecoProfile(profile), prefs, result.items, { now });
     return { status: 'ready', ranked, total: result.items.length };
-  }, [result, profile, now]);
+  }, [result, profile, now, prefs]);
 
   return { ...state, reload };
 }

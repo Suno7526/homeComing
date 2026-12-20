@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { COLD_START_EVENTS, useBehavior } from '@/data/behavior';
 import { useProfile } from '@/data/profile';
 import { useRecommendations, type RecoItem } from '@/data/recommend';
 import { AppText, Button, NoticeCard, useTokens } from '@/ui';
@@ -22,7 +23,9 @@ export default function Home() {
   const [now] = useState(() => new Date());
   const profileState = useProfile();
   const profile = profileState.status === 'ready' ? profileState.profile : null;
-  const reco = useRecommendations(profile, now);
+  const behavior = useBehavior(now);
+  const reco = useRecommendations(profile, now, behavior.status === 'ready' ? behavior.prefs : undefined);
+  const personalized = behavior.status === 'ready' && behavior.enabled && behavior.eventCount >= COLD_START_EVENTS;
   const { c } = useTokens();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
@@ -46,6 +49,7 @@ export default function Home() {
   const refresh = () => {
     setRefreshing(true);
     reco.reload();
+    behavior.reload();
     profileState.reload();
     setTimeout(() => setRefreshing(false), 600);
   };
@@ -116,7 +120,7 @@ export default function Home() {
           ) : null}
 
           <AppText variant="footnote" tone="textTertiary" style={styles.disclaimer}>
-            {RECO_DISCLAIMER}
+            {personalized ? `최근 활동을 반영한 순서예요. 내 정보에서 끌 수 있어요.\n${RECO_DISCLAIMER}` : RECO_DISCLAIMER}
           </AppText>
         </>
       )}

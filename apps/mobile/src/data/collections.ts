@@ -4,6 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { logEvent } from './behavior';
 import { toCard, type ListItem, type NoticeCardRow } from './notices';
 import { ensureSession, supabase, supabaseConfigured } from './supabase';
 
@@ -77,12 +78,6 @@ export function useCollections(): Collections {
   return snap;
 }
 
-async function logEvent(noticeId: string, type: 'view' | 'bookmark' | 'unbookmark' | 'compare') {
-  if (!supabaseConfigured) return;
-  const { data: s } = await supabase.auth.getSession();
-  if (!s.session) return;
-  await supabase.from('user_events').insert({ user_id: s.session.user.id, notice_id: noticeId, type });
-}
 
 // ───────── 관심 ─────────
 

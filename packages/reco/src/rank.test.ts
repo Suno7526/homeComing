@@ -64,6 +64,9 @@ describe('rankNotices', () => {
     expect(sa).toBeGreaterThanOrEqual(Math.round(baseA * 0.8) - 1);
     expect(sa).toBeLessThan(baseA);
     expect(sb).toBeGreaterThan(base.find((r) => r.notice.id === 'b')?.score ?? 0);
+    // 가점받은 공고에는 행동 사유가 마지막 설명으로 붙고, 감점된 공고에는 붙지 않는다
+    expect(ranked.find((r) => r.notice.id === 'b')?.explanations.at(-1)).toBe('자주 본 지역이에요');
+    expect(ranked.find((r) => r.notice.id === 'a')?.explanations).not.toContain('자주 본 지역이에요');
   });
 
   it('점수는 0~100으로 자른다', () => {

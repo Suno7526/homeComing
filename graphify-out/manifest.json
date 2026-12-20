@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "packages/reco/src/index.ts": {
-    "mtime": 1797727090.4016213,
-    "seen": 1797727813.7042603,
-    "ast_hash": "02f1ac743bbe2d8f0e88435db164171f",
+    "mtime": 1797755622.1436956,
+    "seen": 1797756153.2876022,
+    "ast_hash": "e1d1af699108c0f6fc1b71d57c9132ab",
     "semantic_hash": ""
   },
   "packages/reco/tsconfig.json": {
@@ -648,15 +648,15 @@
     "semantic_hash": ""
   },
   "packages/reco/src/behavior.test.ts": {
-    "mtime": 1797685915.3246365,
-    "seen": 1797686014.0863428,
-    "ast_hash": "b15d21bcd9e8f433a8d94304a399c2b2",
+    "mtime": 1797755558.1693463,
+    "seen": 1797756153.287031,
+    "ast_hash": "3e12220a460b483e4ba7b551b102af6f",
     "semantic_hash": ""
   },
   "packages/reco/src/behavior.ts": {
-    "mtime": 1797685944.8224745,
-    "seen": 1797686014.0863457,
-    "ast_hash": "4db3a4cc3a0b83045a7833b12f02c9a5",
+    "mtime": 1797755621.3315756,
+    "seen": 1797756153.287035,
+    "ast_hash": "34c58dd142fef62d101bb2b719d73708",
     "semantic_hash": ""
   },
   "packages/reco/src/eligibility.test.ts": {
@@ -672,21 +672,21 @@
     "semantic_hash": ""
   },
   "packages/reco/src/rank.test.ts": {
-    "mtime": 1797693605.266131,
-    "seen": 1797693903.8589952,
-    "ast_hash": "c7d9ccb1c58231ab942bff1d01ea3d9d",
+    "mtime": 1797755565.2316122,
+    "seen": 1797756153.287606,
+    "ast_hash": "fb9df8e0fa0b5f854b4d7ffea24a7bb4",
     "semantic_hash": ""
   },
   "packages/reco/src/rank.ts": {
-    "mtime": 1797693625.9880185,
-    "seen": 1797693903.8590302,
-    "ast_hash": "8a5396af8eacf48a6ad59cd5611c3aeb",
+    "mtime": 1797755625.5133643,
+    "seen": 1797756153.2876086,
+    "ast_hash": "0ffea844b40b005fd91f612153b94472",
     "semantic_hash": ""
   },
   "packages/reco/src/reco.config.ts": {
-    "mtime": 1797685944.8179545,
-    "seen": 1797686014.086354,
-    "ast_hash": "b2cbdb83e41845b76c7d8adbbe7501f8",
+    "mtime": 1797755623.8762443,
+    "seen": 1797756153.2876112,
+    "ast_hash": "0eae3cfa388b122bc2e8e8552c869acb",
     "semantic_hash": ""
   },
   "packages/reco/src/region.ts": {
@@ -1152,9 +1152,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/app/(tabs)/(home)/index.tsx": {
-    "mtime": 1797727158.6695566,
-    "seen": 1797727813.6802058,
-    "ast_hash": "cdadb1b4a13410bfe5de4290eb9ef2cd",
+    "mtime": 1797755855.8416796,
+    "seen": 1797756153.2685468,
+    "ast_hash": "a1f749f2ccdbc31eb1cf1c117af0548e",
     "semantic_hash": ""
   },
   "apps/mobile/src/app/(tabs)/(me)/_layout.tsx": {
@@ -1170,15 +1170,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/app/(tabs)/(me)/index.tsx": {
-    "mtime": 1797729115.3509808,
-    "seen": 1797729177.0286608,
-    "ast_hash": "58cbb550ff54bf10e0857212d4c32a71",
+    "mtime": 1797756059.8716657,
+    "seen": 1797756153.2693534,
+    "ast_hash": "cf9a5ade6501eb0b4faf49f5711f82de",
     "semantic_hash": ""
   },
   "apps/mobile/src/app/notice/[id].tsx": {
-    "mtime": 1797732290.9386384,
-    "seen": 1797741502.870374,
-    "ast_hash": "913a19d295ff5b9f2f6101f5b60e007a",
+    "mtime": 1797755811.330944,
+    "seen": 1797756153.273419,
+    "ast_hash": "acf97e9576f5a9a5f0dd7ad75d30c7a0",
     "semantic_hash": ""
   },
   "apps/mobile/src/app/onboarding.tsx": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/recommend.ts": {
-    "mtime": 1797732358.1035779,
-    "seen": 1797741502.8725061,
-    "ast_hash": "d14cbb92c52af4786ae382a2e2fc3b34",
+    "mtime": 1797755840.5461917,
+    "seen": 1797756153.2753243,
+    "ast_hash": "5a2eeaf2cfd5f126bc596d4b3b31be7d",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/choice.tsx": {
@@ -1266,9 +1266,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/push.ts": {
-    "mtime": 1797729016.615701,
-    "seen": 1797729177.0303972,
-    "ast_hash": "91891e62bc6249ecee6090d51138e81c",
+    "mtime": 1797755813.0724874,
+    "seen": 1797756153.27532,
+    "ast_hash": "ddd8427cc050d964ba8c237cd5703017",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/alert-card.tsx": {
@@ -1338,9 +1338,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/collections.ts": {
-    "mtime": 1797741403.5041049,
-    "seen": 1797741502.8716025,
-    "ast_hash": "0747d1d0e49520e5ffb3f5234ac9a313",
+    "mtime": 1797755795.3324897,
+    "seen": 1797756153.2743716,
+    "ast_hash": "59a6534c2de33011db631f3f0a603d5c",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/header-button.tsx": {
@@ -1431,6 +1431,12 @@
     "mtime": 1797748450.705612,
     "seen": 1797748912.5696712,
     "ast_hash": "791da6a391da2eef4c5a8fa1c9f14256",
+    "semantic_hash": ""
+  },
+  "apps/mobile/src/data/behavior.ts": {
+    "mtime": 1797755773.196955,
+    "seen": 1797756153.2740626,
+    "ast_hash": "ddf8153948ff232c67326c3eb6938acc",
     "semantic_hash": ""
   },
   "package-lock.json": {

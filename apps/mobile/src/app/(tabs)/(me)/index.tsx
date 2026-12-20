@@ -28,8 +28,10 @@ import {
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { recoConfig } from '@homecoming/reco';
+import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
+import { COLD_START_EVENTS, setPersonalize, useBehavior, usePersonalize } from '@/data/behavior';
 import { deleteMyData, useProfile } from '@/data/profile';
 import { PUSH_SUPPORTED, usePush } from '@/data/push';
 import { AppText, Button, PressableScale, useTokens } from '@/ui';
@@ -153,6 +155,8 @@ export default function Me() {
         </View>
       )}
 
+      <Personalize />
+
       <View style={styles.section}>
         <AppText variant="title3" accessibilityRole="header">
           알림
@@ -192,6 +196,52 @@ export default function Me() {
   );
 }
 
+/** 행동 기반 보정 켜고 끄기 + 지금 몇 건이 쌓였는지 (M9) */
+function Personalize() {
+  const { c } = useTokens();
+  const [now] = useState(() => new Date());
+  const on = usePersonalize();
+  const behavior = useBehavior(now);
+  const pct = Math.round(recoConfig.behavior.maxAdjust * 100);
+  const count = behavior.status === 'ready' ? behavior.eventCount : null;
+  const note =
+    on === false
+      ? '꺼져 있어요. 새 활동을 기록하지 않고, 추천 순서에도 쓰지 않아요.'
+      : count !== null && count >= COLD_START_EVENTS
+        ? `본 공고·관심·비교를 바탕으로 추천 순서를 최대 ${pct}%까지 조정하고 있어요. 최근 활동 ${count}건.`
+        : `본 공고·관심·비교가 ${COLD_START_EVENTS}건 넘게 쌓이면 추천 순서를 최대 ${pct}%까지 조정해요.${count !== null ? ` 지금 ${count}건.` : ''}`;
+
+  return (
+    <View style={styles.section}>
+      <AppText variant="title3" accessibilityRole="header">
+        추천
+      </AppText>
+      <View style={[styles.group, { backgroundColor: c.surface }]}>
+        <View style={styles.row}>
+          <AppText variant="body" style={styles.grow}>
+            내 활동 반영
+          </AppText>
+          <Switch
+            value={on ?? true}
+            disabled={on === null}
+            onValueChange={(v) => void setPersonalize(v)}
+            trackColor={{ true: c.accent, false: Platform.OS === 'ios' ? undefined : c.muted }}
+            // iOS는 기본 흰 손잡이 그대로, Android·웹 기본(청록)은 토큰 색으로.
+            // 웹은 켜진 손잡이 색이 activeThumbColor(react-native-web 전용, RN 타입에 없음)
+            thumbColor={Platform.OS === 'ios' ? undefined : c.onAccent}
+            {...(Platform.OS === 'web' ? ({ activeThumbColor: c.onAccent } as object) : null)}
+            accessibilityLabel="내 활동 반영"
+            accessibilityHint="본 공고와 관심 기록으로 추천 순서를 조정해요"
+          />
+        </View>
+      </View>
+      <AppText variant="footnote" tone="textSecondary" accessibilityLiveRegion="polite">
+        {note}
+      </AppText>
+    </View>
+  );
+}
+
 function Row({ title, value, last, onPress }: { title: string; value: string | null; last: boolean; onPress: () => void }) {
   const { c } = useTokens();
   return (
@@ -226,6 +276,7 @@ const styles = StyleSheet.create({
   value: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm },
   valueText: { flexShrink: 1, textAlign: 'right' },
   count: { flex: 1, textAlign: 'right' },
+  grow: { flex: 1 },
   empty: { padding: spacing['2xl'], borderRadius: radius.xl, borderCurve: 'continuous', gap: spacing.md },
   section: { gap: spacing.sm, marginTop: spacing.lg },
 });

@@ -9,6 +9,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
+import { logEvent } from '@/data/behavior';
 import { COMPARE_MAX, recordView, toggleBookmark, toggleCompare, useCollections } from '@/data/collections';
 import { toCard, useNoticeDetail, type HouseTypeRow, type NoticeDetail } from '@/data/notices';
 import { useProfile } from '@/data/profile';
@@ -278,7 +279,17 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
           void Haptics.selectionAsync();
         }}
       />
-      {sourceUrl ? <Button label="공고 원문 보기" icon="safari" onPress={() => open(sourceUrl)} accessibilityHint="기관 사이트에서 열려요" /> : null}
+      {sourceUrl ? (
+        <Button
+          label="공고 원문 보기"
+          icon="safari"
+          onPress={() => {
+            open(sourceUrl);
+            void logEvent(d.card.id, 'apply_click');
+          }}
+          accessibilityHint="기관 사이트에서 열려요"
+        />
+      ) : null}
       <AppText variant="caption" tone="textTertiary" style={styles.center}>
         정확한 자격·금액·일정은 기관 공고문이 기준이에요
       </AppText>

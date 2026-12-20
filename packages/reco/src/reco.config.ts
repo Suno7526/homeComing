@@ -23,6 +23,7 @@ export interface RecoConfig {
     coldStartEvents: number;
     maxAdjust: number;
     halfLifeDays: number;
+    reasonMinSimilarity: number;
     eventWeights: Readonly<Record<UserEventType, number>>;
     priceBands: readonly number[];
     areaBands: readonly number[];
@@ -66,6 +67,8 @@ export const recoConfig: RecoConfig = {
     maxAdjust: 0.2,
     /** 이벤트 가중치가 반으로 주는 기간(일) */
     halfLifeDays: 30,
+    /** 행동 사유("자주 본 지역이에요")를 붙이는 기준: 가장 많이 반응한 값 대비 이 비율 이상 */
+    reasonMinSimilarity: 0.6,
     eventWeights: { view: 1, bookmark: 3, unbookmark: -2, dismiss: -3, push_open: 2, apply_click: 4, compare: 2 },
     /** 가격대(보증금·분양가, 원) 경계 */
     priceBands: [10_000_000, 30_000_000, 50_000_000, 100_000_000, 200_000_000, 400_000_000],

@@ -3,7 +3,7 @@
  * 순수 함수만 둔다: evaluateEligibility → scoreNotice → behaviorMultiplier → rankNotices.
  * 앱과 Supabase Edge Function이 같은 코드를 공유한다.
  */
-export { behaviorMultiplier, buildPreferences, noticeFeatures } from './behavior';
+export { behaviorMultiplier, behaviorReason, buildPreferences, noticeFeatures, type FeatureSource } from './behavior';
 export { evaluateEligibility, possibleAges } from './eligibility';
 export { GROUP_LABEL, RECO_DISCLAIMER, rankNotices, type RankOptions } from './rank';
 export { recoConfig, type RecoConfig } from './reco.config';

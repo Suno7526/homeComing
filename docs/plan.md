@@ -151,7 +151,13 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [ ] 키 받은 뒤: 로컬에서 geocode 한 번 실행, 첫 좌표를 실제 지도와 대조(좌표계 확인), 검색 API 응답 필드(admCd·rnMgtSn·udrtYn·buldMnnm·buldSlno) 실측 확인
   - [ ] 실기기: iOS Apple 지도·Android Google 지도 확인. Android는 Google Maps API 키(app.json `android.config.googleMaps.apiKey`)가 필요 — 발급은 사용자 승인
   - 건물번호가 없는 주소("…일원", "…블록", "외 n필지")는 묻지 않고 skipped로 저장, 결과 없음과 함께 30일 뒤 다시 묻는다
-- [ ] M9 행동 기반 보정
+- [x] M9 행동 기반 보정 — 코드·로컬 검증 (2026-12-20)
+  - DB(`20261220000600_behavior.sql`): `my_behavior_events(p_days)` 본인 이벤트 + 공고 특징(지역·공급 유형·보증금/분양가·면적). 같은 공고 보기는 KST 하루 1건, 최근 180일·최신 2000건, authenticated만 (security invoker, RLS 그대로)
+  - reco: `FeatureSource`(마감된 공고 이벤트도 특징으로 씀), `behaviorReason` — 가점받은 공고에 "자주 본 지역/유형/가격대/넓이예요"(기준 `reasonMinSimilarity` 0.6). 기존 콜드스타트 20건·±20%·반감기 30일은 `reco.config.ts` 그대로
+  - 앱(`data/behavior.ts`): 기록을 한곳으로(보기·관심·관심 해제·비교·알림 열기·**원문 보기 = apply_click** 추가). 내 정보 > 추천 > "내 활동 반영" 스위치(기본 켬, 기기 저장) — 끄면 기록도 순서 반영도 하지 않는다. 홈은 선호를 읽은 뒤 한 번만 정렬(순서가 튀지 않게), 반영 중이면 아래에 한 줄 안내
+  - 웹에서 확인: 같은 공고를 20일에 걸쳐 본 기록을 임시로 넣자 그 공고가 주인공 카드 첫 자리로, 끄면 원래 순서, 끈 동안 상세를 열어도 기록 없음 (임시 기록은 지움). pgTAP 101 · Jest 469
+- [ ] M9 후속: "관심 없어요"(dismiss) 입력 UI가 없다 (가중치 -3은 설정돼 있음). 카드 길게 누르기 메뉴 후보
+- [ ] M9 후속: 프로필 없이 쓰는 사용자는 카드 사유 태그를 숨기므로 "자주 본 …" 태그도 안 보인다 (순서 보정은 적용)
 - [ ] M10 QA·출시 준비
 
 ### 마일스톤별 완료 기준 (요약)

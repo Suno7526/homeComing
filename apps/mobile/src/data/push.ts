@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
+import { logEvent } from './behavior';
 import { ensureSession, supabase, supabaseConfigured } from './supabase';
 
 export const PUSH_SUPPORTED = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -189,8 +190,4 @@ function useNativeNotificationRouting() {
 /** 웹에는 알림 응답 API가 없다 (부르면 예외) → 아무것도 하지 않는 훅 */
 export const useNotificationRouting: () => void = PUSH_SUPPORTED ? useNativeNotificationRouting : () => {};
 
-async function logPushOpen(noticeId: string) {
-  const { data: s } = await supabase.auth.getSession();
-  if (!s.session) return;
-  await supabase.from('user_events').insert({ user_id: s.session.user.id, notice_id: noticeId, type: 'push_open' });
-}
+const logPushOpen = (noticeId: string) => logEvent(noticeId, 'push_open');

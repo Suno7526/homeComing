@@ -1,5 +1,5 @@
 // 추천 순위: 자격 판정 → 콘텐츠 점수 × 행동 보정 → 정렬. 부적합·마감 공고는 기본으로 뺀다.
-import { behaviorMultiplier } from './behavior';
+import { behaviorMultiplier, behaviorReason } from './behavior';
 import { evaluateEligibility } from './eligibility';
 import { recoConfig, type RecoConfig } from './reco.config';
 import { isClosed, scoreNotice } from './score';
@@ -74,7 +74,10 @@ export function rankNotices<N extends RecoNotice>(
     if (eligibility.status === 'ineligible' && !opts.includeIneligible) continue;
     const content = scoreNotice(profile, notice, opts.now, config.score);
     const score = Math.round(Math.min(100, Math.max(0, content.score * behaviorMultiplier(prefs, notice, config.behavior))));
-    out.push({ notice, score, eligibility, explanations: [...eligibilityLines(eligibility), ...content.explanations] });
+    const explanations = [...eligibilityLines(eligibility), ...content.explanations];
+    const reason = behaviorReason(prefs, notice, config.behavior);
+    if (reason) explanations.push(reason);
+    out.push({ notice, score, eligibility, explanations });
   }
   const startOf = (r: RankedNotice<N>) => (r.notice.subscription_starts_at ? new Date(r.notice.subscription_starts_at).getTime() : Number.POSITIVE_INFINITY);
   return out.sort(
