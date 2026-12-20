@@ -1,0 +1,28 @@
+import { agencyShort, regionLabel, roundLabel, sidoNames, sidoShort } from './labels';
+
+describe('labels', () => {
+  it('기관 이름을 줄인다', () => {
+    expect(agencyShort('lh', 'LH')).toBe('LH');
+    expect(agencyShort('sh', '서울주택도시개발공사')).toBe('SH');
+    expect(agencyShort('applyhome', '대방건설 주식회사')).toBe('민간임대');
+    expect(agencyShort('myhome', '경기주택도시공사')).toBe('GH');
+    expect(agencyShort('myhome', '어느 기관 이름이 긴 곳')).toBe('공공');
+    expect(agencyShort('applyhome', '한국토지주택공사 경기남부지역본부,현대건설(주)')).toBe('LH');
+    expect(agencyShort('applyhome', '인천도시공사')).toBe('iH');
+    expect(agencyShort('applyhome', '시흥도시공사')).toBe('시흥도시공사');
+    expect(agencyShort('applyhome', '전북개발공사')).toBe('전북개발공사');
+  });
+  it('시·도를 줄이고, 필터용 원래 이름을 돌려준다', () => {
+    expect(sidoShort('서울특별시')).toBe('서울');
+    expect(sidoShort('전국')).toBe('전국');
+    expect(sidoNames('서울').sort()).toEqual(['서울시', '서울특별시']);
+    expect(sidoNames('전국')).toEqual(['전국']);
+    expect(regionLabel('경기도', '수원시')).toBe('경기 수원시');
+    expect(regionLabel(null, null)).toBeNull();
+  });
+  it('회차 이름', () => {
+    expect(roundLabel('subscription')).toBe('청약 접수');
+    expect(roundLabel('subscription', '1순위')).toBe('청약 접수 · 1순위');
+    expect(roundLabel('winner', null)).toBe('당첨자 발표');
+  });
+});

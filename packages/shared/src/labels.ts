@@ -1,0 +1,96 @@
+/**
+ * 화면용 짧은 이름. 기관·지역은 카드 한 줄에 들어가도록 줄인다.
+ */
+
+/** 공고 출처별 기관 이름 (카드 오른쪽 위 알약) */
+/** 공급 기관 이름 → 짧은 표시 (사업주체 목록이면 첫 기관) */
+export function publicAgencyShort(agencyName: string | null): string | null {
+  const name = (agencyName ?? '').split(',')[0]!.trim();
+  if (/한국토지주택공사|^LH/.test(name)) return 'LH';
+  if (/서울주택도시|^SH/.test(name)) return 'SH';
+  if (/경기주택도시공사|^GH/.test(name)) return 'GH';
+  if (/인천도시공사/.test(name)) return 'iH';
+  const local = /^(\S{1,4}?(?:도시|개발|도시개발|도시관리)?공사)/.exec(name.replace(/\s+/g, ''));
+  return local && local[1]!.length <= 6 ? local[1]! : null;
+}
+
+export function agencyShort(source: string, agencyName: string | null): string {
+  switch (source) {
+    case 'lh':
+      return 'LH';
+    case 'sh':
+      return 'SH';
+    case 'gh':
+      return 'GH';
+    case 'seoul_youth':
+      return '청년안심';
+    case 'elyes':
+      return '롯데';
+    case 'applyhome':
+      // 청약홈: 공공 사업주체(공공분양·무순위)는 기관 이름, 나머지는 공공지원민간임대
+      return publicAgencyShort(agencyName) ?? '민간임대';
+    default:
+      return publicAgencyShort(agencyName) ?? (agencyName && agencyName.length <= 4 ? agencyName : '공공');
+  }
+}
+
+const SIDO: Record<string, string> = {
+  서울특별시: '서울',
+  서울시: '서울',
+  부산광역시: '부산',
+  대구광역시: '대구',
+  인천광역시: '인천',
+  광주광역시: '광주',
+  대전광역시: '대전',
+  울산광역시: '울산',
+  세종특별자치시: '세종',
+  경기도: '경기',
+  강원도: '강원',
+  강원특별자치도: '강원',
+  충청북도: '충북',
+  충청남도: '충남',
+  전라북도: '전북',
+  전북특별자치도: '전북',
+  전라남도: '전남',
+  경상북도: '경북',
+  경상남도: '경남',
+  제주특별자치도: '제주',
+  전남광주통합특별시: '광주·전남',
+};
+
+/** "서울특별시" → "서울". 모르는 이름은 그대로 */
+export function sidoShort(sido: string | null): string | null {
+  if (!sido) return null;
+  return SIDO[sido] ?? sido;
+}
+
+/** 짧은 이름 → DB에 들어 있는 시·도 이름들 (필터 쿼리용) */
+export function sidoNames(short: string): string[] {
+  const names = Object.entries(SIDO)
+    .filter(([, s]) => s === short)
+    .map(([full]) => full);
+  return names.length ? names : [short];
+}
+
+/** "서울 관악구" */
+export function regionLabel(sido: string | null, sigungu: string | null): string | null {
+  const s = sidoShort(sido);
+  return [s, sigungu].filter(Boolean).join(' ') || null;
+}
+
+export type RoundKind = 'subscription' | 'document_target_announce' | 'documents' | 'winner' | 'contract' | 'other';
+
+const ROUND_LABEL: Record<RoundKind, string> = {
+  subscription: '청약 접수',
+  document_target_announce: '서류 제출 대상자 발표',
+  documents: '서류 제출',
+  winner: '당첨자 발표',
+  contract: '계약',
+  other: '기타 일정',
+};
+
+/** 회차 이름: "청약 접수", 회차 라벨이 있으면 "청약 접수 · 1순위" */
+export function roundLabel(kind: RoundKind, label?: string | null): string {
+  const base = ROUND_LABEL[kind] ?? ROUND_LABEL.other;
+  return label ? `${base} · ${label}` : base;
+}

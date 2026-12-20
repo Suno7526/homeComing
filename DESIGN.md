@@ -59,7 +59,7 @@
 
 ### 타이포그래피
 
-- 폰트: **Pretendard** (한글·라틴 모두 SF와 잘 어울림). 숫자는 `fontVariant: ['tabular-nums']`
+- 폰트: **Pretendard** (한글·라틴 모두 SF와 잘 어울림). 파일은 `apps/mobile/assets/fonts/`(OTF 5종), `_layout.tsx`가 불러온다. 숫자는 `fontVariant: ['tabular-nums']`
 - iOS 텍스트 스타일 기준 스케일 (Dynamic Type에 맞춰 크기가 변한다)
 
 | 토큰 | 크기/행간 | 굵기 | 자간 | 용도 |
@@ -84,6 +84,7 @@
 - 화면 좌우 여백 `xl`(20). 카드 안쪽 여백 `lg`~`xl`. 섹션 사이 `3xl`
 - 모서리: `sm 10 / md 14 / lg 20 / xl 28 / pill 999`. 카드 `lg`, 시트 `xl`, 버튼·칩 `pill`. 모서리는 continuous curve(`borderCurve: 'continuous'`)
 - 그림자: 라이트 모드 카드는 아주 옅게 (`0 1 2 / 4%` + `0 8 24 / 6%`). 다크 모드는 그림자 대신 `surface` 명도 차이로 구분
+- 작은 치수(상태 점 8·지금 단계 점 12·타임라인 선 2·칩 36·버튼 54/44)는 `theme.ts`의 `size` 토큰
 - 최소 터치 영역 44×44
 
 ## 4. 핵심 화면의 시각 방향
@@ -143,7 +144,7 @@ export const pressScale = 0.97;
 
 ## 7. 작업 게이트
 
-화면 작업은 다음 순서로 검토한다.
+화면 작업은 다음 순서로 검토한다. 컴포넌트는 `apps/mobile/src/ui/`의 것만 쓰고, 새 모양이 필요하면 먼저 거기에 만든다.
 1. 이 문서의 토큰만 썼는지 확인 (하드코딩한 색·간격 금지)
 2. `/emil:review-animations` (모션이 있으면)
 3. `/emil:mobile-native` 관점으로 iOS 네이티브 느낌 점검

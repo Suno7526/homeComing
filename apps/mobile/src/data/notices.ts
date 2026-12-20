@@ -1,0 +1,254 @@
+// 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
+import { agencyShort, regionLabel, sidoNames, type RoundKind } from '@homecoming/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import type { NoticeCardData } from '@/ui';
+
+import { supabase, supabaseConfigured } from './supabase';
+
+export const PAGE_SIZE = 30;
+
+export type StatusFilter = 'open' | 'upcoming' | null;
+export type CategoryFilter = 'rent' | 'sale' | null;
+export type SortKey = 'deadline' | 'latest';
+
+export interface NoticeQuery {
+  status: StatusFilter;
+  category: CategoryFilter;
+  /** 짧은 시·도 이름 ("서울") */
+  regions: readonly string[];
+  sort: SortKey;
+}
+
+export interface NoticeCardRow {
+  id: string;
+  source: string;
+  agency_name: string;
+  title: string;
+  category: 'rent' | 'sale';
+  supply_type: string | null;
+  house_type: string | null;
+  region_sido: string | null;
+  region_sigungu: string | null;
+  schedule_kind: string;
+  detail_url: string | null;
+  first_seen_at: string;
+  deposit_min: number | null;
+  deposit_max: number | null;
+  rent_min: number | null;
+  rent_max: number | null;
+  sale_min: number | null;
+  sale_max: number | null;
+  subscription_starts_at: string | null;
+  subscription_ends_at: string | null;
+}
+
+export interface ListItem extends NoticeCardData {
+  id: string;
+}
+
+export function toCard(r: NoticeCardRow): ListItem {
+  return {
+    id: r.id,
+    title: r.title,
+    agency: agencyShort(r.source, r.agency_name),
+    region: regionLabel(r.region_sido, r.region_sigungu),
+    houseType: r.supply_type ?? r.house_type,
+    deposit: r.deposit_min,
+    depositMax: r.deposit_max,
+    rent: r.rent_min,
+    rentMax: r.rent_max,
+    sale: r.category === 'sale' ? r.sale_min : null,
+    saleMax: r.sale_max,
+    startsAt: r.subscription_starts_at,
+    endsAt: r.subscription_ends_at,
+  };
+}
+
+async function fetchPage(q: NoticeQuery, page: number, now: Date) {
+  const nowIso = now.toISOString();
+  let req = supabase.from('notice_cards').select('*', { count: page === 0 ? 'exact' : undefined });
+  // 마감된 공고는 목록에서 뺀다 (일정 미정은 남긴다)
+  req = req.or(`subscription_ends_at.gte.${nowIso},subscription_ends_at.is.null`);
+  if (q.status === 'open') req = req.lte('subscription_starts_at', nowIso).gte('subscription_ends_at', nowIso);
+  if (q.status === 'upcoming') req = req.gt('subscription_starts_at', nowIso);
+  if (q.category) req = req.eq('category', q.category);
+  if (q.regions.length) req = req.in('region_sido', q.regions.flatMap(sidoNames));
+  req =
+    q.sort === 'deadline'
+      ? req.order('subscription_ends_at', { ascending: true, nullsFirst: false }).order('first_seen_at', { ascending: false })
+      : req.order('first_seen_at', { ascending: false });
+  const from = page * PAGE_SIZE;
+  const { data, error, count } = await req.order('id').range(from, from + PAGE_SIZE - 1);
+  if (error) throw new Error(error.message);
+  return { rows: (data ?? []) as NoticeCardRow[], count };
+}
+
+type Status = 'loading' | 'ready' | 'error';
+
+/** 목록. 필터가 바뀌면 처음부터, loadMore로 다음 쪽 */
+export function useNoticeList(q: NoticeQuery, now: Date) {
+  const [items, setItems] = useState<ListItem[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [status, setStatus] = useState<Status>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const page = useRef(0);
+  const done = useRef(false);
+  const busy = useRef(false);
+  const gen = useRef(0);
+  const key = JSON.stringify(q);
+
+  const load = useCallback(
+    async (reset: boolean) => {
+      if (!supabaseConfigured) return;
+      if (!reset && (busy.current || done.current)) return;
+      const my = reset ? ++gen.current : gen.current;
+      busy.current = true;
+      if (reset) {
+        page.current = 0;
+        done.current = false;
+      }
+      try {
+        const { rows, count } = await fetchPage(JSON.parse(key) as NoticeQuery, page.current, now);
+        if (my !== gen.current) return;
+        const cards = rows.map(toCard);
+        setItems((prev) => (reset ? cards : [...prev, ...cards]));
+        if (count != null) setTotal(count);
+        page.current += 1;
+        done.current = rows.length < PAGE_SIZE;
+        setStatus('ready');
+        setError(null);
+      } catch (e) {
+        if (my !== gen.current) return;
+        setError(e instanceof Error ? e.message : String(e));
+        setStatus((s) => (reset || s === 'loading' ? 'error' : s));
+      } finally {
+        if (my === gen.current) busy.current = false;
+      }
+    },
+    [key, now],
+  );
+
+  // 필터가 바뀌면 새 결과가 올 때까지 이전 목록을 그대로 둔다 (빈 화면 깜빡임 없음)
+  useEffect(() => {
+    load(true);
+  }, [load]);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await load(true);
+    setRefreshing(false);
+  }, [load]);
+
+  const loadMore = useCallback(() => load(false), [load]);
+  const retry = useCallback(() => {
+    setStatus('loading');
+    load(true);
+  }, [load]);
+
+  if (!supabaseConfigured) {
+    return { items, total, status: 'error' as const, error: 'Supabase 주소가 설정되지 않았어요 (.env.local)', refreshing, refresh, loadMore, retry };
+  }
+  return { items, total, status, error, refreshing, refresh, loadMore, retry };
+}
+
+export interface HouseTypeRow {
+  id: string;
+  house_type_name: string;
+  exclusive_area: number | null;
+  supply_households: number | null;
+  deposit: number | null;
+  monthly_rent: number | null;
+  sale_price: number | null;
+  amount_note: string | null;
+}
+
+export interface RoundRow {
+  id: string;
+  kind: RoundKind;
+  label: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  sort_order: number;
+}
+
+export interface FileRow {
+  id: string;
+  kind: string;
+  name: string | null;
+  url: string;
+}
+
+export interface NoticeDetail {
+  card: NoticeCardRow;
+  announceDate: string | null;
+  contact: string | null;
+  mobileUrl: string | null;
+  earlyClosePossible: boolean;
+  supplyCount: number | null;
+  rounds: RoundRow[];
+  houseTypes: HouseTypeRow[];
+  files: FileRow[];
+}
+
+async function fetchDetail(id: string): Promise<NoticeDetail | null> {
+  const [card, full] = await Promise.all([
+    supabase.from('notice_cards').select('*').eq('id', id).maybeSingle(),
+    supabase
+      .from('notices')
+      .select(
+        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url)',
+      )
+      .eq('id', id)
+      .maybeSingle(),
+  ]);
+  if (card.error) throw new Error(card.error.message);
+  if (full.error) throw new Error(full.error.message);
+  if (!card.data || !full.data) return null;
+  const f = full.data as unknown as {
+    announce_date: string | null;
+    contact: string | null;
+    mobile_url: string | null;
+    early_close_possible: boolean;
+    supply_count_total: number | null;
+    notice_rounds: RoundRow[];
+    notice_house_types: HouseTypeRow[];
+    notice_files: FileRow[];
+  };
+  return {
+    card: card.data as NoticeCardRow,
+    announceDate: f.announce_date,
+    contact: f.contact,
+    mobileUrl: f.mobile_url,
+    earlyClosePossible: f.early_close_possible,
+    supplyCount: f.supply_count_total,
+    rounds: f.notice_rounds,
+    houseTypes: [...f.notice_house_types].sort(
+      (a, b) => (a.exclusive_area ?? 0) - (b.exclusive_area ?? 0) || a.house_type_name.localeCompare(b.house_type_name),
+    ),
+    files: f.notice_files,
+  };
+}
+
+export function useNoticeDetail(id: string | undefined) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ key: string; data: NoticeDetail | null; error: string | null } | null>(null);
+  const key = `${id}:${attempt}`;
+
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    fetchDetail(id)
+      .then((data) => alive && setResult({ key, data, error: null }))
+      .catch((e: unknown) => alive && setResult({ key, data: null, error: e instanceof Error ? e.message : String(e) }));
+    return () => {
+      alive = false;
+    };
+  }, [id, key]);
+
+  // 지금 요청한 공고의 결과가 아직 없으면 불러오는 중
+  const current = result?.key === key ? result : null;
+  const status: Status | 'missing' = !current ? 'loading' : current.error ? 'error' : current.data ? 'ready' : 'missing';
+  return { data: current?.data ?? null, status, error: current?.error ?? null, retry: () => setAttempt((n) => n + 1) };
+}
