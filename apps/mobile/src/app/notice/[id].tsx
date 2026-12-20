@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { logEvent } from '@/data/behavior';
-import { COMPARE_MAX, recordView, toggleBookmark, toggleCompare, useCollections } from '@/data/collections';
+import { COMPARE_MAX, dismissNotice, recordView, toggleBookmark, toggleCompare, undoDismiss, useCollections } from '@/data/collections';
 import { toCard, useNoticeDetail, type HouseTypeRow, type NoticeDetail } from '@/data/notices';
 import { useProfile } from '@/data/profile';
 import { effectiveOffsets, enableAlerts, getPermission, PUSH_SUPPORTED, usePush } from '@/data/push';
@@ -119,7 +119,8 @@ function BookmarkButton({ id }: { id: string }) {
 
 function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   const { c, scheme } = useTokens();
-  const { compare } = useCollections();
+  const { compare, dismissed } = useCollections();
+  const isDismissed = dismissed.includes(d.card.id);
   const inCompare = compare.includes(d.card.id);
   useEffect(() => recordView(d.card.id), [d.card.id]);
   const [typeId, setTypeId] = useState<string | null>(null);
@@ -289,6 +290,22 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
           }}
           accessibilityHint="기관 사이트에서 열려요"
         />
+      ) : null}
+      <Button
+        variant="plain"
+        compact
+        label={isDismissed ? '추천에 다시 보이기' : '관심 없어요'}
+        accessibilityHint={isDismissed ? '추천 홈에 다시 보여 줘요' : '추천에서 숨기고, 비슷한 공고는 덜 보여 드려요'}
+        onPress={() => {
+          if (isDismissed) undoDismiss(d.card.id);
+          else dismissNotice(d.card.id);
+          void Haptics.selectionAsync();
+        }}
+      />
+      {isDismissed ? (
+        <AppText variant="footnote" tone="textSecondary" style={styles.center} accessibilityLiveRegion="polite">
+          추천에서 숨긴 공고예요
+        </AppText>
       ) : null}
       <AppText variant="caption" tone="textTertiary" style={styles.center}>
         정확한 자격·금액·일정은 기관 공고문이 기준이에요

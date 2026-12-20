@@ -33,6 +33,7 @@ import { recoConfig } from '@homecoming/reco';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { COLD_START_EVENTS, setPersonalize, useBehavior, usePersonalize } from '@/data/behavior';
+import { clearDismissed, useCollections } from '@/data/collections';
 import { deleteMyData, useProfile } from '@/data/profile';
 import { PUSH_SUPPORTED, usePush } from '@/data/push';
 import { AppText, Button, PressableScale, useTokens } from '@/ui';
@@ -235,14 +236,27 @@ function Personalize() {
   const [now] = useState(() => new Date());
   const on = usePersonalize();
   const behavior = useBehavior(now);
+  const { dismissed } = useCollections();
+  const confirmShowAll = () => {
+    const title = `숨긴 공고 ${dismissed.length}개를 다시 보여 줄까요?`;
+    const body = '추천 홈에 다시 나오고, 숨겨서 내려갔던 비슷한 공고의 순서도 돌아와요.';
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm?.(`${title}\n${body}`)) clearDismissed();
+      return;
+    }
+    Alert.alert(title, body, [
+      { text: '취소', style: 'cancel' },
+      { text: '모두 다시 보기', onPress: clearDismissed },
+    ]);
+  };
   const pct = Math.round(recoConfig.behavior.maxAdjust * 100);
   const count = behavior.status === 'ready' ? behavior.eventCount : null;
   const note =
     on === false
       ? '꺼져 있어요. 새 활동을 기록하지 않고, 추천 순서에도 쓰지 않아요.'
       : count !== null && count >= COLD_START_EVENTS
-        ? `본 공고·관심·비교를 바탕으로 추천 순서를 최대 ${pct}%까지 조정하고 있어요. 최근 활동 ${count}건.`
-        : `본 공고·관심·비교가 ${COLD_START_EVENTS}건 넘게 쌓이면 추천 순서를 최대 ${pct}%까지 조정해요.${count !== null ? ` 지금 ${count}건.` : ''}`;
+        ? `본 공고·관심·비교·숨김을 바탕으로 추천 순서를 최대 ${pct}%까지 조정하고 있어요. 최근 활동 ${count}건.`
+        : `본 공고·관심·비교·숨김이 ${COLD_START_EVENTS}건 넘게 쌓이면 추천 순서를 최대 ${pct}%까지 조정해요.${count !== null ? ` 지금 ${count}건.` : ''}`;
 
   return (
     <View style={styles.section}>
@@ -250,7 +264,7 @@ function Personalize() {
         추천
       </AppText>
       <View style={[styles.group, { backgroundColor: c.surface }]}>
-        <View style={styles.row}>
+        <View style={[styles.row, { borderBottomColor: c.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
           <AppText variant="body" style={styles.grow}>
             내 활동 반영
           </AppText>
@@ -268,6 +282,19 @@ function Personalize() {
             accessibilityHint="본 공고와 관심 기록으로 추천 순서를 조정해요"
           />
         </View>
+        <PressableScale
+          onPress={confirmShowAll}
+          disabled={dismissed.length === 0}
+          accessibilityLabel={`숨긴 공고 ${dismissed.length}개`}
+          accessibilityHint={dismissed.length > 0 ? '눌러서 모두 다시 보여요' : undefined}
+          style={styles.row}>
+          <AppText variant="body" style={styles.grow}>
+            숨긴 공고
+          </AppText>
+          <AppText variant="body" tone={dismissed.length > 0 ? 'accentText' : 'textTertiary'}>
+            {dismissed.length > 0 ? `${dismissed.length}개 · 모두 다시 보기` : '없음'}
+          </AppText>
+        </PressableScale>
       </View>
       <AppText variant="footnote" tone="textSecondary" accessibilityLiveRegion="polite">
         {note}

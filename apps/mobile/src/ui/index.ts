@@ -7,6 +7,7 @@ export * from './chip';
 export * from './dday-badge';
 export * from './money';
 export * from './notice-card';
+export * from './dismissed-row';
 export * from './timeline';
 export * from './stack-options';
 export * from './choice';

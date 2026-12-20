@@ -2,7 +2,8 @@
 // hero: 홈 맨 위 주인공 카드. D-day를 큰 숫자(상태 색)로 보여 준다.
 // tags: 추천 이유 ("조건이 맞아 보여요", "관악구"). 자격 상태 태그만 액센트 칩, 나머지는 조용하게.
 import { ddayInfo, radius, spacing } from '@homecoming/shared';
-import { StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { ActionSheetIOS, Alert, Platform, StyleSheet, View } from 'react-native';
 
 import { DdayBadge } from './dday-badge';
 import { Money, type Price } from './money';
@@ -34,9 +35,31 @@ export interface NoticeCardProps {
   hero?: boolean;
   tags?: readonly { label: string; kind: 'status' | 'fit' }[];
   onPress?: () => void;
+  /** 있으면 길게 눌러 "관심 없어요"(추천에서 숨기기). 스크린리더에는 사용자 지정 동작으로 */
+  onDismiss?: () => void;
 }
 
-export function NoticeCard({ notice, now, hero = false, tags, onPress }: NoticeCardProps) {
+/** 길게 눌렀을 때 묻는 시트. iOS는 액션 시트, Android는 대화상자, 웹은 확인 창 */
+function askDismiss(title: string, onDismiss: () => void) {
+  void Haptics.selectionAsync();
+  const label = '관심 없어요';
+  const hint = '추천에서 숨기고, 비슷한 공고는 덜 보여 드려요';
+  if (Platform.OS === 'ios') {
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title, message: hint, options: [label, '취소'], destructiveButtonIndex: 0, cancelButtonIndex: 1 },
+      (i) => i === 0 && onDismiss(),
+    );
+  } else if (Platform.OS === 'web') {
+    if (globalThis.confirm?.(`${label}\n${hint}`)) onDismiss();
+  } else {
+    Alert.alert(label, hint, [
+      { text: '취소', style: 'cancel' },
+      { text: label, style: 'destructive', onPress: onDismiss },
+    ]);
+  }
+}
+
+export function NoticeCard({ notice, now, hero = false, tags, onPress, onDismiss }: NoticeCardProps) {
   const { c, scheme } = useTokens();
   const info = ddayInfo({ startsAt: notice.startsAt, endsAt: notice.endsAt }, now);
   const meta = [notice.region, notice.houseType].filter(Boolean).join(' · ');
@@ -50,6 +73,9 @@ export function NoticeCard({ notice, now, hero = false, tags, onPress }: NoticeC
   return (
     <PressableScale
       onPress={onPress}
+      onLongPress={onDismiss ? () => askDismiss(notice.title, onDismiss) : undefined}
+      accessibilityActions={onDismiss ? [{ name: 'dismiss', label: '관심 없어요' }] : undefined}
+      onAccessibilityAction={onDismiss ? (e) => e.nativeEvent.actionName === 'dismiss' && onDismiss() : undefined}
       // E2E(.maestro)에서 첫 카드를 고를 때 쓴다
       testID="notice-card"
       accessibilityLabel={[notice.title, info.label, info.hint, meta, ...(tags ?? []).map((t) => t.label)].filter(Boolean).join(', ')}

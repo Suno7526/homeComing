@@ -1,6 +1,7 @@
-// 관심·최근 본·비교 (M8).
-// 관심은 서버(bookmarks, 본인만)에 두어 기기를 바꿔도 남는다. 최근 본과 비교 목록은 기기에만 둔다.
-// 보기·관심 기록은 user_events에 남겨 M9 행동 보정에 쓴다 (로그인 세션이 있을 때만, 보기만으로 계정을 만들지 않는다).
+// 관심·최근 본·비교 (M8) · 숨긴 공고 (M9 후속 "관심 없어요").
+// 관심은 서버(bookmarks, 본인만)에 두어 기기를 바꿔도 남는다. 최근 본·비교·숨긴 공고는 기기에만 둔다.
+// 보기·관심·숨김 기록은 user_events에 남겨 M9 행동 보정에 쓴다 (로그인 세션이 있을 때만, 보기만으로 계정을 만들지 않는다).
+// 숨김을 되돌리면 그 공고의 dismiss 기록도 지운다 (감점이 남지 않게).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
@@ -10,8 +11,11 @@ import { ensureSession, supabase, supabaseConfigured } from './supabase';
 
 const RECENT_KEY = 'jibalim.recent';
 const COMPARE_KEY = 'jibalim.compare';
+const DISMISSED_KEY = 'jibalim.dismissed';
 /** 최근 본 공고 보관 수 */
 const RECENT_MAX = 30;
+/** 숨긴 공고 보관 수 (오래된 것부터 잊는다. 마감된 공고는 어차피 추천에 나오지 않는다) */
+const DISMISSED_MAX = 300;
 /** 비교는 최대 3개 (작은 화면에서 열 3개가 한계) */
 export const COMPARE_MAX = 3;
 
@@ -23,9 +27,11 @@ export interface Collections {
   recent: readonly string[];
   /** 비교할 공고 id (고른 순) */
   compare: readonly string[];
+  /** "관심 없어요"로 추천에서 숨긴 공고 id (최근 숨긴 순) */
+  dismissed: readonly string[];
 }
 
-let state: Collections = { status: 'idle', bookmarks: [], recent: [], compare: [] };
+let state: Collections = { status: 'idle', bookmarks: [], recent: [], compare: [], dismissed: [] };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Collections>) => {
   state = { ...state, ...patch };
@@ -43,7 +49,7 @@ const readList = async (key: string) => {
 
 async function load() {
   set({ status: 'loading' });
-  const [recent, compare] = await Promise.all([readList(RECENT_KEY), readList(COMPARE_KEY)]);
+  const [recent, compare, dismissed] = await Promise.all([readList(RECENT_KEY), readList(COMPARE_KEY), readList(DISMISSED_KEY)]);
   let bookmarks: string[] = [];
   if (supabaseConfigured) {
     const { data: s } = await supabase.auth.getSession();
@@ -59,6 +65,7 @@ async function load() {
     bookmarks: merge(state.bookmarks, bookmarks, Number.MAX_SAFE_INTEGER),
     recent: merge(state.recent, recent, RECENT_MAX),
     compare: merge(state.compare, compare, COMPARE_MAX),
+    dismissed: merge(state.dismissed, dismissed, DISMISSED_MAX),
   });
   void AsyncStorage.setItem(RECENT_KEY, JSON.stringify(state.recent));
 }
@@ -132,10 +139,47 @@ export function clearCompare() {
   void AsyncStorage.removeItem(COMPARE_KEY);
 }
 
-/** 내 정보 삭제 뒤: 서버 관심은 delete_my_data가 지운다. 기기의 최근 본·비교도 비운다 */
+// ───────── 숨긴 공고 ("관심 없어요") ─────────
+
+const saveDismissed = (dismissed: readonly string[]) => {
+  set({ dismissed });
+  void AsyncStorage.setItem(DISMISSED_KEY, JSON.stringify(dismissed));
+};
+
+/** 서버의 dismiss 기록을 지운다 (ids가 없으면 전부). 세션이 없거나 실패해도 화면 동작은 막지 않는다 */
+async function deleteDismissEvents(ids?: readonly string[]) {
+  if (!supabaseConfigured) return;
+  const { data: s } = await supabase.auth.getSession();
+  if (!s.session) return;
+  let q = supabase.from('user_events').delete().eq('type', 'dismiss');
+  if (ids) q = q.in('notice_id', [...ids]);
+  await q;
+}
+
+/** 추천에서 숨긴다 ("관심 없어요"). 비슷한 공고는 추천 순서가 내려간다 (내 활동 반영이 켜져 있을 때) */
+export function dismissNotice(noticeId: string) {
+  if (state.dismissed.includes(noticeId)) return;
+  saveDismissed([noticeId, ...state.dismissed].slice(0, DISMISSED_MAX));
+  void logEvent(noticeId, 'dismiss');
+}
+
+/** 숨김을 되돌린다. 감점이 남지 않게 dismiss 기록도 지운다 */
+export function undoDismiss(noticeId: string) {
+  if (!state.dismissed.includes(noticeId)) return;
+  saveDismissed(state.dismissed.filter((x) => x !== noticeId));
+  void deleteDismissEvents([noticeId]);
+}
+
+/** 숨긴 공고를 모두 다시 보인다 */
+export function clearDismissed() {
+  saveDismissed([]);
+  void deleteDismissEvents();
+}
+
+/** 내 정보 삭제 뒤: 서버 관심은 delete_my_data가 지운다. 기기의 최근 본·비교·숨긴 공고도 비운다 */
 export async function resetCollections() {
-  await AsyncStorage.multiRemove([RECENT_KEY, COMPARE_KEY]);
-  set({ status: 'ready', bookmarks: [], recent: [], compare: [] });
+  await AsyncStorage.multiRemove([RECENT_KEY, COMPARE_KEY, DISMISSED_KEY]);
+  set({ status: 'ready', bookmarks: [], recent: [], compare: [], dismissed: [] });
 }
 
 // ───────── 카드 불러오기 ─────────

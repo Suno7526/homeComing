@@ -1,15 +1,17 @@
 // 추천 홈 "나에게 맞는 공고" (DESIGN.md 4절): 큰 제목 + 인사 한 줄 → 가로로 넘기는 주인공 카드 3개 → 컴팩트 목록.
 // 프로필이 없으면 온보딩으로 안내한다 (처음 한 번은 자동으로 띄운다). 판정은 참고용 문구를 늘 함께 보여 준다.
 import { RECO_DISCLAIMER, reasonTags, type RankedNotice } from '@homecoming/reco';
-import { layout, radius, spacing } from '@homecoming/shared';
+import { duration, ease, layout, radius, spacing } from '@homecoming/shared';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, LinearTransition } from 'react-native-reanimated';
 
 import { COLD_START_EVENTS, useBehavior } from '@/data/behavior';
+import { dismissNotice, undoDismiss, useCollections } from '@/data/collections';
 import { useProfile } from '@/data/profile';
 import { useRecommendations, type RecoItem } from '@/data/recommend';
-import { AppText, Button, NoticeCard, useTokens } from '@/ui';
+import { AppText, Button, DismissedRow, NoticeCard, useTokens } from '@/ui';
 
 /** 주인공 카드 수, 아래 목록 수 */
 const HERO = 3;
@@ -26,7 +28,7 @@ export default function Home() {
   const behavior = useBehavior(now);
   const reco = useRecommendations(profile, now, behavior.status === 'ready' ? behavior.prefs : undefined);
   const personalized = behavior.status === 'ready' && behavior.enabled && behavior.eventCount >= COLD_START_EVENTS;
-  const { c } = useTokens();
+  const { c, reduceMotion } = useTokens();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -40,14 +42,31 @@ export default function Home() {
     }
   }, [needsOnboarding]);
 
-  const ranked = reco.status === 'ready' ? reco.ranked : [];
-  const heroes = ranked.slice(0, HERO);
-  const rest = ranked.slice(HERO, HERO + LIST);
+  // "관심 없어요"로 숨긴 공고는 뺀다. 이번에 숨긴 것만 그 자리에 "되돌리기" 줄로 남긴다 (새로고침하면 사라짐)
+  const { dismissed } = useCollections();
+  const [justHidden, setJustHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const hidden = new Set(dismissed);
+  const all = reco.status === 'ready' ? reco.ranked : [];
+  const ranked = all.filter((r) => !hidden.has(r.notice.id));
+  const shown = all.filter((r) => !hidden.has(r.notice.id) || justHidden.has(r.notice.id));
+  const heroes = shown.slice(0, HERO);
+  const rest = shown.slice(HERO, HERO + LIST);
+  const hide = (id: string) => {
+    dismissNotice(id);
+    setJustHidden((s) => new Set(s).add(id));
+  };
+  const undo = (id: string) => {
+    undoDismiss(id);
+    setJustHidden((s) => new Set([...s].filter((x) => x !== id)));
+  };
+  // 목록 카드가 줄로 바뀌면 아래 카드가 부드럽게 올라온다 (모션 줄이기에서는 바로)
+  const listLayout = reduceMotion ? undefined : LinearTransition.duration(duration.medium).easing(Easing.bezier(...ease.out));
   // 다음 카드가 조금 보이게 (넘길 수 있다는 신호)
   const cardWidth = Math.min(width - layout.screenPadding * 2 - spacing['3xl'], HERO_MAX_WIDTH);
 
   const refresh = () => {
     setRefreshing(true);
+    setJustHidden(new Set());
     reco.reload();
     behavior.reload();
     profileState.reload();
@@ -73,7 +92,7 @@ export default function Home() {
           </AppText>
           <Button variant="secondary" compact label="다시 시도" onPress={reco.reload} />
         </View>
-      ) : ranked.length === 0 ? (
+      ) : shown.length === 0 ? (
         <View style={styles.state}>
           <AppText variant="headline">지금은 맞는 공고가 없어요</AppText>
           <AppText variant="subhead" tone="textSecondary" style={styles.center}>
@@ -96,7 +115,18 @@ export default function Home() {
             contentContainerStyle={styles.heroes}>
             {heroes.map((r) => (
               <View key={r.notice.id} style={{ width: cardWidth }}>
-                <NoticeCard notice={r.notice.card} now={now} hero tags={profile ? reasonTags(r) : undefined} onPress={() => openNotice(r.notice.id)} />
+                {hidden.has(r.notice.id) ? (
+                  <DismissedRow fill onUndo={() => undo(r.notice.id)} />
+                ) : (
+                  <NoticeCard
+                    notice={r.notice.card}
+                    now={now}
+                    hero
+                    tags={profile ? reasonTags(r) : undefined}
+                    onPress={() => openNotice(r.notice.id)}
+                    onDismiss={() => hide(r.notice.id)}
+                  />
+                )}
               </View>
             ))}
           </ScrollView>
@@ -107,13 +137,19 @@ export default function Home() {
                 {profile ? '이런 공고도 있어요' : '마감이 가까운 공고'}
               </AppText>
               {rest.map((r) => (
-                <NoticeCard
-                  key={r.notice.id}
-                  notice={r.notice.card}
-                  now={now}
-                  tags={profile ? reasonTags(r, 2) : undefined}
-                  onPress={() => openNotice(r.notice.id)}
-                />
+                <Animated.View key={r.notice.id} layout={listLayout}>
+                  {hidden.has(r.notice.id) ? (
+                    <DismissedRow onUndo={() => undo(r.notice.id)} />
+                  ) : (
+                    <NoticeCard
+                      notice={r.notice.card}
+                      now={now}
+                      tags={profile ? reasonTags(r, 2) : undefined}
+                      onPress={() => openNotice(r.notice.id)}
+                      onDismiss={() => hide(r.notice.id)}
+                    />
+                  )}
+                </Animated.View>
               ))}
               <Button variant="plain" label="전체 공고 보기" onPress={() => router.navigate('/(tabs)/(notices)')} />
             </View>
