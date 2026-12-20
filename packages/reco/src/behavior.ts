@@ -19,6 +19,8 @@ const REASON: Record<FeatureDim, string> = {
   price: '자주 본 가격대예요',
   area: '자주 본 넓이예요',
 };
+/** 활동 기반 사유 문구 전체 (프로필 없이도 카드 태그로 보여 줄 수 있는 것) */
+export const BEHAVIOR_REASONS: ReadonlySet<string> = new Set(Object.values(REASON));
 
 function band(value: number, bounds: readonly number[]): number {
   return bounds.filter((b) => value >= b).length;

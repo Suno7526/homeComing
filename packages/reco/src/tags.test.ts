@@ -1,4 +1,4 @@
-import { reasonTags } from './tags';
+import { activityTags, reasonTags } from './tags';
 import type { EligibilityResult } from './types';
 
 const el = (status: EligibilityResult['status'], group: EligibilityResult['group'] = null): EligibilityResult => ({ status, group, reasons: [] });
@@ -20,5 +20,15 @@ describe('reasonTags', () => {
       { label: '확인이 필요해요', kind: 'status' },
       { label: '행복주택', kind: 'fit' },
     ]);
+  });
+});
+
+describe('activityTags', () => {
+  it('활동 기반 사유만 태그로 만든다', () => {
+    const tags = activityTags({ explanations: ['자격 확인 필요 (참고용)', '지금 접수 중', '자주 본 지역이에요'] });
+    expect(tags).toEqual([{ label: '자주 본 지역이에요', kind: 'fit' }]);
+  });
+  it('활동 사유가 없으면 빈 배열', () => {
+    expect(activityTags({ explanations: ['희망 지역(관악구)', '예산 안'] })).toEqual([]);
   });
 });

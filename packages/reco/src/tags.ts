@@ -1,4 +1,5 @@
 // 추천 카드에 붙이는 짧은 태그 (최대 3개): 자격 상태 → 계층 → 맞는 이유. 확인 필요·미충족 항목은 상세 화면에서만 보여 준다.
+import { BEHAVIOR_REASONS } from './behavior';
 import { GROUP_LABEL } from './rank';
 import { shortSido } from './region';
 import type { RankedNotice } from './types';
@@ -21,4 +22,15 @@ export function reasonTags(r: Pick<RankedNotice, 'eligibility' | 'explanations'>
     tags.push({ label, kind: 'fit' });
   }
   return tags.slice(0, max);
+}
+
+/**
+ * 프로필 없이 쓰는 사용자용: 내 활동에서 나온 사유("자주 본 지역이에요")만 태그로.
+ * 자격 상태·희망 조건 태그는 답한 조건이 없으면 의미가 없어서 뺀다.
+ */
+export function activityTags(r: Pick<RankedNotice, 'explanations'>, max = 1): ReasonTag[] {
+  return r.explanations
+    .filter((line) => BEHAVIOR_REASONS.has(line))
+    .slice(0, max)
+    .map((label) => ({ label, kind: 'fit' as const }));
 }

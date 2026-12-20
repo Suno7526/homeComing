@@ -10,4 +10,4 @@ export { recoConfig, type RecoConfig } from './reco.config';
 export { matchRegion, normalizeSido, parseRegion } from './region';
 export { isClosed, scoreNotice } from './score';
 export type * from './types';
-export { reasonTags, type ReasonTag } from './tags';
+export { activityTags, reasonTags, type ReasonTag } from './tags';

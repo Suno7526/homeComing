@@ -1,6 +1,6 @@
 // 추천 홈 "나에게 맞는 공고" (DESIGN.md 4절): 큰 제목 + 인사 한 줄 → 가로로 넘기는 주인공 카드 3개 → 컴팩트 목록.
 // 프로필이 없으면 온보딩으로 안내한다 (처음 한 번은 자동으로 띄운다). 판정은 참고용 문구를 늘 함께 보여 준다.
-import { RECO_DISCLAIMER, reasonTags, type RankedNotice } from '@homecoming/reco';
+import { activityTags, RECO_DISCLAIMER, reasonTags, type RankedNotice } from '@homecoming/reco';
 import { duration, ease, layout, radius, spacing } from '@homecoming/shared';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -122,7 +122,7 @@ export default function Home() {
                     notice={r.notice.card}
                     now={now}
                     hero
-                    tags={profile ? reasonTags(r) : undefined}
+                    tags={profile ? reasonTags(r) : activityTags(r)}
                     onPress={() => openNotice(r.notice.id)}
                     onDismiss={() => hide(r.notice.id)}
                   />
@@ -144,7 +144,7 @@ export default function Home() {
                     <NoticeCard
                       notice={r.notice.card}
                       now={now}
-                      tags={profile ? reasonTags(r, 2) : undefined}
+                      tags={profile ? reasonTags(r, 2) : activityTags(r)}
                       onPress={() => openNotice(r.notice.id)}
                       onDismiss={() => hide(r.notice.id)}
                     />
