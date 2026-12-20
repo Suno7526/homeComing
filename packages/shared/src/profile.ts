@@ -109,6 +109,22 @@ export const INCOME_OPTIONS: Option<number>[] = [
   { value: 999, label: '150%보다 많아요' },
 ];
 
+/**
+ * 소득 선택지를 금액으로 (M6 후속). base100은 가구원 수에 맞는 도시근로자 월평균소득 100%(원/월),
+ * 앱에서 @homecoming/reco의 urbanWorkerIncome(가구원 수)로 구한다. 모르면 % 선택지 그대로.
+ * 저장 값은 % 구간 그대로라 정확한 소득은 받지 않는다.
+ */
+export function incomeOptions(base100: number | null): Option<number>[] {
+  if (base100 === null) return INCOME_OPTIONS;
+  const manwon = (pct: number) => `${Math.floor((base100 * pct) / 100 / 10_000).toLocaleString('ko-KR')}만 원`;
+  const top = 150;
+  return INCOME_OPTIONS.map((o) =>
+    o.value >= 999
+      ? { value: o.value, label: `월 ${manwon(top)}보다 많아요`, hint: `월평균소득 ${top}% 초과` }
+      : { value: o.value, label: `월 ${manwon(o.value)} 이하`, hint: `월평균소득 ${o.value}% 이하` },
+  );
+}
+
 /** 총자산 구간 상한, 만 원 (reco assetBrackets와 같다) */
 export const ASSET_OPTIONS: Option<number>[] = [
   { value: 5_000, label: '5천만 원 이하' },
@@ -198,7 +214,7 @@ export const ONBOARDING_STEPS: readonly Step[] = [
   { id: 'children', title: '자녀가 있나요?' },
   { id: 'household', title: '함께 사는 가족은 몇 명이에요?', caption: '본인을 포함해서 세어 주세요' },
   { id: 'homeless', title: '지금 집이 있나요?', caption: '대부분 공공주택은 무주택이어야 해요' },
-  { id: 'income', title: '가구 소득은 어느 정도예요?', caption: '도시근로자 월평균소득 대비예요. 잘 모르면 건너뛰어도 돼요' },
+  { id: 'income', title: '가구 소득은 어느 정도예요?', caption: '함께 사는 가족 모두의 세전 월 소득을 더한 금액이에요. 잘 모르면 건너뛰어도 돼요' },
   { id: 'assets', title: '총자산은 어느 정도예요?', caption: '부동산·예금·자동차 등을 합친 금액이에요' },
   { id: 'subscription', title: '청약통장은 얼마나 됐어요?' },
   { id: 'residence', title: '지금 어디에 살아요?', caption: '거주지 조건을 확인할 때 써요' },

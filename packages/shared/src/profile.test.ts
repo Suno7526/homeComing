@@ -1,9 +1,11 @@
+import { urbanWorkerIncome } from '../../reco/src/income';
 import { recoConfig } from '../../reco/src/reco.config';
 import {
   answeredCount,
   ASSET_OPTIONS,
   EMPTY_ANSWERS,
   INCOME_OPTIONS,
+  incomeOptions,
   normalizeAnswers,
   ONBOARDING_STEPS,
   optionLabel,
@@ -17,6 +19,13 @@ describe('온보딩 선택지', () => {
   it('소득·자산 구간 값이 추천 설정의 구간 상한과 같다', () => {
     expect(INCOME_OPTIONS.map((o) => o.value)).toEqual([...recoConfig.eligibility.incomeBrackets]);
     expect(ASSET_OPTIONS.map((o) => o.value)).toEqual([...recoConfig.eligibility.assetBrackets]);
+  });
+  it('소득 선택지: 가구원 수를 알면 금액, 값은 % 구간 그대로', () => {
+    const one = incomeOptions(urbanWorkerIncome(1));
+    expect(one.map((o) => o.value)).toEqual(INCOME_OPTIONS.map((o) => o.value));
+    expect(one.find((o) => o.value === 100)).toMatchObject({ label: '월 381만 원 이하', hint: '월평균소득 100% 이하' });
+    expect(one.find((o) => o.value === 999)?.label).toBe('월 572만 원보다 많아요');
+    expect(incomeOptions(null)).toBe(INCOME_OPTIONS);
   });
   it('시·도 값은 겹치지 않는다', () => {
     expect(new Set(SIDO_OPTIONS.map((o) => o.value)).size).toBe(SIDO_OPTIONS.length);

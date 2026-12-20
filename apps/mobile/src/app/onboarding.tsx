@@ -12,7 +12,7 @@ import {
   ease,
   HOMELESS_OPTIONS,
   HOUSEHOLD_OPTIONS,
-  INCOME_OPTIONS,
+  incomeOptions,
   layout,
   MARITAL_OPTIONS,
   MARRIAGE_YEARS_OPTIONS,
@@ -27,6 +27,7 @@ import {
   type ProfileAnswers,
   type StepId,
 } from '@homecoming/shared';
+import { urbanWorkerIncome } from '@homecoming/reco';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -218,7 +219,13 @@ function StepBody({
     case 'homeless':
       return <Choices options={HOMELESS_OPTIONS} value={a.is_homeless} onChange={(v) => patch({ is_homeless: v })} />;
     case 'income':
-      return <Choices options={INCOME_OPTIONS} value={a.monthly_income_bracket} onChange={(v) => patch({ monthly_income_bracket: v })} />;
+      return (
+        <Choices
+          options={incomeOptions(a.household_size === null ? null : urbanWorkerIncome(a.household_size))}
+          value={a.monthly_income_bracket}
+          onChange={(v) => patch({ monthly_income_bracket: v })}
+        />
+      );
     case 'assets':
       return <Choices options={ASSET_OPTIONS} value={a.total_assets_bracket} onChange={(v) => patch({ total_assets_bracket: v })} />;
     case 'subscription': {

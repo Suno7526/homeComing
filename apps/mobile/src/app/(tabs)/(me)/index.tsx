@@ -8,7 +8,7 @@ import {
   formatWon,
   HOMELESS_OPTIONS,
   HOUSEHOLD_OPTIONS,
-  INCOME_OPTIONS,
+  incomeOptions,
   layout,
   MARITAL_OPTIONS,
   offsetSummary,
@@ -29,7 +29,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { recoConfig } from '@homecoming/reco';
+import { recoConfig, urbanWorkerIncome } from '@homecoming/reco';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { COLD_START_EVENTS, setPersonalize, useBehavior, usePersonalize } from '@/data/behavior';
@@ -68,7 +68,7 @@ function valueOf(id: StepId, a: ProfileAnswers): string | null {
     case 'homeless':
       return optionLabel(HOMELESS_OPTIONS, a.is_homeless);
     case 'income':
-      return optionLabel(INCOME_OPTIONS, a.monthly_income_bracket);
+      return optionLabel(incomeOptions(a.household_size === null ? null : urbanWorkerIncome(a.household_size)), a.monthly_income_bracket);
     case 'assets':
       return optionLabel(ASSET_OPTIONS, a.total_assets_bracket);
     case 'subscription':

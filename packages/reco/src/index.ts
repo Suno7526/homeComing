@@ -5,6 +5,7 @@
  */
 export { behaviorMultiplier, behaviorReason, buildPreferences, noticeFeatures, type FeatureSource } from './behavior';
 export { evaluateEligibility, possibleAges } from './eligibility';
+export { MEDIAN_INCOME, URBAN_WORKER_INCOME, medianIncome, monthlyManwon, urbanWorkerAmount, urbanWorkerIncome } from './income';
 export { GROUP_LABEL, RECO_DISCLAIMER, rankNotices, type RankOptions } from './rank';
 export { recoConfig, type RecoConfig } from './reco.config';
 export { matchRegion, normalizeSido, parseRegion } from './region';

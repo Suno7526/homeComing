@@ -1,6 +1,7 @@
 // 자격 판정: 프로필(구간값) × 공고 자격 조건 → eligible / maybe / ineligible + 항목별 사유.
 // 구간값만 알기 때문에 "구간 전체가 조건 안"이면 충족, "구간 전체가 조건 밖"이면 미충족, 걸치면 확인 필요로 본다.
 // 결과는 언제나 참고용이다 (화면에 "원문 확인 필요"를 함께 보여 준다).
+import { medianIncome, monthlyManwon, urbanWorkerAmount } from './income';
 import { recoConfig, type RecoConfig } from './reco.config';
 import { matchRegion, parseRegion } from './region';
 import type { EligibilityReason, EligibilityResult, NoticeEligibility, ReasonField, ReasonLevel, RecoProfile } from './types';
@@ -10,10 +11,12 @@ type Config = RecoConfig['eligibility'];
 const won = (manwon: number) => manwon * 10_000;
 const eok = (v: number) => (v >= 100_000_000 ? `${Math.round(v / 10_000_000) / 10}억 원` : `${Math.round(v / 10_000).toLocaleString('ko-KR')}만 원`);
 
+const kstYear = (now: Date) => new Date(now.getTime() + 9 * 3_600_000).getUTCFullYear();
+
 /** KST 기준 올해 - 출생연도. 생일을 모르므로 만 나이는 [올해-출생-1, 올해-출생] 둘 중 하나 */
 export function possibleAges(birthYear: number, now: Date): [number, number] {
-  const kstYear = new Date(now.getTime() + 9 * 3_600_000).getUTCFullYear();
-  return [kstYear - birthYear - 1, kstYear - birthYear];
+  const y = kstYear(now);
+  return [y - birthYear - 1, y - birthYear];
 }
 
 /** 값이 (lower, upper] 구간에 있을 때 한도(limit) 이하인지: 전부 이하 ok, 전부 초과 fail, 걸치면 check */
@@ -68,17 +71,32 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
     }
   }
 
-  // 소득 (도시근로자 월평균소득 대비 %)
-  if (rule.income_limit_pct !== null && rule.income_basis === 'median') {
-    // 프로필 소득 구간은 도시근로자 월평균소득 기준이라 중위소득 기준과 바로 비교할 수 없다
-    add('income', 'check', `소득 조건(기준 중위소득 ${rule.income_limit_pct}% 이하)을 확인해 주세요`);
-  } else if (rule.income_limit_pct !== null) {
+  // 소득: 프로필은 도시근로자 월평균소득 대비 % 구간. 가구원 수를 알면 금액으로 보여 주고 기준 중위소득과도 비교한다
+  if (rule.income_limit_pct !== null) {
     const limit = rule.income_limit_pct;
-    if (profile.monthly_income_bracket === null) add('income', 'check', `소득 조건(월평균소득 ${limit}% 이하)을 확인해 주세요`);
-    else {
-      const b = profile.monthly_income_bracket;
-      const mine = b >= 999 ? '150% 초과' : `${b}% 이하`;
-      add('income', bracketLevel(b, config.incomeBrackets, limit), `소득 ${mine} · 조건 ${limit}% 이하`);
+    const b = profile.monthly_income_bracket;
+    const size = profile.household_size;
+    const median = rule.income_basis === 'median';
+    if (b === null || (median && size === null)) {
+      add('income', 'check', `소득 조건(${median ? '기준 중위소득' : '월평균소득'} ${limit}% 이하)을 확인해 주세요`);
+    } else {
+      const top = config.incomeBrackets.filter((x) => x < 999).at(-1) ?? 150;
+      const mine =
+        size === null
+          ? b >= 999 ? `${top}% 초과` : `${b}% 이하`
+          : b >= 999 ? `${monthlyManwon(urbanWorkerAmount(top, size))} 초과` : `${monthlyManwon(urbanWorkerAmount(b, size))} 이하`;
+      if (!median) {
+        const cond = size === null ? `${limit}%` : `${monthlyManwon(urbanWorkerAmount(limit, size))}(${limit}%)`;
+        add('income', bracketLevel(b, config.incomeBrackets, limit), `소득 ${mine} · 조건 ${cond} 이하`);
+      } else if (size !== null) {
+        const limitWon = (medianIncome(size, kstYear(now)) * limit) / 100;
+        const idx = config.incomeBrackets.indexOf(b);
+        const lowerPct = idx > 0 ? (config.incomeBrackets[idx - 1] as number) : idx === 0 ? 0 : null;
+        const upperWon = b >= 999 ? Infinity : urbanWorkerAmount(b, size);
+        const level: ReasonLevel =
+          upperWon <= limitWon ? 'ok' : lowerPct !== null && urbanWorkerAmount(lowerPct, size) >= limitWon ? 'fail' : 'check';
+        add('income', level, `소득 ${mine} · 조건 ${monthlyManwon(limitWon)}(기준 중위소득 ${limit}%) 이하`);
+      }
     }
   }
 

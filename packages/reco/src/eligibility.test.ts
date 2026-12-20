@@ -193,9 +193,35 @@ describe('계층이 여럿인 공고', () => {
     expect(level(evaluateEligibility(profile({ marital_status: null }), youthRow, NOW), 'unmarried')).toBe('check');
   });
 
-  it('기준 중위소득 기준은 프로필 구간과 비교하지 않고 확인 필요', () => {
-    const r = evaluateEligibility(youth, eligibility({ income_limit_pct: 150, income_basis: 'median' }), NOW);
-    expect(level(r, 'income')).toBe('check');
-    expect(r.reasons.find((x) => x.field === 'income')?.message).toMatch(/중위소득 150%/);
+  describe('기준 중위소득 기준: 가구원 수로 금액을 바꿔 비교', () => {
+    // 2026년 1인: 중위소득 150% = 3,846,357원. 도시근로자 100% = 3,813,363원, 120% = 4,576,036원
+    const rule = eligibility({ income_limit_pct: 150, income_basis: 'median' });
+    it.each([
+      [70, 'ok'],
+      [100, 'ok'],
+      [120, 'check'], // 381만~457만 원 구간이 384만 원에 걸침
+      [150, 'fail'], // 하한 457만 원 > 384만 원
+      [999, 'fail'],
+    ])('1인 가구, 구간 %i → %s', (bracket, expected) => {
+      expect(level(evaluateEligibility({ ...youth, monthly_income_bracket: bracket }, rule, NOW), 'income')).toBe(expected);
+    });
+
+    it('사유에 금액과 기준', () => {
+      const r = evaluateEligibility(youth, rule, NOW);
+      expect(r.reasons.find((x) => x.field === 'income')?.message).toBe('소득 월 266만 원 이하 · 조건 월 384만 원(기준 중위소득 150%) 이하');
+    });
+
+    it('가구원 수를 모르면 확인 필요', () => {
+      const r = evaluateEligibility({ ...youth, household_size: null }, rule, NOW);
+      expect(level(r, 'income')).toBe('check');
+      expect(r.reasons.find((x) => x.field === 'income')?.message).toMatch(/중위소득 150%/);
+    });
+  });
+
+  it('도시근로자 기준: 가구원 수를 알면 금액으로 보여 준다', () => {
+    const r = evaluateEligibility(youth, youthRule, NOW);
+    expect(r.reasons.find((x) => x.field === 'income')?.message).toBe('소득 월 266만 원 이하 · 조건 월 381만 원(100%) 이하');
+    const unknown = evaluateEligibility({ ...youth, household_size: null }, youthRule, NOW);
+    expect(unknown.reasons.find((x) => x.field === 'income')?.message).toBe('소득 70% 이하 · 조건 100% 이하');
   });
 });
