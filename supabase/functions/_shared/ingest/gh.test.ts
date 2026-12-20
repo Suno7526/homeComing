@@ -156,3 +156,17 @@ describe('ghCategory', () => {
     expect(ghCategory('10년 공공임대 분양전환 안내')).toBe('rent');
   });
 });
+
+describe('GH 주택형 표 칸 구성', () => {
+  it('예비입주자 세대수 칸이 끼어도 보증금·공급 세대수를 머리 이름으로 찾는다 (sr7150-793)', () => {
+    const d = parseGhDetail(loadTextFixture('gh-detail-793.html'));
+    const a = d.houseTypes.find((h) => h.house_type_name === '51A');
+    expect(a).toMatchObject({ exclusive_area: 51.83, supply_households: 221, deposit: null, monthly_rent: null, amount_note: '공고문 확인' });
+    expect(d.houseTypes.every((h) => h.deposit === null)).toBe(true);
+  });
+
+  it('칸이 6개인 표는 그대로 (931)', () => {
+    const d = parseGhDetail(loadTextFixture('gh-detail-931.html'));
+    expect(d.houseTypes[0]).toMatchObject({ house_type_name: '59형', exclusive_area: 59.974, supply_households: 8 });
+  });
+});

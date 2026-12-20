@@ -1,6 +1,6 @@
 // 공고 수집 Edge Function. pg_cron이 4시간마다 POST로 부른다 (migrations/20261219000400_ingest_cron.sql).
 // 인증: Authorization: Bearer <service_role 키>. anon 키·앱 사용자는 부를 수 없다.
-// 요청 body(선택): detail_budget, lh_types, applyhome(false면 끔), boards(false면 게시판 끔), soco_pages(1~60),
+// 요청 body(선택): detail_budget, lh_types, applyhome(false면 끔), boards(false면 게시판 끔), soco_pages(1~60), elyes_pages(1~25),
 //   gh_pages(1~30), gh_detail_budget(0~40), sh_pages(1~50), sh_detail_budget(0~40)
 // 공고문 PDF → 자격 조건은 CPU를 많이 써서 별도 함수 ingest-pdf가 한다.
 // 환경 변수: DATA_GO_KR_KEY (공공데이터포털 인증키, `supabase secrets set`으로 등록), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (자동 주입)
@@ -117,6 +117,8 @@ Deno.serve(async (req) => {
       boardClient,
       // 평소에는 최근 2쪽(20건). 처음 채울 때만 body.soco_pages로 늘린다 (최대 60쪽)
       socoPages: intIn(body.soco_pages, 1, 60, 2),
+      // 롯데 엘리스: 3쪽(약 6주). 처음 채울 때만 elyes_pages로 늘린다 (최대 25쪽)
+      elyesPages: intIn(body.elyes_pages, 1, 25, 3),
       // GH 청약·임대센터: 게시판별 2쪽, 상세는 회차당 10건 (요청 간격 2초 → 약 30초)
       ghPages: intIn(body.gh_pages, 1, 30, 2),
       ghDetailBudget: intIn(body.gh_detail_budget, 0, 40, 10),

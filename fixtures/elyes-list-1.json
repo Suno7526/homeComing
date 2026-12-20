@@ -1,0 +1,142 @@
+{
+  "pagination": {
+    "i_iRecordCnt": "243",
+    "i_iStartRownum": "1",
+    "i_iNowPageNo": "1",
+    "i_iPageSize": "10",
+    "i_iEndRownum": "10",
+    "i_iTotalPageCnt": "25"
+  },
+  "recruitList": [
+    {
+      "nt_idx": "d2Jf4RbjUYLehLbeLhldzA==",
+      "nt_idx2": "23788",
+      "nt_code": "BHCT",
+      "nt_title": "[어바니엘 천호] 공실세대 모집공고 (접수기간: 12/18~12/20)",
+      "row_input_date": "2026.12.18",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 1
+    },
+    {
+      "nt_idx": "wH32BokNQ0k93Vdviu08xg==",
+      "nt_idx2": "23786",
+      "nt_code": "BHCT",
+      "nt_title": "[어바니엘 한강] 공실세대 모집공고 (접수기간: 12/18~12/20)",
+      "row_input_date": "2026.12.18",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 2
+    },
+    {
+      "nt_idx": "BSsVbjdBGXPhS0JpPiUwDA==",
+      "nt_idx2": "23785",
+      "nt_code": "BHCT",
+      "nt_title": "[어바니엘 가산] 공실세대 모집공고 (접수기간: 12/18~12/20)",
+      "row_input_date": "2026.12.18",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 3
+    },
+    {
+      "nt_idx": "yoSIqJvUPcCQA0w4eQTDUA==",
+      "nt_idx2": "23783",
+      "nt_code": "BHCT",
+      "nt_title": "[독산역 롯데캐슬]2026.12.11 재임대 모집공고 접수 현황",
+      "row_input_date": "2026.12.18",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 4
+    },
+    {
+      "nt_idx": "Na4TBxtb+nKMTCZwsBh/iQ==",
+      "nt_idx2": "23781",
+      "nt_code": "BHCT",
+      "nt_title": "[어바니엘 충정로] 공실세대 모집공고 (공고일:&#39;26.12.17)",
+      "row_input_date": "2026.12.17",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 5
+    },
+    {
+      "nt_idx": "fI1oPH4mb2+S8s/LVRKvew==",
+      "nt_idx2": "23776",
+      "nt_code": "BHCT",
+      "nt_title": "[용산원효루미니] 2026.12.15(화) 추가모집공고 계약신청 접수 현황",
+      "row_input_date": "2026.12.15",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 6
+    },
+    {
+      "nt_idx": "LxKaVSlLU4vQHpMRWrwD+A==",
+      "nt_idx2": "23763",
+      "nt_code": "BHCT",
+      "nt_title": "[어바니엘 충정로] 공실세대 모집공고 (공고일:&#39;26.12.11)",
+      "row_input_date": "2026.12.11",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 7
+    },
+    {
+      "nt_idx": "mmMV/Pdw+BE2tMGrgzrQuw==",
+      "nt_idx2": "23761",
+      "nt_code": "BHCT",
+      "nt_title": "[독산역 롯데캐슬] 59타입 재임대 모집공고(접수일시: &#39;26. 12.18(금) 10시~15시)",
+      "row_input_date": "2026.12.11",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 8
+    },
+    {
+      "nt_idx": "YsfZy9Do8biFc4sSsSBqTA==",
+      "nt_idx2": "23754",
+      "nt_code": "BHCT",
+      "nt_title": "[용산원효루미니] 추가모집공고(접수일 &#39;26.12.15)--&gt;마감되었습니다.",
+      "row_input_date": "2026.12.10",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 9
+    },
+    {
+      "nt_idx": "5FfJiqVeVB9XHRdSgtZL7Q==",
+      "nt_idx2": "23743",
+      "nt_code": "BHCT",
+      "nt_title": "[용산원효루미니] 2026.12.08(화) 추가모집공고 계약신청 접수 현황",
+      "row_input_date": "2026.12.08",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 10
+    }
+  ]
+}

@@ -9,8 +9,16 @@ export const ENDPOINTS = {
   lh_supply: 'https://apis.data.go.kr/B552555/lhLeaseNoticeSplInfo1/getLeaseNoticeSplInfo1',
   applyhome_public_support: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getPblPvtRentLttotPblancDetail',
   applyhome_urbty: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getUrbtyOfctlLttotPblancDetail',
+  /** APT 분양 (공공분양만 골라 쓴다) */
+  applyhome_apt: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail',
+  applyhome_apt_mdl: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancMdl',
+  /** 무순위·재공급 / 임의공급 (공공 사업주체만 쓴다) */
+  applyhome_remndr: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getRemndrLttotPblancDetail',
+  applyhome_opt: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getOPTLttotPblancDetail',
   /** 서울 청년안심주택 모집공고 목록 (POST 폼, 인증키 없음) */
   soco_list: 'https://soco.seoul.go.kr/youth/pgm/home/yohome/bbsListJson.json',
+  /** 롯데 엘리스 모집공고 목록 (POST 폼 i_iNowPageNo, 인증키 없음) */
+  elyes_list: 'https://www.elyes.co.kr/post/data/recruit/list',
   /** GH 청약·임대센터 (서버 렌더링 HTML, 인증키 없음) */
   gh_sr7150_list: 'https://apply.gh.or.kr/sb/sr/sr7150/selectPbancRentHouseList.do',
   gh_sr7155_list: 'https://apply.gh.or.kr/sb/sr/sr7155/selectPbancRentHouseList.do',
@@ -31,7 +39,12 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   lh_supply: 'serviceKey',
   applyhome_public_support: 'serviceKey',
   applyhome_urbty: 'serviceKey',
+  applyhome_apt: 'serviceKey',
+  applyhome_apt_mdl: 'serviceKey',
+  applyhome_remndr: 'serviceKey',
+  applyhome_opt: 'serviceKey',
   soco_list: null,
+  elyes_list: null,
   gh_sr7150_list: null,
   gh_sr7155_list: null,
   gh_sr7150_detail: null,

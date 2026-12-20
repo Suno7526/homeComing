@@ -79,7 +79,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
 - [x] M2 마이홈·LH 수집 파이프라인 ([ingest.md](ingest.md)): 어댑터·합치기·정정 연결·저장 RPC·pg_cron. Jest 99개 + pgTAP 37개, 로컬 실수집으로 멱등성 확인 (2026-12-19)
 - [ ] M2 운영 배포: `db push`·`functions deploy ingest`·Vault 비밀 등록 **(사용자 확인 후)**
 - [ ] M2 분양(05) 공급정보 금액 필드 실측 → `sale_price` 채우기
-- [ ] M5b 목록에서 정정된 원공고 숨기기 (`previous_notice_id`로 참조되는 공고)
+- [x] M5b 목록에서 정정된 원공고 숨기기 (`previous_notice_id`로 참조되는 공고) → `notice_cards` 뷰에서 뺀다
 - [x] M2b-1 SH 게시판 검토 → 2026-12-19 오후 재확인: 모집공고 게시판 경로는 `*`에 허용, AI 크롤러만 전체 차단 → 2026-12-19 사용자 승인("네, 만들어줘") ([board-review.md](board-review.md))
 - [x] M2b-2 GH 게시판 검토 → 본사 gh.or.kr은 `Disallow: /`, **청약·임대센터 apply.gh.or.kr은 `Allow: /*` → 수집 가능** ([board-review.md](board-review.md))
 - [x] M2b-3 서울 청년안심주택 검토 → robots.txt 없음, 금지 문구 없음, 서버 렌더링 목록에 청약신청일 있음 → **승인 시 저빈도 수집 가능** ([board-review.md](board-review.md))
@@ -93,6 +93,11 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [ ] 롯데 엘리스 민간임대 (이미지 공고 → OCR 필요, Edge Function 밖 실행 방법 결정 필요)
   - [x] 청약홈 ↔ 청년안심주택 중복 확인 → 2026-12-19 실측(청년안심주택 150건, 07-30~12-19)에서 겹침 0건 → 합치기 불필요, 점검 쿼리만 [ingest.md](ingest.md)에 둠
 - [ ] M2b-6 기관별 수집률 4주 측정 → 보고
+  - [x] 누락 점검 스크립트 `npm run audit:coverage` + 2026-12-20 결과 ([coverage-audit.md](coverage-audit.md)): GH·SH·청년안심·청약홈 임대 100%
+  - [x] 청약홈 APT 공공분양(국민주택·공공 사업주체) + 공공 무순위·임의공급 수집 → GH·iH·지방공사 공공분양, LH 민간참여 단지. 2026-12-20 재점검 90일 44건 100% (`applyhome-sale.ts`)
+  - [x] 롯데 엘리스: 제목만으로 1차 수집(단지·접수일·원문 링크) — 2026-12-20 재점검 28일 11/11 (`elyes.ts`)
+  - [ ] 롯데 엘리스 상세 이미지 OCR: 보증금·월세·세대수, 제목에 기간 없는 공실세대 글의 접수 기간
+  - [ ] 지방공사 임대 공고 점검: 부산도시공사·iH·대구·광주·대전·울산·경북·경남·전북·전남·충남·강원·제주 등 기관 목록과 게시판 robots 확인 **(사용자 승인 후)**
 - [ ] P 수집률이 많이 낮은 기관이 있으면 제공신청서 제출 **(사용자)** → 결과를 data-offer-requests.md에 기록
 - [x] M3 자격 조건 추출 (유형별 법정 기준 + SH 본문 + GH 공고문 PDF, 공고 × 계층 저장. 검증 세트 87.5%·학습 세트 100%는 과적합 — [eligibility.md](eligibility.md))
   - [x] Edge Function PDF 단계 Deno 실측 (2026-12-20, 1건 성공. CPU 한도 때문에 별도 함수 `ingest-pdf`로 분리)
@@ -100,9 +105,22 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [ ] 매입임대·전세임대·청년안심주택 법령 기준 확인
 - [x] M4 추천 패키지 (`packages/reco`: 자격 판정·점수·행동 보정·순위, Jest 76개, 줄 커버리지 97% — 설계는 [reco.md](reco.md))
 - [x] 디자인 방향·토큰 정의 ([DESIGN.md](../DESIGN.md))
-- [ ] M5a 디자인 시스템 코드화 + 컴포넌트 미리보기
+- [x] M5a 디자인 시스템 코드화 + 컴포넌트 미리보기 (2026-12-20)
+  - 공용 함수 `packages/shared`: `notice.ts`(D-day·단계·타임라인, KST), `format.ts`(금액·날짜), 치수 토큰 `size`
+  - 컴포넌트 `apps/mobile/src/ui/`: `AppText`, `PressableScale`(누르는 순간 0.97·120ms, 동작 줄이기면 불투명도만), `Button`, `Chip`, `DdayBadge`, `NoticeCard`(일반·주인공), `Timeline`
+  - 미리보기 `src/app/index.tsx` (네이티브 스택 큰 제목). 웹 미리보기: `.claude/launch.json`의 `mobile-web` (웹 출력은 `single`)
+  - Expo 템플릿 화면·컴포넌트 삭제
+  - [x] Pretendard v1.3.9 OTF 5종 (`apps/mobile/assets/fonts/`, OFL-1.1, 2026-12-20 승인 후 받음). 불러올 때까지 스플래시 유지, 실패하면 시스템 글꼴
+  - [ ] 7절 게이트 중 큰 글씨(Dynamic Type 최대)·동작 줄이기·iOS 실기기 확인 (웹에서는 다크·라이트만 확인)
 - [ ] M5a 디자인 확인 **(사용자)**
-- [ ] M5b 앱 골격·목록·상세
+- [ ] M5b 앱 골격·목록·상세 (2026-12-20 1차 구현, 사용자 확인 전)
+  - [x] 탭(NativeTabs: 공고·디자인) + 탭마다 큰 제목 스택. 디자인 미리보기는 `/design`
+  - [x] 목록: 상태(접수 중·접수 예정)·임대/분양·지역 칩, 마감 임박순/새로 올라온 순, 30개씩 더 불러오기, 당겨서 새로고침, 마감 공고 제외
+  - [x] 상세: D-day, 금액(범위), 주택형 칩(고르면 그 금액), 일정 타임라인(모집 공고 + 회차), 첨부·문의, 원문 보기
+  - [x] 금액 최소~최대: `notice_cards` 뷰가 주택형 금액으로 범위를 만든다 (`20261219000900_notice_cards.sql`, pgTAP 007)
+  - [x] 수집 오류 수정: GH 주택형 표를 칸 머리 이름으로 읽기(예비입주자 칸이 끼면 세대수를 보증금으로 읽던 문제), LH 공공임대(리츠) 공급정보 칸 이름(HTY_NM·MM_RFE·RSDN_DDO_AR)
+  - [ ] 앱 데이터 주소: 지금은 로컬 Supabase(`apps/mobile/.env.local`). 실기기·배포 주소는 배포 때
+  - [ ] 큰 글씨·동작 줄이기·iOS 실기기 확인, 디자인 확인 **(사용자)**
 - [ ] M6 온보딩·프로필·추천 홈
 - [ ] M7 푸시 알림
 - [ ] M8 지도·캘린더·관심·비교

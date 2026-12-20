@@ -10,7 +10,8 @@
     "typecheck": "tsc -p packages/shared --noEmit && tsc -p packages/reco --noEmit && tsc -p supabase/functions/_shared && tsc -p apps/mobile --noEmit",
     "mobile": "npm --workspace mobile run start",
     "probe": "node --env-file=.env scripts/probe-apis.mjs",
-    "test:db": "supabase test db"
+    "test:db": "supabase test db",
+    "audit:coverage": "node --env-file=.env scripts/coverage-audit.ts"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

@@ -12,7 +12,12 @@ const fixtures: Record<string, unknown> = {
   lh_supply: loadFixture('lh-supply'),
   applyhome_public_support: loadFixture('applyhome-public-support'),
   applyhome_urbty: loadFixture('applyhome-urbty'),
+  applyhome_apt: loadFixture('applyhome-apt'),
+  applyhome_apt_mdl: loadFixture('applyhome-apt-mdl'),
+  applyhome_remndr: loadFixture('applyhome-remndr'),
+  applyhome_opt: loadFixture('applyhome-opt'),
   soco_list: loadFixture('soco-list'),
+  elyes_list: loadFixture('elyes-list-1'),
 };
 const ghHtml: Record<string, string> = {
   gh_sr7150_list: loadTextFixture('gh-sr7150-list.html'),
@@ -43,6 +48,8 @@ function fakeClient(fail: Partial<Record<EndpointName, true>> = {}): ApiClient &
     async post(endpoint, form): Promise<Result<unknown>> {
       log.push({ endpoint, params: form });
       if (fail[endpoint]) return err({ code: 'http', source: endpoint, status: 403, message: 'HTTP 403' });
+      // 엘리스는 3쪽 이후 빈 목록
+      if (endpoint === 'elyes_list') return ok(form.i_iNowPageNo === '1' ? fixtures.elyes_list : form.i_iNowPageNo === '2' ? loadFixture('elyes-list-3') : { recruitList: [] });
       return ok(fixtures[endpoint as keyof typeof fixtures]);
     },
     async getText(endpoint, params): Promise<Result<string>> {
@@ -181,11 +188,36 @@ describe('runIngest', () => {
 });
 
 describe('청약홈·청년안심주택 단계', () => {
+  it('청약홈 공공분양·무순위·임의공급은 공공 공급분만, LH 공고와 겹치는 LH 단독 사업은 빼고 저장한다', async () => {
+    const client = fakeClient();
+    const store = fakeStore();
+    const { status, stats } = await runIngest(client, store, () => {}, { ...opts, applyhome: true });
+    expect(status).toBe('ok');
+    const conds = client.log.filter((c) => ['applyhome_apt', 'applyhome_opt'].includes(c.endpoint) && c.params.page === '1');
+    expect(conds.map((c) => c.params['cond[RCRIT_PBLANC_DE::GTE]'])).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), expect.stringMatching(/^\d{8}$/)]);
+    expect(client.log.some((c) => c.endpoint === 'applyhome_apt_mdl')).toBe(true);
+    const sale = store.saved.filter((n) => n.source === 'applyhome' && n.supply_type !== null && /공공분양|신혼희망타운|임의공급|재공급|분양전환|민영 분양|무순위/.test(n.supply_type));
+    const titles = sale.map((n) => n.title);
+    expect(titles).toContain('힐스테이트 고덕엘리스트 A35BL');
+    expect(titles).toContain('e편한세상 시흥장현 퍼스트베뉴');
+    expect(titles).not.toContain('지웰 엘리움 양주 덕계역(2회차)');
+    expect(titles).not.toContain('서울대벤처타운역 푸르지오');
+    expect(stats.applyhome_sale_items).toBe(sale.length);
+    expect(sale.find((n) => /고덕엘리스트/.test(n.title))!.house_types.length).toBeGreaterThan(0);
+  });
+
+  it('LH 목록을 못 받은 회차에는 청약홈의 LH 단독 사업을 넣지 않는다', async () => {
+    const store = fakeStore();
+    await runIngest(fakeClient({ lh_list: true }), store, () => {}, { ...opts, applyhome: true });
+    const lhOnly = store.saved.filter((n) => n.source === 'applyhome' && /수원당수|신혼희망타운/.test(n.title));
+    expect(lhOnly).toHaveLength(0);
+  });
+
   it('청약홈 두 목록과 청년안심주택 2쪽을 받아 저장한다', async () => {
     const client = fakeClient();
     const board = fakeClient();
     const store = fakeStore();
-    const { status, stats } = await runIngest(client, store, () => {}, { ...opts, applyhome: true, boardClient: board, socoPages: 2 });
+    const { status, stats } = await runIngest(client, store, () => {}, { ...opts, applyhome: true, applyhomeSale: false, boardClient: board, socoPages: 2 });
     expect(status).toBe('ok');
     expect(client.log.filter((c) => c.endpoint.startsWith('applyhome')).map((c) => c.params.page)).toEqual(['1', '2', '1', '2']); // 2쪽은 빈 응답
     expect(board.log.filter((c) => c.endpoint === 'soco_list').map((c) => c.params.pageIndex)).toEqual(['1', '2']);
@@ -194,6 +226,9 @@ describe('청약홈·청년안심주택 단계', () => {
     const sources = new Set(store.saved.map((n) => n.source));
     expect(sources.has('applyhome')).toBe(true);
     expect(sources.has('seoul_youth')).toBe(true);
+    expect(sources.has('elyes')).toBe(true);
+    expect(board.log.filter((c) => c.endpoint === 'elyes_list').map((c) => c.params.i_iNowPageNo)).toEqual(['1', '2', '3']);
+    expect(stats.elyes_items).toBe(store.saved.filter((n) => n.source === 'elyes').length);
     // 도시형·오피스텔 분양은 빠진다
     expect(store.saved.filter((n) => n.source === 'applyhome').every((n) => n.category === 'rent')).toBe(true);
   });

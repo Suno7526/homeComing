@@ -4,14 +4,24 @@
 import { extractEligibility } from '../eligibility/extract.ts';
 import type { EligibilityPayload } from '../eligibility/types.ts';
 import { normalizeApplyhome, parseApplyhomeResponse, type ApplyhomeItem } from './applyhome.ts';
+import {
+  dropCoveredByLh,
+  isPublicSupply,
+  normalizeApplyhomeSale,
+  parseApplyhomeModels,
+  type ApplyhomeModel,
+  type ApplyhomeSaleOp,
+} from './applyhome-sale.ts';
 import type { ApiClient } from './client.ts';
 import { contentHash } from './hash.ts';
 import { lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhBlocks, type LhListItem } from './lh.ts';
 import { mergeNotices } from './merge.ts';
+import { parseDate } from './parse.ts';
 import { GH_BOARDS, normalizeGh, parseGhDetail, parseGhList, pickGhForDetail, type GhBoard, type GhDetail, type GhListItem } from './gh.ts';
 import { normalizeMyhome, parseMyhomeResponse, type MyhomeItem } from './myhome.ts';
 import { isShRecruit, normalizeSh, parseShDetail, parseShList, pickShForDetail, SH_LIST_FORM, type ShDetail, type ShListItem } from './sh.ts';
 import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
+import { normalizeElyes, parseElyesList, type ElyesItem } from './elyes.ts';
 import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
 export interface IngestStore {
@@ -64,10 +74,14 @@ export interface IngestOptions {
   clock?: () => number;
   /** 청약홈 API를 받을지 (기본 true) */
   applyhome?: boolean;
+  /** 청약홈 분양 공고 중 공공 공급분(공공분양·공공 무순위·임의공급)을 받을지 (기본 true, applyhome이 false면 같이 꺼진다) */
+  applyhomeSale?: boolean;
   /** 공개 게시판용 호출기 (요청 간격을 넉넉히 둔 별도 인스턴스). 없으면 게시판 수집을 건너뛴다 */
   boardClient?: ApiClient;
   /** 청년안심주택 목록을 몇 쪽까지 읽을지 (1쪽 10건, 기본 2) */
   socoPages?: number;
+  /** 롯데 엘리스 모집 목록을 몇 쪽까지 읽을지 (1쪽 10건, 기본 3 ≈ 6주) */
+  elyesPages?: number;
   /** GH 게시판별로 몇 쪽까지 읽을지 (1쪽 10건, 기본 2) */
   ghPages?: number;
   /** GH 상세 페이지를 회차당 몇 건까지 읽을지 (기본 10) */
@@ -86,7 +100,10 @@ export interface IngestStats {
   lh_items: number;
   lh_detailed: number;
   applyhome_items: number;
+  /** 청약홈 공공분양·무순위·임의공급 (LH API와 겹치는 LH 단독 사업은 뺀 뒤) */
+  applyhome_sale_items: number;
   soco_items: number;
+  elyes_items: number;
   gh_items: number;
   gh_detailed: number;
   sh_items: number;
@@ -167,7 +184,9 @@ export async function runIngest(
     lh_items: 0,
     lh_detailed: 0,
     applyhome_items: 0,
+    applyhome_sale_items: 0,
     soco_items: 0,
+    elyes_items: 0,
     gh_items: 0,
     gh_detailed: 0,
     sh_items: 0,
@@ -215,6 +234,7 @@ export async function runIngest(
   // 2. LH 목록
   const lhItems = new Map<string, LhListItem>();
   const lw = lhWindow(opts.now, opts.lhDaysBack ?? 90);
+  let lhListFailed = false;
   for (const type of opts.lhTypes ?? ['05', '06', '13', '39']) {
     sourcesTried += 1;
     let failed = false;
@@ -232,6 +252,7 @@ export async function runIngest(
       if (parsed.value.items.length < pageSize || seen >= parsed.value.totalCount) break;
     }
     if (!failed) sourcesOk += 1;
+    else lhListFailed = true;
   }
   stats.lh_items = lhItems.size;
 
@@ -294,6 +315,51 @@ export async function runIngest(
     }
   }
 
+  // 4b. 청약홈 공공분양·공공 무순위·임의공급 (LH API와 같은 기간). LH 단독 사업은 LH 공고와 겹치면 뺀다
+  if (opts.applyhome !== false && opts.applyhomeSale !== false) {
+    const since = new Date(opts.now.getTime() - (opts.lhDaysBack ?? 90) * DAY + 9 * 3_600_000).toISOString().slice(0, 10);
+    const sale: NoticePayload[] = [];
+    for (const op of ['applyhome_apt', 'applyhome_remndr', 'applyhome_opt'] as const satisfies readonly ApplyhomeSaleOp[]) {
+      sourcesTried += 1;
+      // 임의공급 API만 날짜가 "20261111" 꼴이라 조건 값도 그 꼴로 준다
+      const cond = op === 'applyhome_opt' ? since.replace(/-/g, '') : since;
+      const items: ApplyhomeItem[] = [];
+      let failed = false;
+      for (let page = 1; page <= maxPages; page += 1) {
+        const res = await client.get(op, { page: String(page), perPage: '500', returnType: 'JSON', 'cond[RCRIT_PBLANC_DE::GTE]': cond });
+        const parsed = res.ok ? parseApplyhomeResponse(res.value, op) : res;
+        if (!parsed.ok) {
+          fail(parsed.error);
+          failed = true;
+          break;
+        }
+        items.push(...parsed.value.items);
+        if (parsed.value.items.length === 0 || items.length >= parsed.value.totalCount) break;
+      }
+      const mine = items.filter((it) => isPublicSupply(it, op) && (parseDate(it.RCRIT_PBLANC_DE) ?? '') >= since);
+      // 주택형·분양가: 공공 APT 공고의 가장 작은 주택관리번호부터 한 번에 받는다
+      const models: ApplyhomeModel[] = [];
+      if (op === 'applyhome_apt' && mine.length) {
+        const from = String(Math.min(...mine.map((it) => Number(it.HOUSE_MANAGE_NO))));
+        for (let page = 1; page <= 5; page += 1) {
+          const res = await client.get('applyhome_apt_mdl', { page: String(page), perPage: '1000', returnType: 'JSON', 'cond[HOUSE_MANAGE_NO::GTE]': from });
+          const parsed = res.ok ? parseApplyhomeModels(res.value) : res;
+          if (!parsed.ok) {
+            fail(parsed.error);
+            break;
+          }
+          models.push(...parsed.value.items);
+          if (parsed.value.items.length === 0 || models.length >= parsed.value.totalCount) break;
+        }
+      }
+      if (!failed) sourcesOk += 1;
+      sale.push(...normalizeApplyhomeSale(mine, op, models));
+    }
+    const kept = dropCoveredByLh(sale, lhListFailed ? null : [...lhItems.values()].map((i) => i.PAN_NM ?? ''));
+    stats.applyhome_sale_items = kept.length;
+    applyhomeNotices.push(...kept);
+  }
+
   // 5. 서울 청년안심주택 게시판: 최근 몇 쪽만
   const socoItems: SocoItem[] = [];
   if (opts.boardClient) {
@@ -316,6 +382,29 @@ export async function runIngest(
   }
   const socoNotices = normalizeSoco(socoItems);
   stats.soco_items = socoNotices.length;
+
+  // 5b. 롯데 엘리스: 목록 제목만 (본문은 이미지). 같은 단지의 새 글로 이전 글 마감을 판단하므로 몇 쪽을 함께 읽는다
+  const elyesItems: ElyesItem[] = [];
+  if (opts.boardClient) {
+    sourcesTried += 1;
+    let failed = false;
+    let pages = Math.max(1, opts.elyesPages ?? 3);
+    for (let page = 1; page <= pages; page += 1) {
+      const res = await opts.boardClient.post('elyes_list', { i_iNowPageNo: String(page) });
+      const parsed = res.ok ? parseElyesList(res.value) : res;
+      if (!parsed.ok) {
+        fail(parsed.error);
+        failed = true;
+        break;
+      }
+      elyesItems.push(...parsed.value.items);
+      pages = Math.min(pages, parsed.value.totalPages);
+      if (parsed.value.items.length === 0) break;
+    }
+    if (!failed || elyesItems.length > 0) sourcesOk += 1;
+  }
+  const elyesNotices = normalizeElyes(elyesItems);
+  stats.elyes_items = elyesNotices.length;
 
   // 6. GH 청약·임대센터: 게시판 둘의 최근 몇 쪽 + 상세(회차당 상한)
   const ghItems = new Map<string, GhListItem>();
@@ -409,7 +498,7 @@ export async function runIngest(
   stats.sh_items = shNotices.length;
 
   // 8. 합치고 저장
-  const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices, ...ghNotices, ...shNotices];
+  const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices, ...elyesNotices, ...ghNotices, ...shNotices];
   stats.notices = notices.length;
   const save = async (input: NoticePayload) => {
     // 자격 조건도 해시에 넣어 기준이 바뀌면 다시 저장한다. upsert RPC에는 보내지 않는다

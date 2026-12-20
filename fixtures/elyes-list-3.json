@@ -1,0 +1,142 @@
+{
+  "pagination": {
+    "i_iRecordCnt": "243",
+    "i_iStartRownum": "21",
+    "i_iNowPageNo": "3",
+    "i_iPageSize": "10",
+    "i_iEndRownum": "30",
+    "i_iTotalPageCnt": "25"
+  },
+  "recruitList": [
+    {
+      "nt_idx": "INH0Aif+BiL38ImgFvJiwA==",
+      "nt_idx2": "23571",
+      "nt_code": "BHCT",
+      "nt_title": "[문래 롯데캐슬] &#39;26.10.15 재임대 모집공고 접수 현황",
+      "row_input_date": "2026.10.19",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 21
+    },
+    {
+      "nt_idx": "sptqZYY/EiDxPePSUVj5kw==",
+      "nt_idx2": "23553",
+      "nt_code": "BHCT",
+      "nt_title": "[문래 롯데캐슬] 재임대 모집공고(공고일 26.10.15)",
+      "row_input_date": "2026.10.15",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 22
+    },
+    {
+      "nt_idx": "dFaxK4PdLBf+PvNJHlTsuQ==",
+      "nt_idx2": "23550",
+      "nt_code": "BHCT",
+      "nt_title": "[사송 롯데캐슬] 재임대 모집공고(접수기간: 26.10.14~26.10.18)-마감되었습니다.",
+      "row_input_date": "2026.10.14",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 23
+    },
+    {
+      "nt_idx": "TozaHK30G3GSIXykMy2XLA==",
+      "nt_idx2": "23529",
+      "nt_code": "BHCT",
+      "nt_title": "[문래 롯데캐슬] &#39;26.10.02 재임대 모집공고 접수 현황",
+      "row_input_date": "2026.10.06",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 24
+    },
+    {
+      "nt_idx": "dZ4hxk5yELRpkVv3HvsWNQ==",
+      "nt_idx2": "23528",
+      "nt_code": "BHCT",
+      "nt_title": "[하단 롯데캐슬]재임대 모집공고(모집기간 : 26.10.07~26.10.10) → 마감되었습니다.",
+      "row_input_date": "2026.10.06",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 25
+    },
+    {
+      "nt_idx": "iV/yg6Spcr7kri/LfTFLsg==",
+      "nt_idx2": "23519",
+      "nt_code": "BHCT",
+      "nt_title": "[한강 롯데캐슬 22단지]재임대 모집공고 안내(접수기간:26.10.03~26.10.11)_마감되었습니다,",
+      "row_input_date": "2026.10.02",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 26
+    },
+    {
+      "nt_idx": "oCYk22FNwxTDhqRdjJYDYw==",
+      "nt_idx2": "23508",
+      "nt_code": "BHCT",
+      "nt_title": "[문래 롯데캐슬] 재임대 모집공고(공고일 26.10.02)",
+      "row_input_date": "2026.10.02",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 27
+    },
+    {
+      "nt_idx": "CiVrtmOj4dhtdds1GT6Rlw==",
+      "nt_idx2": "23497",
+      "nt_code": "BHCT",
+      "nt_title": "[문래 롯데캐슬] &#39;26.09.23 재임대 모집공고 접수 현황",
+      "row_input_date": "2026.09.28",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 28
+    },
+    {
+      "nt_idx": "44IXXfTtRvZkbivZ5PM9uw==",
+      "nt_idx2": "23492",
+      "nt_code": "BHCT",
+      "nt_title": "[문래 롯데캐슬] 재임대 모집공고(공고일 26.09.23)",
+      "row_input_date": "2026.09.23",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 29
+    },
+    {
+      "nt_idx": "/yduUDFziHIquMbI0wIaYA==",
+      "nt_idx2": "23449",
+      "nt_code": "BHCT",
+      "nt_title": "[어바니엘 염창] 공실세대 모집공고 (접수기간: 9/11 ~ 9/13)",
+      "row_input_date": "2026.09.11",
+      "nt_s_date": "",
+      "nt_e_date": "",
+      "nt_proj_name": "전체",
+      "nt_use_yn": "Y",
+      "nt_front_view_yn": "Y",
+      "n_num": 30
+    }
+  ]
+}

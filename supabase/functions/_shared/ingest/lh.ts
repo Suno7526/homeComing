@@ -136,17 +136,28 @@ function supplyRows(blocks: LhBlocks | null): Row[] {
     .flatMap(([, rows]) => rows);
 }
 
+/** 공공임대(리츠 등) 공급정보의 주택형 이름 "59.0000A" → "59A", "51.0000" → "51" */
+export function lhTypeName(v: unknown): string | null {
+  const s = cleanText(v);
+  if (!s) return null;
+  const m = /^(\d+)\.0+([A-Za-z가-힣]*)$/.exec(s);
+  return m ? `${m[1]}${m[2]}` : s;
+}
+
+// 공급정보 행은 공고 유형마다 칸 이름이 다르다.
+// 행복·국민임대: HTY_NNA·DDO_AR·HSH_CNT·NOW_HSH_CNT·RFE·SBD_LGO_NM
+// 공공임대(리츠): HTY_NM·RSDN_DDO_AR·TOT_HSH_CNT·MM_RFE·BZDT_NM (이번 공급 세대수 칸 없음)
 function toHouseTypes(rows: Row[], category: NoticeCategory): HouseTypePayload[] {
   return rows.map((row) => {
     const deposit = parseAmount(row.LS_GMY);
-    const rent = parseAmount(row.RFE);
+    const rent = parseAmount(row.RFE ?? row.MM_RFE);
     const notes = [...new Set([deposit.note, rent.note].filter((n): n is string => n !== null))];
     return {
-      unit_key: cleanText(row.SBD_LGO_NM),
-      house_type_name: cleanText(row.HTY_NNA) ?? '주택형 미상',
-      exclusive_area: parseNumber(row.DDO_AR),
+      unit_key: cleanText(row.SBD_LGO_NM) ?? cleanText(row.BZDT_NM),
+      house_type_name: cleanText(row.HTY_NNA) ?? lhTypeName(row.HTY_NM) ?? '주택형 미상',
+      exclusive_area: parseNumber(row.DDO_AR ?? row.RSDN_DDO_AR),
       supply_area: parseNumber(row.SPL_AR),
-      households: parseNumber(row.HSH_CNT),
+      households: parseNumber(row.HSH_CNT ?? row.TOT_HSH_CNT),
       supply_households: parseNumber(row.NOW_HSH_CNT),
       deposit: category === 'rent' ? deposit.value : null,
       monthly_rent: category === 'rent' ? rent.value : null,
@@ -159,19 +170,20 @@ function toHouseTypes(rows: Row[], category: NoticeCategory): HouseTypePayload[]
 
 function toUnits(blocks: LhBlocks, houseTypes: HouseTypePayload[]): UnitPayload[] {
   return (blocks.dsSbd ?? []).map((row, i) => {
-    const key = cleanText(row.LCC_NT_NM) ?? `단지${i + 1}`;
-    const address = [cleanText(row.LGDN_ADR), cleanText(row.LGDN_DTL_ADR)].filter(Boolean).join(' ') || null;
+    const key = cleanText(row.LCC_NT_NM) ?? cleanText(row.BZDT_NM) ?? `단지${i + 1}`;
+    const address =
+      [cleanText(row.LGDN_ADR ?? row.LCT_ARA_ADR), cleanText(row.LGDN_DTL_ADR ?? row.LCT_ARA_DTL_ADR)].filter(Boolean).join(' ') || null;
     const region = parseRegion(address);
     const mine = houseTypes.filter((h) => h.unit_key === key);
     return {
       source_unit_key: key,
-      complex_name: cleanText(row.LCC_NT_NM),
+      complex_name: cleanText(row.LCC_NT_NM) ?? cleanText(row.BZDT_NM),
       address,
       region_sido: region.sido,
       region_sigungu: region.sigungu,
       pnu: null,
-      heating: cleanText(row.HTN_FMLA_DESC),
-      total_households: parseNumber(row.HSH_CNT),
+      heating: cleanText(row.HTN_FMLA_DESC ?? row.HTN_FMLA_DS_CD_NM),
+      total_households: parseNumber(row.HSH_CNT ?? row.SUM_TOT_HSH_CNT),
       supply_count: sumOf(mine.map((h) => h.supply_households)),
       supply_unit: '세대',
       move_in_expected: cleanText(row.MVIN_XPC_YM),

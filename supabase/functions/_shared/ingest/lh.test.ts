@@ -1,4 +1,4 @@
-import { lhCategory, lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhListItem } from './lh.ts';
+import { lhCategory, lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhListItem, lhTypeName } from './lh.ts';
 import { loadFixture } from './testing.ts';
 
 const listJson = loadFixture('lh-list');
@@ -140,5 +140,28 @@ describe('normalizeLh', () => {
     const subs = normalizeLh(target(), twoRows, null).rounds.filter((r) => r.kind === 'subscription');
     expect(subs.map((r) => r.label)).toEqual(['1회차', '2회차']);
     expect(subs[1]?.starts_at).toBe('2026-09-30T00:00:00+09:00');
+  });
+});
+
+describe('공공임대(리츠) 공급정보 칸 이름', () => {
+  const sbd = { BZDT_NM: '파주운정A-20(공임리츠) A20', LCT_ARA_ADR: '경기도 파주시 교하로 50', SUM_TOT_HSH_CNT: '1362', HTN_FMLA_DS_CD_NM: '지역난방' };
+  const rows = [
+    { HTY_NM: '51.0000', LS_GMY: '62140000', MM_RFE: '355090', SPL_AR: '70.387', BZDT_NM: sbd.BZDT_NM, RSDN_DDO_AR: '51.96', TOT_HSH_CNT: '102' },
+    { HTY_NM: '59.0000A', LS_GMY: '75456000', MM_RFE: '399470', SPL_AR: '81.1834', BZDT_NM: sbd.BZDT_NM, RSDN_DDO_AR: '59.93', TOT_HSH_CNT: '204' },
+  ];
+
+  it('주택형 이름을 줄인다', () => {
+    expect(lhTypeName('59.0000A')).toBe('59A');
+    expect(lhTypeName('51.0000')).toBe('51');
+    expect(lhTypeName('26A')).toBe('26A');
+    expect(lhTypeName('')).toBeNull();
+  });
+
+  it('HTY_NM·MM_RFE·RSDN_DDO_AR를 읽고 단지와 잇는다', () => {
+    const n = normalizeLh(target(), { dsSbd: [sbd] }, { dsList02: rows });
+    expect(n.house_types[0]).toMatchObject({ house_type_name: '51', exclusive_area: 51.96, households: 102, deposit: 62140000, monthly_rent: 355090 });
+    expect(n.house_types[1]?.house_type_name).toBe('59A');
+    expect(n.units[0]).toMatchObject({ complex_name: sbd.BZDT_NM, total_households: 1362, heating: '지역난방', min_monthly_rent: 355090 });
+    expect(n.price_rent_min).toBe(355090);
   });
 });

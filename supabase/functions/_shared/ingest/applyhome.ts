@@ -31,7 +31,7 @@ export interface ApplyhomeItem {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** 정상: {totalCount, data:[…]}. 오류: {code, msg} */
-export function parseApplyhomeResponse(json: unknown, source: ApplyhomeOp): Result<{ items: ApplyhomeItem[]; totalCount: number }> {
+export function parseApplyhomeResponse(json: unknown, source: string): Result<{ items: ApplyhomeItem[]; totalCount: number }> {
   if (!isRecord(json)) return err({ code: 'parse', source, message: '응답이 객체가 아님' });
   if (!Array.isArray(json.data)) {
     const msg = cleanText(json.msg);

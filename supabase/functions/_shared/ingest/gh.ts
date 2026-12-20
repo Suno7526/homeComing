@@ -166,20 +166,33 @@ export function parseGhDetail(html: string): GhDetail {
   const order: RoundKind[] = ['subscription', 'document_target_announce', 'documents', 'winner', 'contract', 'other'];
   rounds.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || (a.label ?? '').localeCompare(b.label ?? ''));
 
+  // 주택형 표는 공고마다 칸이 다르다 (예: "예비입주자 세대수" 칸이 끼는 공고). 칸 위치가 아니라 머리 이름으로 찾는다
   const houseTypes: HouseTypePayload[] = [];
+  const head = [...(/<tbody class="tb_house">([\s\S]*?)<\/tr>/.exec(html)?.[1] ?? '').matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(
+    (m) => cleanText(htmlText(m[1])) ?? '',
+  );
+  const col = (re: RegExp, fallback: number) => {
+    const i = head.findIndex((h) => re.test(h));
+    return i >= 0 ? i : head.length ? -1 : fallback;
+  };
+  const cArea = col(/전용면적/, 1);
+  const cSupply = col(/금회\s*공급|공급\s*세대/, 2);
+  const cDeposit = col(/보증금/, 3);
+  const cRent = col(/월\s*임대료|월세/, 4);
   for (const row of html.match(/<tr class="tb_house_con">[\s\S]*?<\/tr>/g) ?? []) {
     const tds = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => cleanText(htmlText(m[1])));
     const name = tds[0];
     if (!name) continue;
-    const deposit = parseAmount(tds[3]);
-    const rent = parseAmount(tds[4]);
+    const at = (i: number) => (i >= 0 ? tds[i] : undefined);
+    const deposit = parseAmount(at(cDeposit));
+    const rent = parseAmount(at(cRent));
     houseTypes.push({
       unit_key: null,
       house_type_name: name,
-      exclusive_area: parseNumber(tds[1]),
+      exclusive_area: parseNumber(at(cArea)),
       supply_area: null,
       households: null,
-      supply_households: parseNumber(tds[2]),
+      supply_households: parseNumber(at(cSupply)),
       deposit: deposit.value,
       monthly_rent: rent.value,
       sale_price: null,
