@@ -1,0 +1,139 @@
+// 추천 홈 (M6) 데이터. 접수가 끝나지 않은 공고와 계층별 자격 조건을 읽고, 순위는 기기에서 매긴다 (@homecoming/reco).
+// 프로필은 서버에서 다시 읽지 않고 profile 모듈의 값을 그대로 쓴다 → 프로필을 고치면 다시 받지 않고 순위만 바뀐다.
+import {
+  rankNotices,
+  type NoticeEligibility,
+  type RankedNotice,
+  type RecoNotice,
+  type RecoProfile,
+} from '@homecoming/reco';
+import type { ProfileAnswers } from '@homecoming/shared';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { toCard, type ListItem, type NoticeCardRow } from './notices';
+import { supabase, supabaseConfigured } from './supabase';
+
+/** 한 번에 순위를 매길 공고 수 (마감 가까운 순) */
+const CANDIDATES = 500;
+/** 자격 조건을 id 몇 개씩 묶어 읽을지 (URL 길이) */
+const ID_CHUNK = 80;
+
+const ELIGIBILITY_COLUMNS =
+  'notice_id, target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence';
+
+export interface RecoItem extends RecoNotice {
+  card: ListItem;
+}
+
+type Row = NoticeCardRow & { announce_date: string | null; area_min: number | null; area_max: number | null };
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+export function toRecoProfile(a: ProfileAnswers | null): RecoProfile {
+  return {
+    birth_year: a?.birth_year ?? null,
+    household_size: a?.household_size ?? null,
+    monthly_income_bracket: a?.monthly_income_bracket ?? null,
+    total_assets_bracket: a?.total_assets_bracket ?? null,
+    car_value_bracket: null,
+    is_homeless: a?.is_homeless ?? null,
+    marital_status: a?.marital_status ?? null,
+    marriage_years: a?.marriage_years ?? null,
+    children_count: a?.children_count ?? null,
+    has_subscription_account: a?.has_subscription_account ?? null,
+    subscription_months: a?.subscription_months ?? null,
+    residence_sido: a?.residence_sido ?? null,
+    residence_sigungu: null,
+    preferred_regions: a?.preferred_regions ?? [],
+    preferred_types: a?.preferred_types ?? [],
+    budget_deposit_max: a?.budget_deposit_max ?? null,
+    budget_rent_max: a?.budget_rent_max ?? null,
+    area_min: null,
+    area_max: null,
+  };
+}
+
+async function fetchCandidates(now: Date): Promise<RecoItem[]> {
+  const nowIso = now.toISOString();
+  const { data, error } = await supabase
+    .from('notice_cards')
+    .select('*')
+    .or(`subscription_ends_at.gte.${nowIso},subscription_ends_at.is.null`)
+    .order('subscription_ends_at', { ascending: true, nullsFirst: false })
+    .order('id')
+    .limit(CANDIDATES);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as Row[];
+
+  const byNotice = new Map<string, NoticeEligibility[]>();
+  for (let i = 0; i < rows.length; i += ID_CHUNK) {
+    const ids = rows.slice(i, i + ID_CHUNK).map((r) => r.id);
+    const { data: el, error: e2 } = await supabase.from('notice_eligibility').select(ELIGIBILITY_COLUMNS).in('notice_id', ids);
+    if (e2) throw new Error(e2.message);
+    for (const raw of (el ?? []) as unknown as (NoticeEligibility & { notice_id: string })[]) {
+      const { notice_id, ...rule } = raw;
+      const e: NoticeEligibility = {
+        ...rule,
+        asset_limit: num(rule.asset_limit),
+        car_asset_limit: num(rule.car_asset_limit),
+        parse_confidence: num(rule.parse_confidence),
+      };
+      byNotice.set(notice_id, [...(byNotice.get(notice_id) ?? []), e]);
+    }
+  }
+
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    category: r.category,
+    // 추천의 "희망 유형"은 공급 유형(행복주택·매입임대…)과 맞춘다
+    house_type: r.supply_type ?? r.house_type,
+    region_sido: r.region_sido,
+    region_sigungu: r.region_sigungu,
+    price_deposit_min: num(r.deposit_min),
+    price_rent_min: num(r.rent_min),
+    price_sale_min: num(r.sale_min),
+    area_min: num(r.area_min),
+    area_max: num(r.area_max),
+    subscription_starts_at: r.subscription_starts_at,
+    subscription_ends_at: r.subscription_ends_at,
+    announce_date: r.announce_date,
+    eligibility: byNotice.get(r.id) ?? null,
+    card: toCard(r),
+  }));
+}
+
+export type RecoState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; ranked: RankedNotice<RecoItem>[]; total: number };
+
+/** 프로필로 순위를 매긴 공고. 부적합 공고는 뺀다 */
+export function useRecommendations(profile: ProfileAnswers | null, now: Date): RecoState & { reload: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ attempt: number; items: RecoItem[] } | { attempt: number; error: string } | null>(null);
+
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    let alive = true;
+    fetchCandidates(now).then(
+      (items) => alive && setResult({ attempt, items }),
+      (e: unknown) => alive && setResult({ attempt, error: e instanceof Error ? e.message : String(e) }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [now, attempt]);
+
+  const reload = useCallback(() => setAttempt((a) => a + 1), []);
+
+  const state = useMemo<RecoState>(() => {
+    if (!supabaseConfigured) return { status: 'error', message: 'Supabase 주소가 설정되지 않았어요 (.env.local)' };
+    if (!result) return { status: 'loading' };
+    if ('error' in result) return { status: 'error', message: result.error };
+    const ranked = rankNotices(toRecoProfile(profile), null, result.items, { now });
+    return { status: 'ready', ranked, total: result.items.length };
+  }, [result, profile, now]);
+
+  return { ...state, reload };
+}

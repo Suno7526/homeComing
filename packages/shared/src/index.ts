@@ -4,3 +4,4 @@ export * from './motion';
 export * from './notice';
 export * from './format';
 export * from './labels';
+export * from './profile';

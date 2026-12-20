@@ -1,0 +1,61 @@
+import { recoConfig } from '../../reco/src/reco.config';
+import {
+  answeredCount,
+  ASSET_OPTIONS,
+  EMPTY_ANSWERS,
+  INCOME_OPTIONS,
+  normalizeAnswers,
+  ONBOARDING_STEPS,
+  optionLabel,
+  parseBirthYear,
+  SIDO_OPTIONS,
+} from './profile';
+
+const NOW = new Date('2026-12-20T03:00:00Z');
+
+describe('온보딩 선택지', () => {
+  it('소득·자산 구간 값이 추천 설정의 구간 상한과 같다', () => {
+    expect(INCOME_OPTIONS.map((o) => o.value)).toEqual([...recoConfig.eligibility.incomeBrackets]);
+    expect(ASSET_OPTIONS.map((o) => o.value)).toEqual([...recoConfig.eligibility.assetBrackets]);
+  });
+  it('시·도 값은 겹치지 않는다', () => {
+    expect(new Set(SIDO_OPTIONS.map((o) => o.value)).size).toBe(SIDO_OPTIONS.length);
+  });
+  it('질문은 12개, id가 겹치지 않는다', () => {
+    expect(new Set(ONBOARDING_STEPS.map((s) => s.id)).size).toBe(12);
+  });
+});
+
+describe('parseBirthYear', () => {
+  it.each([
+    ['1998', 1998],
+    [' 2011 ', 2011],
+    ['2012', null],
+    ['1926', 1926],
+    ['1925', null],
+    ['98', null],
+    ['abcd', null],
+  ])('%s → %s', (t, want) => expect(parseBirthYear(t, NOW)).toBe(want));
+});
+
+describe('normalizeAnswers', () => {
+  it('기혼이 아니면 혼인 기간을 지운다', () => {
+    expect(normalizeAnswers({ ...EMPTY_ANSWERS, marital_status: 'single', marriage_years: 2 }).marriage_years).toBeNull();
+    expect(normalizeAnswers({ ...EMPTY_ANSWERS, marital_status: 'married', marriage_years: 2 }).marriage_years).toBe(2);
+  });
+  it('통장 기간 0은 통장 없음', () => {
+    expect(normalizeAnswers({ ...EMPTY_ANSWERS, subscription_months: 0 })).toMatchObject({ has_subscription_account: false, subscription_months: null });
+    expect(normalizeAnswers({ ...EMPTY_ANSWERS, subscription_months: 24 })).toMatchObject({ has_subscription_account: true, subscription_months: 24 });
+  });
+});
+
+describe('요약', () => {
+  it('답한 질문 수', () => {
+    expect(answeredCount(EMPTY_ANSWERS)).toBe(0);
+    expect(answeredCount({ ...EMPTY_ANSWERS, birth_year: 1998, preferred_regions: ['서울특별시'], budget_rent_max: 300_000 })).toBe(3);
+  });
+  it('선택지 글자', () => {
+    expect(optionLabel(INCOME_OPTIONS, 100)).toBe('100% 이하');
+    expect(optionLabel(INCOME_OPTIONS, null)).toBeNull();
+  });
+});

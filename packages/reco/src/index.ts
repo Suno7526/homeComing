@@ -5,8 +5,9 @@
  */
 export { behaviorMultiplier, buildPreferences, noticeFeatures } from './behavior';
 export { evaluateEligibility, possibleAges } from './eligibility';
-export { RECO_DISCLAIMER, rankNotices, type RankOptions } from './rank';
+export { GROUP_LABEL, RECO_DISCLAIMER, rankNotices, type RankOptions } from './rank';
 export { recoConfig, type RecoConfig } from './reco.config';
 export { matchRegion, normalizeSido, parseRegion } from './region';
 export { isClosed, scoreNotice } from './score';
 export type * from './types';
+export { reasonTags, type ReasonTag } from './tags';

@@ -1,18 +1,22 @@
-// 공고 상세 (M5b): D-day → 금액(범위) → 주택형 칩 → 일정 타임라인 → 첨부·문의 → 원문 보기.
+// 공고 상세 (M5b·M6): D-day → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 첨부·문의 → 원문 보기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
+import { evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER } from '@homecoming/reco';
 import { ddayInfo, layout, radius, roundLabel, spacing, type TimelineInput } from '@homecoming/shared';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { toCard, useNoticeDetail, type HouseTypeRow, type NoticeDetail } from '@/data/notices';
+import { useProfile } from '@/data/profile';
+import { toRecoProfile } from '@/data/recommend';
 import {
   AppText,
   Button,
   Chip,
   DdayBadge,
+  EligibilityList,
   Money,
   PressableScale,
   Timeline,
@@ -199,6 +203,8 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
         </View>
       </View>
 
+      <Match d={d} now={now} />
+
       {d.files.length || d.contact ? (
         <View style={styles.section}>
           <AppText variant="title3" accessibilityRole="header">
@@ -239,7 +245,46 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   );
 }
 
+/** 나와 맞는지: 프로필이 있으면 계층별 조건과 비교, 없으면 온보딩으로 안내 */
+function Match({ d, now }: { d: NoticeDetail; now: Date }) {
+  const { c, scheme } = useTokens();
+  const state = useProfile();
+  const profile = state.status === 'ready' ? state.profile : null;
+  if (state.status === 'loading') return null;
+  const surface = [styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }];
+  const result = profile ? evaluateEligibility(toRecoProfile(profile), d.eligibility.length ? d.eligibility : null, now) : null;
+  return (
+    <View style={styles.section}>
+      <AppText variant="title3" accessibilityRole="header">
+        나와 맞는지
+      </AppText>
+      <View style={[surface, styles.match]}>
+        {result ? (
+          <>
+            <EligibilityList
+              status={result.status}
+              reasons={result.reasons}
+              basis={result.group && result.group !== 'general' ? `${GROUP_LABEL[result.group]} 계층 기준` : null}
+            />
+            <AppText variant="footnote" tone="textTertiary">
+              {RECO_DISCLAIMER}
+            </AppText>
+          </>
+        ) : (
+          <>
+            <AppText variant="subhead" tone="textSecondary">
+              조건을 알려 주면 이 공고가 나와 맞는지 확인해 드려요
+            </AppText>
+            <Button variant="secondary" compact label="내 조건 알려 주기" onPress={() => router.push('/onboarding')} />
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  match: { gap: spacing.lg },
   content: { paddingHorizontal: layout.screenPadding, paddingTop: spacing.sm, paddingBottom: spacing['4xl'], gap: spacing['2xl'] },
   head: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

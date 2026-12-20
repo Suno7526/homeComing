@@ -1,4 +1,5 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
+import type { NoticeEligibility } from '@homecoming/reco';
 import { agencyShort, regionLabel, sidoNames, type RoundKind } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -190,6 +191,8 @@ export interface NoticeDetail {
   rounds: RoundRow[];
   houseTypes: HouseTypeRow[];
   files: FileRow[];
+  /** 계층별 자격 조건 (없으면 빈 배열) */
+  eligibility: NoticeEligibility[];
 }
 
 async function fetchDetail(id: string): Promise<NoticeDetail | null> {
@@ -198,7 +201,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     supabase
       .from('notices')
       .select(
-        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url)',
+        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence)',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -215,6 +218,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     notice_rounds: RoundRow[];
     notice_house_types: HouseTypeRow[];
     notice_files: FileRow[];
+    notice_eligibility: NoticeEligibility[] | null;
   };
   return {
     card: card.data as NoticeCardRow,
@@ -228,6 +232,12 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
       (a, b) => (a.exclusive_area ?? 0) - (b.exclusive_area ?? 0) || a.house_type_name.localeCompare(b.house_type_name),
     ),
     files: f.notice_files,
+    eligibility: (f.notice_eligibility ?? []).map((e) => ({
+      ...e,
+      asset_limit: e.asset_limit === null ? null : Number(e.asset_limit),
+      car_asset_limit: e.car_asset_limit === null ? null : Number(e.car_asset_limit),
+      parse_confidence: e.parse_confidence === null ? null : Number(e.parse_confidence),
+    })),
   };
 }
 

@@ -1,5 +1,6 @@
 // 공고 카드 (DESIGN.md 4절): 상태 점 + D-day / 공고명 2줄 / 지역·유형 / 숫자 2개를 크게. 표·테두리 없이.
 // hero: 홈 맨 위 주인공 카드. D-day를 큰 숫자(상태 색)로 보여 준다.
+// tags: 추천 이유 ("조건이 맞아 보여요", "관악구"). 자격 상태 태그만 액센트 칩, 나머지는 조용하게.
 import { ddayInfo, radius, spacing } from '@homecoming/shared';
 import { StyleSheet, View } from 'react-native';
 
@@ -31,10 +32,11 @@ export interface NoticeCardProps {
   notice: NoticeCardData;
   now: Date;
   hero?: boolean;
+  tags?: readonly { label: string; kind: 'status' | 'fit' }[];
   onPress?: () => void;
 }
 
-export function NoticeCard({ notice, now, hero = false, onPress }: NoticeCardProps) {
+export function NoticeCard({ notice, now, hero = false, tags, onPress }: NoticeCardProps) {
   const { c, scheme } = useTokens();
   const info = ddayInfo({ startsAt: notice.startsAt, endsAt: notice.endsAt }, now);
   const meta = [notice.region, notice.houseType].filter(Boolean).join(' · ');
@@ -48,7 +50,7 @@ export function NoticeCard({ notice, now, hero = false, onPress }: NoticeCardPro
   return (
     <PressableScale
       onPress={onPress}
-      accessibilityLabel={[notice.title, info.label, info.hint, meta].filter(Boolean).join(', ')}
+      accessibilityLabel={[notice.title, info.label, info.hint, meta, ...(tags ?? []).map((t) => t.label)].filter(Boolean).join(', ')}
       style={[styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }, hero && styles.hero]}>
       <View style={styles.top}>
         <DdayBadge info={info} />
@@ -92,6 +94,18 @@ export function NoticeCard({ notice, now, hero = false, onPress }: NoticeCardPro
           금액은 공고문에서 확인해 주세요
         </AppText>
       )}
+
+      {tags && tags.length > 0 ? (
+        <View style={styles.tags}>
+          {tags.map((t) => (
+            <View key={t.label} style={[styles.tag, { backgroundColor: t.kind === 'status' ? c.accentSoft : c.bg }]}>
+              <AppText variant="footnote" tone={t.kind === 'status' ? 'accentText' : 'textSecondary'}>
+                {t.label}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </PressableScale>
   );
 }
@@ -113,5 +127,7 @@ const styles = StyleSheet.create({
   },
   bigDday: { gap: spacing.xs },
   titleBlock: { gap: spacing.xs },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  tag: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill, borderCurve: 'continuous' },
   prices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing['2xl'], rowGap: spacing.md },
 });

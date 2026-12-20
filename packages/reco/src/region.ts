@@ -1,6 +1,8 @@
 // 지역 이름 비교. "서울"·"서울시"·"서울특별시"를 같은 시도로, "수원시"는 "수원시 장안구"를 포함하는 것으로 본다.
 
 const SIDO: Array<[RegExp, string]> = [
+  // 2026 통합 (DB에 이 이름으로 들어온다). "광주"·"전남"보다 먼저 본다
+  [/^전남광주/, '전남광주통합특별시'],
   [/^서울/, '서울특별시'],
   [/^부산/, '부산광역시'],
   [/^대구/, '대구광역시'],
@@ -24,6 +26,23 @@ export function normalizeSido(name: string | null | undefined): string | null {
   const s = name?.trim();
   if (!s) return null;
   return SIDO.find(([re]) => re.test(s))?.[1] ?? s;
+}
+
+const SHORT: Record<string, string> = {
+  전남광주통합특별시: '광주·전남',
+  충청북도: '충북',
+  충청남도: '충남',
+  전북특별자치도: '전북',
+  전라남도: '전남',
+  경상북도: '경북',
+  경상남도: '경남',
+};
+
+/** 화면용 짧은 이름: "경기도" → "경기", "서울특별시" → "서울". 시도가 아니면 그대로 */
+export function shortSido(name: string): string {
+  const full = normalizeSido(name);
+  if (!full || !SIDO.some(([, v]) => v === full)) return name;
+  return SHORT[full] ?? full.replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, '');
 }
 
 export interface Region {

@@ -147,6 +147,9 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
     else add('children', profile.children_count >= min ? 'ok' : 'fail', `자녀 ${profile.children_count}명 · 조건 ${min}명 이상`);
   }
 
+  // 대학생 계층은 재학·휴학 여부를 묻지 않으므로 늘 확인 필요 (청년 계층이 맞으면 그쪽이 먼저 고른다)
+  if (rule.target_group === 'student') add('notice', 'check', '대학생(재학·휴학) 계층이에요. 해당하는지 확인해 주세요');
+
   // 추출 확신도가 낮으면 미충족을 확인 필요로 (잘못 뽑힌 조건으로 공고를 숨기지 않는다)
   if (rule.parse_confidence !== null && rule.parse_confidence < config.minConfidence) {
     for (const r of reasons) if (r.level === 'fail') r.level = 'check';

@@ -178,6 +178,12 @@ describe('계층이 여럿인 공고', () => {
     expect(evaluateEligibility(old, [youthRow, newlywedRow, elderlyRow], NOW).status).toBe('ineligible');
   });
 
+  it('대학생 계층은 재학 여부를 몰라 확인 필요, 청년 계층이 맞으면 청년을 고른다', () => {
+    const studentRow = eligibility({ target_group: 'student', age_min: 19, age_max: 39 });
+    expect(evaluateEligibility(youth, studentRow, NOW)).toMatchObject({ status: 'maybe', group: 'student' });
+    expect(evaluateEligibility(youth, [studentRow, youthRow], NOW)).toMatchObject({ status: 'eligible', group: 'youth' });
+  });
+
   it('빈 목록은 아직 모른다', () => {
     expect(evaluateEligibility(youth, [], NOW)).toMatchObject({ status: 'maybe', group: null });
   });
