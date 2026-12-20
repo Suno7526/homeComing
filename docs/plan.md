@@ -129,7 +129,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - 웹 미리보기로 온보딩→저장→추천→상세→수정→삭제 흐름, 라이트·다크 확인. Jest 400 · pgTAP 67
 - [ ] M6 실기기 확인: 큰 글씨(Dynamic Type 최대)·모션 줄이기·SF 심볼·햅틱 **(기기 필요)**
 - [ ] M6 후속: 소득을 % 구간 대신 월소득 금액으로 받기 (공식 도시근로자 월평균소득 표가 필요)
-- [ ] M6 후속: `delete_my_data`는 익명 auth 사용자를 남긴다. 계정까지 지우려면 service role Edge Function이 필요
+- [x] M6 후속: 내 정보 지우기 때 익명 계정도 삭제 (2026-12-20) — `delete_my_data`로 데이터를 먼저 지우고, `delete-account` Edge Function이 요청한 사용자 본인의 auth 사용자를 service role로 지운다(사용자 테이블은 모두 cascade). 로컬에서 토큰 없음·anon 키 401, 본인 토큰 삭제·같은 토큰 재사용 401, 프로필·이벤트 cascade 확인
 - [x] M7 푸시 알림 — 코드·로컬 검증 (2026-12-20)
   - DB(`20261220000300_push.sql`): 시점 계산(KST d3·d1 10시, d0 9시, 마감 전날 10시), 구독·기본 시점·접수 회차 변경 트리거로 재계산, 일정 변경 즉시 알림(야간이면 08시), `register_push_token`(기기 토큰을 새 사용자로 이전), `claim_due_pushes`(service_role 전용, 10분 점유, 야간 0건), 5분 cron
   - Edge `send-due-pushes`: Expo 발송(100개씩) → 티켓 저장 → 15분 뒤 영수증 확인 → `DeviceNotRegistered` 토큰 끔. 로컬에서 service 키 200 / anon 키 401 확인
@@ -171,7 +171,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [ ] 사용자: 처리방침 자리표시 채우기(시행일·운영자·보호책임자 이름·이메일·Supabase 리전) → 웹에 게시해 URL 확보. 출시 전 법률 검토 권장
   - [ ] 사용자: `eas init`(Expo 계정), `eas env`에 운영 Supabase 주소·anon 키, Apple Developer·Google Play 계정
   - [ ] 실기기: Maestro 4개 흐름 통과, VoiceOver·TalkBack으로 홈→상세→알림 켜기, 큰 글씨(최대)에서 잘림 없음, 모션 줄이기에서 이동 애니메이션 없음, 다크 모드
-  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`0700`, Edge Function 3개) — 승인 필요
+  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`0800`, Edge Function 5개: ingest·ingest-pdf·send-due-pushes·geocode·delete-account) — 승인 필요
 
 ### 마일스톤별 완료 기준 (요약)
 - **M2**: 로컬에서 `ingest-*`를 실행하면 실제 공고가 notices에 들어가고, 같은 실행을 반복해도 중복이 생기지 않는다(멱등). 정정공고가 이전 공고와 연결된다.

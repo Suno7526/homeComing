@@ -82,13 +82,20 @@ export async function skipOnboarding(): Promise<void> {
   set({ status: 'ready', profile: state.status === 'ready' ? state.profile : null, onboarded: true });
 }
 
-/** 서버의 내 데이터(프로필·이벤트·관심·알림)를 모두 지우고 로그아웃한다. 익명 auth 사용자 자체는 남는다 (docs/plan.md M6) */
+/**
+ * 서버의 내 데이터(프로필·이벤트·관심·알림)를 지우고, 익명 계정도 지운 뒤 로그아웃한다.
+ * 데이터는 delete_my_data로 먼저 확실히 지운다. 계정 삭제(delete-account Edge Function)가 실패해도
+ * 남는 것은 빈 익명 계정뿐이라 사용자에게 오류로 보이지 않는다.
+ */
 export async function deleteMyData(): Promise<void> {
   const { data: s } = await supabase.auth.getSession();
   if (s.session) {
     const { error } = await supabase.rpc('delete_my_data');
     if (error) throw new Error(error.message);
-    await supabase.auth.signOut();
+    const { error: accountError } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+    if (accountError) console.warn('delete-account', accountError.message);
+    // 계정이 이미 지워졌으면 서버 로그아웃이 실패하므로 기기의 세션만 지운다
+    await supabase.auth.signOut({ scope: 'local' });
   }
   // 온보딩은 이미 본 기기라 다시 자동으로 띄우지 않는다 (홈의 안내 카드에서 다시 시작할 수 있다)
   await AsyncStorage.setItem(ONBOARDED_KEY, 'skipped');
