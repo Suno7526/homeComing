@@ -473,6 +473,10 @@
     // 예약 푸시 발송 (M7). pg_cron이 service_role 키로 5분마다 부른다
     "send-due-pushes": {
       "verify_jwt": false
+    },
+    // 단지 주소 → 좌표 (M8 지도). pg_cron이 service_role 키로 수집 20분 뒤에 부른다
+    "geocode": {
+      "verify_jwt": false
     }
   },
 

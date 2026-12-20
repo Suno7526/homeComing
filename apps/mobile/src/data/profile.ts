@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EMPTY_ANSWERS, normalizeAnswers, type ProfileAnswers } from '@homecoming/shared';
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { resetCollections } from './collections';
 import { resetPush } from './push';
 import { ensureSession, supabase, supabaseConfigured } from './supabase';
 
@@ -92,5 +93,6 @@ export async function deleteMyData(): Promise<void> {
   // 온보딩은 이미 본 기기라 다시 자동으로 띄우지 않는다 (홈의 안내 카드에서 다시 시작할 수 있다)
   await AsyncStorage.setItem(ONBOARDED_KEY, 'skipped');
   resetPush();
+  await resetCollections();
   set({ status: 'ready', profile: null, onboarded: true });
 }

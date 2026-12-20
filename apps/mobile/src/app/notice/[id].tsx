@@ -1,14 +1,15 @@
-// 공고 상세 (M5b·M6·M7): D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 첨부·문의 → 원문 보기.
+// 공고 상세 (M5b·M6·M7·M8): 헤더 하트(관심) · D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 첨부·문의 → 원문 보기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
 import { evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER } from '@homecoming/reco';
 import { ddayInfo, layout, offsetSummary, radius, roundLabel, spacing, type TimelineInput } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
+import { COMPARE_MAX, recordView, toggleBookmark, toggleCompare, useCollections } from '@/data/collections';
 import { toCard, useNoticeDetail, type HouseTypeRow, type NoticeDetail } from '@/data/notices';
 import { useProfile } from '@/data/profile';
 import { effectiveOffsets, enableAlerts, getPermission, PUSH_SUPPORTED, usePush } from '@/data/push';
@@ -19,6 +20,7 @@ import {
   Button,
   Chip,
   DdayBadge,
+  HeaderButton,
   EligibilityList,
   Money,
   PressableScale,
@@ -96,8 +98,29 @@ export default function NoticeDetailScreen() {
   return <Detail d={data} now={now} />;
 }
 
+/** 헤더 하트: 관심 담기/빼기 (낙관적 반영, 실패하면 되돌리고 알린다) */
+function BookmarkButton({ id }: { id: string }) {
+  const { bookmarks } = useCollections();
+  const on = bookmarks.includes(id);
+  return (
+    <HeaderButton
+      icon={on ? 'heart.fill' : 'heart'}
+      active={on}
+      label={on ? '관심에서 빼기' : '관심에 담기'}
+      fallback={on ? '관심 ✓' : '관심'}
+      onPress={() => {
+        void Haptics.selectionAsync();
+        toggleBookmark(id).catch(() => Alert.alert('저장하지 못했어요', '인터넷 연결을 확인하고 다시 시도해 주세요.'));
+      }}
+    />
+  );
+}
+
 function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   const { c, scheme } = useTokens();
+  const { compare } = useCollections();
+  const inCompare = compare.includes(d.card.id);
+  useEffect(() => recordView(d.card.id), [d.card.id]);
   const [typeId, setTypeId] = useState<string | null>(null);
   const card = toCard(d.card);
   const info = ddayInfo({ startsAt: card.startsAt, endsAt: card.endsAt }, now);
@@ -112,6 +135,7 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <Stack.Screen options={{ headerRight: () => <BookmarkButton id={d.card.id} /> }} />
       <View style={styles.head}>
         <View style={styles.row}>
           <DdayBadge info={info} />
@@ -242,6 +266,18 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
         </View>
       ) : null}
 
+      <Button
+        variant="secondary"
+        icon={inCompare ? 'checkmark' : 'square.split.2x1'}
+        label={inCompare ? `비교에 담았어요 (${compare.length}/${COMPARE_MAX})` : '비교에 담기'}
+        onPress={() => {
+          if (!toggleCompare(d.card.id)) {
+            Alert.alert(`비교는 ${COMPARE_MAX}개까지예요`, '관심 탭에서 하나를 빼고 다시 담아 주세요.');
+            return;
+          }
+          void Haptics.selectionAsync();
+        }}
+      />
       {sourceUrl ? <Button label="공고 원문 보기" icon="safari" onPress={() => open(sourceUrl)} accessibilityHint="기관 사이트에서 열려요" /> : null}
       <AppText variant="caption" tone="textTertiary" style={styles.center}>
         정확한 자격·금액·일정은 기관 공고문이 기준이에요

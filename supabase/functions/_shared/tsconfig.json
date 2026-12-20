@@ -6,5 +6,5 @@
     "lib": ["ES2022", "DOM"],
     "types": ["jest", "node"]
   },
-  "include": ["ingest", "eligibility", "push"]
+  "include": ["ingest", "eligibility", "push", "geo"]
 }

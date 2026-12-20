@@ -23,9 +23,16 @@ const ELIGIBILITY_COLUMNS =
 
 export interface RecoItem extends RecoNotice {
   card: ListItem;
+  /** 공급 세대 합계 (비교 화면) */
+  supply_count: number | null;
 }
 
-type Row = NoticeCardRow & { announce_date: string | null; area_min: number | null; area_max: number | null };
+export type Row = NoticeCardRow & {
+  announce_date: string | null;
+  area_min: number | null;
+  area_max: number | null;
+  supply_count_total: number | null;
+};
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
@@ -63,8 +70,20 @@ async function fetchCandidates(now: Date): Promise<RecoItem[]> {
     .order('id')
     .limit(CANDIDATES);
   if (error) throw new Error(error.message);
-  const rows = (data ?? []) as Row[];
+  return withEligibility((data ?? []) as Row[]);
+}
 
+/** 공고 몇 개를 추천과 같은 모양으로 (비교 화면). 순서는 ids 순서, 없는 공고는 뺀다 */
+export async function fetchRecoItems(ids: readonly string[]): Promise<RecoItem[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from('notice_cards').select('*').in('id', [...ids]);
+  if (error) throw new Error(error.message);
+  const items = await withEligibility((data ?? []) as Row[]);
+  const byId = new Map(items.map((x) => [x.id, x]));
+  return ids.map((id) => byId.get(id)).filter((x): x is RecoItem => !!x);
+}
+
+async function withEligibility(rows: Row[]): Promise<RecoItem[]> {
   const byNotice = new Map<string, NoticeEligibility[]>();
   for (let i = 0; i < rows.length; i += ID_CHUNK) {
     const ids = rows.slice(i, i + ID_CHUNK).map((r) => r.id);
@@ -100,6 +119,7 @@ async function fetchCandidates(now: Date): Promise<RecoItem[]> {
     announce_date: r.announce_date,
     eligibility: byNotice.get(r.id) ?? null,
     card: toCard(r),
+    supply_count: num(r.supply_count_total),
   }));
 }
 

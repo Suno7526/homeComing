@@ -57,6 +57,9 @@ function Root() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="notice/[id]" options={{ ...stack, headerShown: true, title: '', headerLargeTitleEnabled: false }} />
         <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+        <Stack.Screen name="compare" options={{ ...stack, headerShown: true, title: '공고 비교', headerLargeTitleEnabled: false }} />
+        <Stack.Screen name="calendar" options={{ ...stack, headerShown: true, title: '일정', headerLargeTitleEnabled: false }} />
+        <Stack.Screen name="map" options={{ ...stack, headerShown: true, title: '지도', headerLargeTitleEnabled: false, headerTransparent: false }} />
         <Stack.Screen name="alerts" options={SHEET} />
         <Stack.Screen name="push-primer" options={SHEET} />
       </Stack>

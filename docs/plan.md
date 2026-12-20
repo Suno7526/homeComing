@@ -139,7 +139,18 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - `eas init`으로 EAS 프로젝트 연결(`extra.eas.projectId`), iOS APNs 키·Android FCM 자격 증명(`eas credentials`), 개발 빌드 설치
   - 운영 배포: `db push`(마이그레이션 `20261220000100`~`0300`), `functions deploy send-due-pushes`. Vault 비밀은 수집과 같은 이름을 쓴다. Expo 푸시 보안을 켜면 `EXPO_ACCESS_TOKEN` secret
 - [ ] M7 후속: 토큰 이전은 토큰 값을 아는 사용자면 누구나 할 수 있다 (Expo 토큰은 기기 밖으로 잘 나가지 않아 위험은 낮음). 필요하면 기기 설치 ID로 묶기
-- [ ] M8 지도·캘린더·관심·비교
+- [x] M8 캘린더·관심·최근 본·비교 (2026-12-20)
+  - 관심 탭: 관심(서버 bookmarks, 기기를 바꿔도 남음) · 최근 본(기기, 30개) · 비교 바. 상세 헤더 하트, ‘비교에 담기’(최대 3개). 보기·관심·비교는 user_events에 기록(M9용)
+  - 비교 화면: 지역·보증금·월세·분양가·면적·공급·접수 일정·내 조건을 열로. 가장 유리한 값 강조
+  - 일정 캘린더: `calendar_rounds` 뷰(정정된 원공고 제외), 접수 시작·마감·발표 점, 전체/관심만, 날짜별 목록 → 상세
+- [ ] M8 지도 **(키 대기: 주소정보누리집 승인키)** — 좌표 출처는 주소정보누리집(행정안전부) 검색 API + 좌표제공 검색 API. 브이월드 지오코더는 "결과 별도 저장·DB화 금지"라 쓰지 않는다.
+  - 이용 조건(2026-12-20 확인): 약관(2026-08-20 시행)에 결과 저장 금지 조항은 없다. 제15조 ②는 명시적 승인 없는 상업적 이용을 막으므로 키 신청서 활용 목적에 "좌표를 자체 DB에 저장해 지도에 표시"를 적는다. 유료화 전에는 도로명주소 도움센터(1588-0061)에 확인. 검색·좌표 키는 따로 발급(좌표 API에 검색 키 쓰면 E0001). 일 한도 안내 없음, 짧은 시간 다량 호출은 E0007
+  - [x] 서버: `_shared/geo` (주소 → 검색어 정리, UTM-K(GRS80) → 위경도, 주소정보누리집 클라이언트, 회차 실행기), Edge Function `geocode` (키 없으면 건너뜀), 마이그레이션 `20261220000500_geo_points` (geo_points 캐시·대기열 RPC·notice_map_points 뷰·pg_cron 수집 20분 뒤)
+  - [x] 앱: 공고 탭 오른쪽 위 지도 버튼 → `/map`. 격자 클러스터(`@homecoming/shared` clusterPoints), 정확한 단지(채운 원) / 같은 시군구 단지 평균 자리(점선 원, "대략") / 위치 미정 수 요약, 한 자리를 누르면 아래 패널에 공고 카드. 웹은 안내 화면
+  - [ ] 사용자: 주소정보누리집에서 검색·좌표제공 검색 API 승인키 신청 → `.env`의 `JUSO_SEARCH_KEY`, `JUSO_COORD_KEY` (운영은 `supabase secrets set`, 승인 필요)
+  - [ ] 키 받은 뒤: 로컬에서 geocode 한 번 실행, 첫 좌표를 실제 지도와 대조(좌표계 확인), 검색 API 응답 필드(admCd·rnMgtSn·udrtYn·buldMnnm·buldSlno) 실측 확인
+  - [ ] 실기기: iOS Apple 지도·Android Google 지도 확인. Android는 Google Maps API 키(app.json `android.config.googleMaps.apiKey`)가 필요 — 발급은 사용자 승인
+  - 건물번호가 없는 주소("…일원", "…블록", "외 n필지")는 묻지 않고 skipped로 저장, 결과 없음과 함께 30일 뒤 다시 묻는다
 - [ ] M9 행동 기반 보정
 - [ ] M10 QA·출시 준비
 
