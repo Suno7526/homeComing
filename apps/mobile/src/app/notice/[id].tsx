@@ -1,17 +1,20 @@
-// 공고 상세 (M5b·M6): D-day → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 첨부·문의 → 원문 보기.
+// 공고 상세 (M5b·M6·M7): D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 첨부·문의 → 원문 보기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
 import { evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER } from '@homecoming/reco';
-import { ddayInfo, layout, radius, roundLabel, spacing, type TimelineInput } from '@homecoming/shared';
+import { ddayInfo, layout, offsetSummary, radius, roundLabel, spacing, type TimelineInput } from '@homecoming/shared';
+import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { toCard, useNoticeDetail, type HouseTypeRow, type NoticeDetail } from '@/data/notices';
 import { useProfile } from '@/data/profile';
+import { effectiveOffsets, enableAlerts, getPermission, PUSH_SUPPORTED, usePush } from '@/data/push';
 import { toRecoProfile } from '@/data/recommend';
 import {
+  AlertCard,
   AppText,
   Button,
   Chip,
@@ -144,6 +147,8 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
         </View>
       ) : null}
 
+      {info.phase === 'closed' ? null : <Alerts id={d.card.id} />}
+
       <View style={styles.section}>
         <AppText variant="title3" accessibilityRole="header">
           {type ? `${typeLabel(type, d.houseTypes.indexOf(type))} 금액` : '금액'}
@@ -242,6 +247,48 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
         정확한 자격·금액·일정은 기관 공고문이 기준이에요
       </AppText>
     </ScrollView>
+  );
+}
+
+/** 알림 받기 (M7): 권한이 없으면 먼저 안내 시트, 거절했으면 설정으로 */
+function Alerts({ id }: { id: string }) {
+  const push = usePush();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const turnOn = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const p = await getPermission();
+      if (p === 'undetermined') {
+        router.push({ pathname: '/push-primer', params: { id } });
+        return;
+      }
+      if (p === 'denied') {
+        Alert.alert('알림이 꺼져 있어요', '설정에서 집알림의 알림을 허용해 주세요.', [
+          { text: '취소', style: 'cancel' },
+          { text: '설정 열기', onPress: () => void Linking.openSettings() },
+        ]);
+        return;
+      }
+      await enableAlerts(id);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '알림을 켜지 못했어요');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AlertCard
+      on={push.subs.has(id)}
+      summary={offsetSummary(effectiveOffsets(push, id))}
+      unavailable={PUSH_SUPPORTED ? null : '알림은 iPhone·Android 앱에서 받을 수 있어요'}
+      busy={busy}
+      error={error}
+      onTurnOn={() => void turnOn()}
+      onChange={() => router.push({ pathname: '/alerts', params: { id } })}
+    />
   );
 }
 

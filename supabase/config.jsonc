@@ -465,9 +465,13 @@
     // },
   },
 
-  // 수집 함수는 pg_cron이 service_role 키로 부른다. 키 확인은 함수 안에서 직접 한다 (anon 키로는 못 부르게)
+  // 수집·발송 함수는 pg_cron이 service_role 키로 부른다. 키 확인은 함수 안에서 직접 한다 (anon 키로는 못 부르게)
   "functions": {
     "ingest": {
+      "verify_jwt": false
+    },
+    // 예약 푸시 발송 (M7). pg_cron이 service_role 키로 5분마다 부른다
+    "send-due-pushes": {
       "verify_jwt": false
     }
   },

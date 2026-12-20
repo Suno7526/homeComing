@@ -1,4 +1,4 @@
-// 내 정보 (M6): 답한 조건 요약 → 하나씩 고치기(온보딩 한 질문만), 처음부터 다시, 내 정보 모두 지우기.
+// 내 정보 (M6·M7): 답한 조건 요약 → 하나씩 고치기(온보딩 한 질문만), 처음부터 다시, 알림 기본 시점, 내 정보 모두 지우기.
 // iOS 설정 앱처럼 묶음 카드 + 오른쪽 값·꺾쇠. 표·테두리 없이 구분선만 아주 옅게.
 import {
   answeredCount,
@@ -11,6 +11,7 @@ import {
   INCOME_OPTIONS,
   layout,
   MARITAL_OPTIONS,
+  offsetSummary,
   ONBOARDING_STEPS,
   optionLabel,
   radius,
@@ -30,6 +31,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { deleteMyData, useProfile } from '@/data/profile';
+import { PUSH_SUPPORTED, usePush } from '@/data/push';
 import { AppText, Button, PressableScale, useTokens } from '@/ui';
 
 const SHORT_TITLE: Record<StepId, string> = {
@@ -83,6 +85,7 @@ function valueOf(id: StepId, a: ProfileAnswers): string | null {
 
 export default function Me() {
   const state = useProfile();
+  const push = usePush();
   const { c } = useTokens();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,12 +154,32 @@ export default function Me() {
       )}
 
       <View style={styles.section}>
+        <AppText variant="title3" accessibilityRole="header">
+          알림
+        </AppText>
+        <View style={[styles.group, { backgroundColor: c.surface }]}>
+          <Row title="기본 알림 시점" value={offsetSummary(push.defaults)} last={false} onPress={() => router.push('/alerts')} />
+          <View style={styles.row} accessible accessibilityLabel={`알림 받는 공고 ${push.subs.size}개`}>
+            <AppText variant="body">알림 받는 공고</AppText>
+            <AppText variant="body" tone="textSecondary" style={styles.count}>
+              {`${push.subs.size}개`}
+            </AppText>
+          </View>
+        </View>
+        {PUSH_SUPPORTED ? null : (
+          <AppText variant="footnote" tone="textTertiary">
+            알림은 iPhone·Android 앱에서 받을 수 있어요
+          </AppText>
+        )}
+      </View>
+
+      <View style={styles.section}>
         <AppText variant="footnote" tone="textSecondary">
           소득·자산은 구간만 저장해요. 조건은 추천에만 쓰고, 언제든 모두 지울 수 있어요.
         </AppText>
-        {profile ? (
-          <Button variant="plain" label={deleting ? '지우는 중…' : '내 정보 모두 지우기'} onPress={confirmRemove} disabled={deleting} />
-        ) : null}
+        {/* 프로필이 없어도 알림 설정·이벤트가 남아 있을 수 있어 늘 보인다 */}
+        <Button variant="plain" label={deleting ? '지우는 중…' : '내 정보 모두 지우기'} onPress={confirmRemove} disabled={deleting} />
+
         {error ? (
           <AppText variant="footnote" tone="urgent" accessibilityLiveRegion="polite">
             {error}
@@ -202,6 +225,7 @@ const styles = StyleSheet.create({
   },
   value: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm },
   valueText: { flexShrink: 1, textAlign: 'right' },
+  count: { flex: 1, textAlign: 'right' },
   empty: { padding: spacing['2xl'], borderRadius: radius.xl, borderCurve: 'continuous', gap: spacing.md },
   section: { gap: spacing.sm, marginTop: spacing.lg },
 });

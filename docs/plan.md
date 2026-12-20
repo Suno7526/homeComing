@@ -130,7 +130,15 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
 - [ ] M6 실기기 확인: 큰 글씨(Dynamic Type 최대)·모션 줄이기·SF 심볼·햅틱 **(기기 필요)**
 - [ ] M6 후속: 소득을 % 구간 대신 월소득 금액으로 받기 (공식 도시근로자 월평균소득 표가 필요)
 - [ ] M6 후속: `delete_my_data`는 익명 auth 사용자를 남긴다. 계정까지 지우려면 service role Edge Function이 필요
-- [ ] M7 푸시 알림
+- [x] M7 푸시 알림 — 코드·로컬 검증 (2026-12-20)
+  - DB(`20261220000300_push.sql`): 시점 계산(KST d3·d1 10시, d0 9시, 마감 전날 10시), 구독·기본 시점·접수 회차 변경 트리거로 재계산, 일정 변경 즉시 알림(야간이면 08시), `register_push_token`(기기 토큰을 새 사용자로 이전), `claim_due_pushes`(service_role 전용, 10분 점유, 야간 0건), 5분 cron
+  - Edge `send-due-pushes`: Expo 발송(100개씩) → 티켓 저장 → 15분 뒤 영수증 확인 → `DeviceNotRegistered` 토큰 끔. 로컬에서 service 키 200 / anon 키 401 확인
+  - 앱: 권한 프라이밍 시트, 상세 알림 카드(켜기·바꾸기), 시점 시트(공고별·기본), 내 정보 알림 영역, 알림 탭 → 상세 딥링크 + `push_open` 기록. 웹은 안내만
+  - pgTAP 83 · Jest 417
+- [ ] M7 실기기 확인: 예약 푸시 도착 → 탭하면 상세, 일정 변경 시 재예약 **(사용자: 아래 준비 후)**
+  - `eas init`으로 EAS 프로젝트 연결(`extra.eas.projectId`), iOS APNs 키·Android FCM 자격 증명(`eas credentials`), 개발 빌드 설치
+  - 운영 배포: `db push`(마이그레이션 `20261220000100`~`0300`), `functions deploy send-due-pushes`. Vault 비밀은 수집과 같은 이름을 쓴다. Expo 푸시 보안을 켜면 `EXPO_ACCESS_TOKEN` secret
+- [ ] M7 후속: 토큰 이전은 토큰 값을 아는 사용자면 누구나 할 수 있다 (Expo 토큰은 기기 밖으로 잘 나가지 않아 위험은 낮음). 필요하면 기기 설치 ID로 묶기
 - [ ] M8 지도·캘린더·관심·비교
 - [ ] M9 행동 기반 보정
 - [ ] M10 QA·출시 준비

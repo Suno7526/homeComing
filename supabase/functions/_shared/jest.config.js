@@ -3,6 +3,6 @@
 module.exports = {
   displayName: 'shared',
   testEnvironment: 'node',
-  roots: ['<rootDir>/ingest', '<rootDir>/eligibility'],
+  roots: ['<rootDir>/ingest', '<rootDir>/eligibility', '<rootDir>/push'],
   transform: { '^.+\\.ts$': ['ts-jest', { isolatedModules: true }] },
 };

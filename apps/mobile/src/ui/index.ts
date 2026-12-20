@@ -13,3 +13,4 @@ export * from './choice';
 export * from './progress-bar';
 export * from './number-field';
 export * from './eligibility-list';
+export * from './alert-card';
