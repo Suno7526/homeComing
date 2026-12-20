@@ -134,7 +134,8 @@ const EMPTY: Required<EligibilityRule> = {
 
 function chooseGroups(title: string, facts: TextFacts | null, law: LawEntry | null): TargetGroup[] {
   const fromTitle = detectGroups(title);
-  const base = fromTitle.length ? fromTitle : facts?.groups.length ? facts.groups : law ? (Object.keys(law.groups) as TargetGroup[]) : [];
+  const lawGroups = law ? (law.fallback ?? (Object.keys(law.groups) as TargetGroup[])) : [];
+  const base = fromTitle.length ? fromTitle : facts?.groups.length ? facts.groups : lawGroups;
   const groups = base.filter((g) => !facts?.excluded.includes(g));
   return groups.length ? groups : ['general'];
 }

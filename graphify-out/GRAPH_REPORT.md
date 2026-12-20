@@ -1,7 +1,7 @@
 # Graph Report - homeComing  (2026-12-20)
 
 ## Corpus Check
-- 231 files · ~294,251 words
+- 231 files · ~295,041 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: .otf 5, (none) 4, .example 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `284ba330`
+- Built from commit: `6ff75a45`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -403,7 +403,7 @@ Nodes (18): EligibilityListProps, behaviorMultiplier(), behaviorReason(), eligib
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ok()` connect `ok` to `pipeline.ts`, `myhome.ts`, `elyes.ts`, `lh.ts`, `soco.ts`, `공고 수집 파이프라인 (M2)`, `myhome.ts`, `src/types.ts`, `runIngest`?**
+- **Why does `체크리스트` connect `useTokens` to `구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림)`, `ok`, `data/behavior.ts`, `rank.ts`, `reco/src/index.ts`?**
   _High betweenness centrality (0.341) - this node is a cross-community bridge._
 - **Are the 9 inferred relationships involving `runIngest()` (e.g. with `.calls()` and `.get()`) actually correct?**
   _`runIngest()` has 9 INFERRED edges - model-reasoned connections that need verification._
@@ -411,8 +411,8 @@ _Questions this graph is uniquely positioned to answer:_
   _4 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `useTokens` be split into smaller, more focused modules?**
   _Cohesion score 0.11428571428571428 - nodes in this community are weakly interconnected._
-- **Why does `체크리스트` connect `useTokens` to `구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림)`, `ok`, `data/behavior.ts`, `rank.ts`, `reco/src/index.ts`?**
-  _High betweenness centrality (0.341) - this node is a cross-community bridge._
+- **Why does `ok()` connect `ok` to `pipeline.ts`, `myhome.ts`, `elyes.ts`, `lh.ts`, `soco.ts`, `공고 수집 파이프라인 (M2)`, `myhome.ts`, `src/types.ts`, `runIngest`?**
+  _High betweenness centrality (0.339) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `ok()` (e.g. with `구조` and `자격 판정`) actually correct?**
   _`ok()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `extract.ts` be split into smaller, more focused modules?**

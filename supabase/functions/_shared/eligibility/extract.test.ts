@@ -7,7 +7,33 @@ describe('lawFor', () => {
   it('통합공공임대가 행복주택보다 먼저, 띄어 써도', () => {
     expect(lawFor('통합 공공임대', '')?.ref).toMatch(/5의2/);
     expect(lawFor(null, '행복주택 입주자 모집')?.ref).toMatch(/별표 5$/);
-    expect(lawFor('매입임대', '청년 매입임대')).toBeNull();
+    expect(lawFor('영구임대', '도시재생 임대')?.ref).toMatch(/별표 3$/);
+  });
+
+  it('매입임대: 신혼·신생아 Ⅰ·Ⅱ를 나누고, 표시가 없으면 넓은 기준', () => {
+    expect(lawFor('신혼·신생아 매입임대', '신혼·신생아 매입임대Ⅱ 입주자 모집')?.groups.newlywed?.income_limit_pct).toBe(130);
+    expect(lawFor('신혼·신생아 매입임대', '신혼·신생아 매입임대 I 입주자 모집')?.groups.newlywed?.income_limit_pct).toBe(70);
+    const youth = lawFor('청년 매입임대', '2026년 1차 청년 매입임대 입주자 모집')?.groups.youth;
+    expect(youth).toMatchObject({ age_min: 19, age_max: 39, unmarried_required: true, income_limit_pct: 100, income_basis: 'urban_worker' });
+    expect(lawFor('매입임대', '청년 매입임대')?.ref).toMatch(/매입임대주택 업무처리지침/);
+  });
+
+  it('전세임대와 안심주택. 장기안심주택(보증금 지원)은 넣지 않는다', () => {
+    expect(lawFor(null, '청년 전세임대 입주자 모집')?.groups.youth?.income_limit_pct).toBe(100);
+    const safe = lawFor('청년안심주택', '○○역 청년안심주택 공공임대 모집');
+    expect(safe?.ref).toMatch(/안심주택 공급 지원에 관한 조례/);
+    expect(safe?.groups.youth).toMatchObject({ age_min: 19, age_max: 39, unmarried_required: true });
+    expect(safe?.groups.youth?.income_limit_pct).toBeUndefined();
+    expect(lawFor('장기안심주택', '장기안심주택 모집')).toBeNull();
+  });
+
+  it('계층 표시가 없으면: 매입임대는 일반, 청년안심주택은 청년·신혼부부', () => {
+    const groups = (houseType: string, title: string) => extractEligibility({ houseType, title }).map((r) => r.target_group);
+    expect(groups('매입임대', '[부산] 2026년 2차 일반 매입임대주택 입주자 모집 공고')).toEqual(['general']);
+    expect(groups('청년안심주택', '[민간임대] 강변역 ○○ 추가모집공고')).toEqual(['youth', 'newlywed']);
+    expect(groups('', '2026-2차 신내의료안심주택 잔여세대 입주자 모집공고')).toEqual(['general']);
+    const youth = row(extractEligibility({ houseType: '매입임대', title: '자립준비청년 매입임대 예비입주자 모집' }), 'youth');
+    expect(youth).toMatchObject({ homeless_required: true, income_limit_pct: null, age_min: null });
   });
 });
 

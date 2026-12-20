@@ -394,7 +394,7 @@ describe('자격 조건', () => {
       ['sr7155-2', false, false],
       ['sr7155-3', false, false],
     ]);
-    expect(store.writes[1]?.rows[0]).toMatchObject({ target_group: 'youth', age_min: 19, age_max: 39, income_limit_pct: 100, source: 'pdf', source_ref: '공고문.pdf' });
+    expect(store.writes[1]?.rows[0]).toMatchObject({ target_group: 'youth', age_min: 19, age_max: 39, income_limit_pct: 100, source: 'pdf', source_ref: expect.stringMatching(/공고문\.pdf$/) });
   });
 
   it('PDF 글자 추출이 예외를 던지면 실패로 남는다', async () => {

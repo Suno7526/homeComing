@@ -102,7 +102,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
 - [x] M3 자격 조건 추출 (유형별 법정 기준 + SH 본문 + GH 공고문 PDF, 공고 × 계층 저장. 검증 세트 87.5%·학습 세트 100%는 과적합 — [eligibility.md](eligibility.md))
   - [x] Edge Function PDF 단계 Deno 실측 (2026-12-20, 1건 성공. CPU 한도 때문에 별도 함수 `ingest-pdf`로 분리)
   - [ ] 배포 후 `ingest_pdf_attempts` 실패 비율 확인 (호스팅 CPU 2초 한도)
-  - [ ] 매입임대·전세임대·청년안심주택 법령 기준 확인
+  - [x] 매입임대·전세임대·청년안심주택 법령 기준 확인 (2026-12-20) — 매입·전세 업무처리지침(2026.12.8 시행)과 서울시 안심주택 조례 원문을 읽고 `law.ts`에 넣었다. 정답셋 100%·검증셋 87.5% 유지, 로컬 재수집으로 52줄 갱신 ([eligibility.md](eligibility.md))
 - [x] M4 추천 패키지 (`packages/reco`: 자격 판정·점수·행동 보정·순위, Jest 76개, 줄 커버리지 97% — 설계는 [reco.md](reco.md))
 - [x] 디자인 방향·토큰 정의 ([DESIGN.md](../DESIGN.md))
 - [x] M5a 디자인 시스템 코드화 + 컴포넌트 미리보기 (2026-12-20)

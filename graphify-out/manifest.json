@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/pipeline.test.ts": {
-    "mtime": 1797725339.6508813,
-    "seen": 1797725817.342949,
-    "ast_hash": "f08b520a2bf6deaa065af03d3cdebba1",
+    "mtime": 1797771562.06519,
+    "seen": 1797771849.2022557,
+    "ast_hash": "3b181f85b8df289b8a1b99e63db59ecc",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/pipeline.ts": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/jest.config.js": {
-    "mtime": 1797770884.2438946,
-    "seen": 1797771066.4750962,
-    "ast_hash": "a87a4ee4798875a3a79867626ed039fb",
+    "mtime": 1797771260.2549224,
+    "seen": 1797771849.203208,
+    "ast_hash": "b6d512cb79af5e793fef1c536ed246b2",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/tsconfig.json": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1797771047.8672054,
-    "seen": 1797771066.4814503,
-    "ast_hash": "5921b97fe0223bd79a7429d1e7b596f9",
+    "mtime": 1797771816.76904,
+    "seen": 1797771849.2064087,
+    "ast_hash": "3093b77739a5268a2c12c4e8d9d670f2",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -744,21 +744,21 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/eligibility/extract.test.ts": {
-    "mtime": 1797693212.57953,
-    "seen": 1797693903.8630247,
-    "ast_hash": "3b2b8a597255c78b5d541305c0fd7e6d",
+    "mtime": 1797771701.9044209,
+    "seen": 1797771849.1966739,
+    "ast_hash": "d6f5547d5e9e1e81668dc3b9077f3ed5",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/eligibility/extract.ts": {
-    "mtime": 1797693037.7859933,
-    "seen": 1797693903.8630266,
-    "ast_hash": "28f0f173b9d8b1522f5c8ad4406aaf25",
+    "mtime": 1797771541.2770736,
+    "seen": 1797771849.1966753,
+    "ast_hash": "c65269ad1d3f7822e40483a83b1341f6",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/eligibility/law.ts": {
-    "mtime": 1797692972.252521,
-    "seen": 1797693903.8630283,
-    "ast_hash": "8b19c09cc01d052e35370363c630a8db",
+    "mtime": 1797771700.5112858,
+    "seen": 1797771849.1966765,
+    "ast_hash": "d8c4fa0079aa986eac4af06b440da56b",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/eligibility/types.ts": {
@@ -906,9 +906,9 @@
     "semantic_hash": ""
   },
   "docs/eligibility.md": {
-    "mtime": 1797694445.166683,
-    "seen": 1797694467.5785325,
-    "ast_hash": "70e4c2d5288671299e2ba64097d3769d",
+    "mtime": 1797771815.4690807,
+    "seen": 1797771849.2061834,
+    "ast_hash": "fd50febc98802e94ae31c6a0990def1c",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/auth.ts": {
@@ -1188,9 +1188,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/profile.ts": {
-    "mtime": 1797770920.7571678,
-    "seen": 1797771066.446355,
-    "ast_hash": "b6c3088d6f5a0bd3c6ca9a3696b08bd7",
+    "mtime": 1797771260.2125995,
+    "seen": 1797771849.17549,
+    "ast_hash": "2890d1a1f8c9ab1a9b7ae7c005c3f40e",
     "semantic_hash": ""
   },
   "apps/mobile/src/data/recommend.ts": {
@@ -1500,8 +1500,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/content/privacy.json": {
-    "mtime": 1797771039.0735736,
-    "seen": 1797771066.4454207,
+    "mtime": 1797771260.2090642,
+    "seen": 1797771849.1741586,
     "ast_hash": "43d2e0359dca63ebc393f82a2dbe8f43",
     "semantic_hash": ""
   },
@@ -1512,9 +1512,9 @@
     "semantic_hash": ""
   },
   "docs/privacy-policy.md": {
-    "mtime": 1797771048.0208235,
-    "seen": 1797771066.4814534,
-    "ast_hash": "0995d428c447b99650822d0ad7ea8e99",
+    "mtime": 1797771260.2161224,
+    "seen": 1797771849.2064116,
+    "ast_hash": "8cb98b8998128baa7f0d4bfff419816a",
     "semantic_hash": ""
   },
   "docs/store-listing.md": {
@@ -1530,21 +1530,21 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/account/delete.test.ts": {
-    "mtime": 1797770876.0390632,
-    "seen": 1797771066.4655628,
-    "ast_hash": "6dd0310519720cce8b87e21bc2bb7273",
+    "mtime": 1797771260.2488768,
+    "seen": 1797771849.196527,
+    "ast_hash": "dd3f2124e62e3f63a5a1d99f40722132",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/account/delete.ts": {
-    "mtime": 1797770866.940757,
-    "seen": 1797771066.4655654,
-    "ast_hash": "b0125736119fb7a177188141b05e9c16",
+    "mtime": 1797771260.2518797,
+    "seen": 1797771849.196529,
+    "ast_hash": "6d0c05b62b86bed6f7b1fce6ec97a9d9",
     "semantic_hash": ""
   },
   "supabase/functions/delete-account/index.ts": {
-    "mtime": 1797770902.2771077,
-    "seen": 1797771066.4768612,
-    "ast_hash": "9900f21ac2255fd4438972c1821d3d6a",
+    "mtime": 1797771260.2579298,
+    "seen": 1797771849.2036119,
+    "ast_hash": "4d581ab1673ac46f695d950bc070963f",
     "semantic_hash": ""
   },
   "package-lock.json": {
