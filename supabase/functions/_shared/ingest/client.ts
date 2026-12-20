@@ -27,6 +27,13 @@ export const ENDPOINTS = {
   /** SH 공고 및 공지 > 모집공고 (서버 렌더링 HTML, 인증키 없음) */
   sh_list: 'https://www.i-sh.co.kr/main/lay2/program/S1T294C297/www/brd/m_247/list.do',
   sh_detail: 'https://www.i-sh.co.kr/main/lay2/program/S1T294C297/www/brd/m_247/view.do',
+  /** 광역 지방공사 임대 공고 목록 (인증키 없음, locorp.ts). 경북·경남은 JSON, 나머지는 서버 렌더링 HTML */
+  locorp_daegu_list: 'https://www.dudc.or.kr/ko/page.do',
+  locorp_ulsan_list: 'https://www.umca.co.kr/umca/bbs/list.do',
+  locorp_daejeon_list: 'https://www.dcco.kr/web/board/list.do',
+  locorp_gyeongbuk_list: 'https://www.gbdc.co.kr/getBbsArticleList.do',
+  locorp_gyeongnam_list: 'https://www.gndc.co.kr/getBbsArticleList.do',
+  locorp_chungnam_list: 'https://www.cndc.kr/bbs/list.do',
 } as const;
 export type EndpointName = keyof typeof ENDPOINTS;
 
@@ -51,6 +58,12 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   gh_sr7155_detail: null,
   sh_list: null,
   sh_detail: null,
+  locorp_daegu_list: null,
+  locorp_ulsan_list: null,
+  locorp_daejeon_list: null,
+  locorp_gyeongbuk_list: null,
+  locorp_gyeongnam_list: null,
+  locorp_chungnam_list: null,
 };
 
 /** 포털의 Encoding 키(%2B 등)를 받으면 한 번 디코드한다. URLSearchParams가 다시 인코딩한다 */

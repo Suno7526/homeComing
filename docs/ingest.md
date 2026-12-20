@@ -106,6 +106,26 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 - 지역은 주소를 확인한 단지만 표(`COMPLEX_REGION`)로 붙인다. 모르는 단지는 비운다.
 - 출처 enum `elyes` (마이그레이션 `20261220000100_elyes_source.sql`). 앱 배지는 "롯데".
 
+## 광역 지방공사 임대 게시판 (2026-12-20)
+
+`locorp.ts`. 마이홈 API에 거의 없는 지방공사 임대 공고(국민임대·행복주택·매입임대·영구임대 등). 근거: [coverage-audit.md](coverage-audit.md) "지방공사 임대 공고 점검". 게시판 호출기(2초 간격, 식별 User-Agent).
+
+| 기관 | 목록 | 형식 | 기본 쪽 | 임대 분류 |
+| --- | --- | --- | --- | --- |
+| 대구도시개발공사 | `dudc.or.kr/ko/page.do?mnu_uid=101&appId=sale&pageNo=N` | HTML | 1 | 분류 칸 "임대" |
+| 울산도시공사 | `umca.co.kr/umca/bbs/list.do?bbsId=BBS_0000000000000004` | HTML | 1 | 게시판 전체 |
+| 대전도시공사 | `dcco.kr/web/board/list.do?mId=43` | HTML | 1 | "[모집공고][주택임대]" |
+| 경상북도개발공사 | `gbdc.co.kr/getBbsArticleList.do` (COLM1_CD=notice_02) | JSON | 1 | COLM1_VAL "임대공고" |
+| 경남개발공사 | `gndc.co.kr/getBbsArticleList.do` | JSON | 1 | COLM1_VAL "임대" |
+| 충청남도개발공사 | `cndc.kr/bbs/list.do?key=2404080002` (공지사항) | HTML | 3 | 제목 조건만 |
+
+- **목록의 제목·게시일·원문 링크만 쓴다.** 상세 본문·첨부는 읽지 않는다 → 접수 일정·금액·세대수는 비우고 일정 종류는 `tbd`(원문 확인). 경북·경남 JSON의 담당자 이름(`CPDS_NAME`)은 읽지 않는다.
+- 모집 글만: 제목에 "모집"과 주택 낱말이 있고, 결과·발표·당첨·명단·선정·추첨·상가·임차인·입찰·사업자·용지·종료·마감·공지·외국인이 없는 글. 집을 사들이는 "기존주택 매입 공고"는 "모집"이 없어 빠진다.
+- 지역: 시·도는 기관으로, 도 단위 공사는 제목(경남은 지역 칸도)에서 시·군을 찾는다. 광역시 공사의 구는 비운다.
+- id는 `<기관>-<글 번호>` (예: `daegu-9089`). 처음 채울 때 body `{"locorp_pages": 3}` (최대 10).
+- 기관 하나가 실패해도 나머지는 읽고 회차는 `partial`. 출처 enum `locorp` (마이그레이션 `20261220000900_locorp_source.sql`). 앱 배지는 기관 줄임 이름(대구도개공·울산도시공사·대전도시공사·경북개발공사·경남개발공사·충남개발공사).
+- **넣지 않은 곳**: 부산도시공사(식별 User-Agent에 403 — 우회하지 않는다), 광주도시공사(robots가 게시판을 막는 취지), 전남개발공사(접속 차단), 충북개발공사(검색엔진에 게시판 경로 금지), 강원개발공사(응답 없음).
+
 ## 청약홈 공공분양 (2026-12-20)
 
 `applyhome-sale.ts`. LH API에 없는 공공 공급을 청약홈에서 채운다.

@@ -1,0 +1,267 @@
+// 광역 지방공사 임대 공고 게시판 어댑터 (대구·울산·대전·경북·경남·충남). 근거: docs/coverage-audit.md "지방공사 임대 공고 점검".
+// 목록 1~몇 쪽의 제목·게시일·원문 링크만 읽는다. 상세 본문과 첨부는 읽지도 저장하지도 않는다 → 일정은 원문에서 확인(tbd).
+// robots.txt (2026-12-20 확인): 대구·울산 Allow: /, 대전·경북·경남·충남은 robots.txt 없음. 게시판 경로를 막는 곳은 넣지 않았다.
+// 부산도시공사는 robots.txt는 허용이지만 식별 User-Agent에 403을 돌려줘서 넣지 않았다 (우회하지 않는다).
+import { cleanText, inferSchedule, parseDate } from './parse.ts';
+import { htmlText } from './soco.ts';
+import type { EndpointName } from './client.ts';
+import type { NoticePayload } from './types.ts';
+
+export type LocorpId = 'daegu' | 'ulsan' | 'daejeon' | 'gyeongbuk' | 'gyeongnam' | 'chungnam';
+
+interface LocorpBoard {
+  agency: string;
+  sido: string;
+  endpoint: EndpointName;
+  /** html: 서버 렌더링 표, json: getBbsArticleList.do (경북·경남이 같은 CMS) */
+  format: 'html' | 'json';
+  /** 쪽 번호 → 목록 요청 파라미터 */
+  params: (page: number) => Record<string, string>;
+  /** 평소에 읽을 쪽 수. 충남은 공지와 섞인 게시판이라 3쪽 */
+  pages: number;
+  /** HTML 행에서 글 id */
+  rowId?: RegExp;
+  /** 이 게시판의 임대 분류인지 (HTML 행 글자 또는 JSON 분류 값) */
+  isRent: (category: string) => boolean;
+  viewUrl: (id: string) => string;
+  /** 제목에서 찾을 시·군 (도 단위 공사만) */
+  sigungu?: readonly string[];
+}
+
+const GB_BBS = '4c9b3e75-2935-4bcd-96be-62fb07903949';
+const GN_BBS = 'B491A490314446318099F9D828047900';
+
+export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
+  daegu: {
+    agency: '대구도시개발공사',
+    sido: '대구광역시',
+    endpoint: 'locorp_daegu_list',
+    format: 'html',
+    params: (page) => ({ mnu_uid: '101', appId: 'sale', pageNo: String(page) }),
+    pages: 1,
+    rowId: /board_idx=(\d+)/,
+    // 분류 칸: 임대·토지·분양
+    isRent: (row) => /^\S+\s+임대\s/.test(row),
+    viewUrl: (id) => `https://www.dudc.or.kr/ko/page.do?mnu_uid=101&appId=sale&board_idx=${encodeURIComponent(id)}&cmd=2`,
+  },
+  ulsan: {
+    agency: '울산도시공사',
+    sido: '울산광역시',
+    endpoint: 'locorp_ulsan_list',
+    format: 'html',
+    params: (page) => ({ bbsId: 'BBS_0000000000000004', mId: '001001004000000000', pageIndex: String(page) }),
+    pages: 1,
+    rowId: /dataId=(\d+)/,
+    isRent: () => true,
+    viewUrl: (id) => `https://www.umca.co.kr/umca/bbs/view.do?mId=001001004000000000&bbsId=BBS_0000000000000004&dataId=${encodeURIComponent(id)}`,
+  },
+  daejeon: {
+    agency: '대전도시공사',
+    sido: '대전광역시',
+    endpoint: 'locorp_daejeon_list',
+    format: 'html',
+    params: (page) => ({ mId: '43', page: String(page) }),
+    pages: 1,
+    rowId: /brdIdx=(\d+)/,
+    // "[모집공고][주택임대]"만. [공고결과]·분류 없는 매입 공고는 뺀다
+    isRent: (row) => /\[모집공고\]\s*\[주택임대\]/.test(row),
+    viewUrl: (id) => `https://www.dcco.kr/web/board/view.do?mId=43&brdIdx=${encodeURIComponent(id)}`,
+  },
+  gyeongbuk: {
+    agency: '경상북도개발공사',
+    sido: '경상북도',
+    endpoint: 'locorp_gyeongbuk_list',
+    format: 'json',
+    params: (page) => ({ BBS_ID: GB_BBS, BBS_TYPE: 'L', CURRENT_PAGE: String(page), COLM1_CD: 'notice_02', SEARCH_CONTITION: 'CPDS_SUBJECT_CONTENT', SEARCH_KEYWORD: '' }),
+    pages: 1,
+    isRent: (category) => category === '임대공고',
+    viewUrl: (id) => `https://www.gbdc.co.kr/boardview/boardview.do?seqId=0000003638&BBS_ID=${GB_BBS}&IPDS_IDX=${encodeURIComponent(id)}&BBS_TYPE=L`,
+    sigungu: ['포항시', '경주시', '김천시', '안동시', '구미시', '영주시', '영천시', '상주시', '문경시', '경산시', '의성군', '청송군', '영양군', '영덕군', '청도군', '고령군', '성주군', '칠곡군', '예천군', '봉화군', '울진군', '울릉군'],
+  },
+  gyeongnam: {
+    agency: '경남개발공사',
+    sido: '경상남도',
+    endpoint: 'locorp_gyeongnam_list',
+    format: 'json',
+    params: (page) => ({ BBS_ID: GN_BBS, BBS_TYPE: 'L', CURRENT_PAGE: String(page), ATTR01: 'COLM1_CD&notice_06|COLM3_CD', ATTR02: 'COLM3_CD', SEARCH_CONTITION: 'CPDS_SUBJECT_CONTENT', SEARCH_KEYWORD: '' }),
+    pages: 1,
+    isRent: (category) => category === '임대',
+    viewUrl: (id) => `https://www.gndc.co.kr/boardview/boardview.do?seqId=0000006202&BBS_ID=${GN_BBS}&IPDS_IDX=${encodeURIComponent(id)}&BBS_TYPE=L`,
+    sigungu: ['창원시', '진주시', '통영시', '사천시', '김해시', '밀양시', '거제시', '양산시', '의령군', '함안군', '창녕군', '고성군', '남해군', '하동군', '산청군', '함양군', '거창군', '합천군'],
+  },
+  chungnam: {
+    agency: '충청남도개발공사',
+    sido: '충청남도',
+    endpoint: 'locorp_chungnam_list',
+    format: 'html',
+    params: (page) => ({ key: '2404080002', pageIndex: String(page) }),
+    pages: 3,
+    rowId: /goView\('(\d+)'\)/,
+    // 공지·입찰·채용이 섞인 게시판이라 분류가 없다 → 제목 조건(isLocorpRecruit)만 본다
+    isRent: () => true,
+    viewUrl: (id) => `https://www.cndc.kr/bbs/view.do?key=2404080002&pstSn=${encodeURIComponent(id)}`,
+    sigungu: ['천안시', '공주시', '보령시', '아산시', '서산시', '논산시', '계룡시', '당진시', '금산군', '부여군', '서천군', '청양군', '홍성군', '예산군', '태안군'],
+  },
+};
+
+export const LOCORP_IDS = Object.keys(LOCORP_BOARDS) as LocorpId[];
+
+export interface LocorpItem {
+  board: LocorpId;
+  id: string;
+  title: string;
+  posted: string | null;
+  /** 임대 분류인지 (게시판 분류 칸 기준) */
+  rent: boolean;
+  /** 경남: 게시판의 지역 칸 */
+  area: string | null;
+}
+
+const DATE = /(20\d\d)[.-](\d\d)[.-](\d\d)/;
+
+/** 서버 렌더링 표: 행마다 글 id·제목 링크·게시일 */
+export function parseLocorpHtml(html: string, board: LocorpId): LocorpItem[] {
+  const cfg = LOCORP_BOARDS[board];
+  const out: LocorpItem[] = [];
+  for (const m of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const row = m[1]!.replace(/<!--[\s\S]*?-->/g, '');
+    const id = cfg.rowId?.exec(row)?.[1];
+    if (!id) continue;
+    // 제목: id가 들어 있는 링크의 글자 (분류 꼬리표 span은 뺀다)
+    const link = /<a\b[^>]*>([\s\S]*?)<\/a>/g;
+    let title: string | null = null;
+    for (const a of row.matchAll(link)) {
+      if (!a[0].includes(id)) continue;
+      title = cleanText(htmlText(a[1]!.replace(/<span[^>]*class="part"[^>]*>[\s\S]*?<\/span>/g, '')));
+      break;
+    }
+    if (!title) continue;
+    const text = htmlText(row);
+    const d = DATE.exec(text);
+    out.push({ board, id, title, posted: d ? parseDate(`${d[1]}-${d[2]}-${d[3]}`) : null, rent: cfg.isRent(text), area: null });
+  }
+  return out;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** 경북·경남 getBbsArticleList.do. 담당자 이름(CPDS_NAME)은 읽지 않는다. 형식이 다르면 null */
+export function parseLocorpJson(json: unknown, board: LocorpId): { items: LocorpItem[]; totalPages: number } | null {
+  if (!isRecord(json) || !Array.isArray(json.resultList)) return null;
+  const cfg = LOCORP_BOARDS[board];
+  const items: LocorpItem[] = [];
+  for (const r of json.resultList) {
+    if (!isRecord(r)) continue;
+    const id = cleanText(r.IPDS_IDX);
+    const title = cleanText(htmlText(r.CPDS_SUBJECT));
+    if (!id || !title) continue;
+    const d = DATE.exec(String(r.CPDS_WDATE ?? ''));
+    const area = cleanText(r.COLM3_VAL);
+    items.push({
+      board,
+      id,
+      title,
+      posted: d ? parseDate(`${d[1]}-${d[2]}-${d[3]}`) : null,
+      rent: cfg.isRent(cleanText(r.COLM1_VAL) ?? ''),
+      area: area && /(시|군|구)$/.test(area) ? area : null,
+    });
+  }
+  const info = isRecord(json.pageInfo) ? json.pageInfo : {};
+  return { items, totalPages: Number(info.totalPageCount) || 1 };
+}
+
+/**
+ * 입주자 모집 글만. 결과·당첨·명단 발표, 상가·임차인·입찰, 집을 사들이는 매입 공고, 모집 종료·관련 공지, 외국인 전용은 뺀다.
+ */
+export function isLocorpRecruit(title: string): boolean {
+  if (!/모집/.test(title)) return false;
+  if (!/입주|임대|행복주택|주택|셰어하우스|청년머뭄/.test(title)) return false;
+  return !/결과|발표|당첨|명단|선정|순번|추첨|상가|임차인|입찰|사업자|용지|종료|마감|공지|외국인/.test(title);
+}
+
+export function locorpSupplyType(title: string): string {
+  const t = title.replace(/\s+/g, '');
+  if (/통합공공임대/.test(t)) return '통합공공임대';
+  if (/행복주택/.test(t)) return '행복주택';
+  if (/국민임대/.test(t)) return '국민임대';
+  if (/영구임대/.test(t)) return '영구임대';
+  if (/전세임대/.test(t)) return '전세임대';
+  if (/매입임대|드림주택|천원주택/.test(t)) return '매입임대';
+  if (/장기전세/.test(t)) return '장기전세';
+  return '공공임대';
+}
+
+/** 도 단위 공사: 제목의 시·군 이름 ("영주시", "칠곡군", "진주정촌" → 진주시) */
+export function locorpSigungu(item: LocorpItem): string | null {
+  const list = LOCORP_BOARDS[item.board].sigungu;
+  if (!list) return null;
+  if (item.area) {
+    const hit = list.find((s) => item.area!.startsWith(s.slice(0, -1)));
+    if (hit) return hit;
+  }
+  return list.find((s) => item.title.includes(s.slice(0, -1))) ?? null;
+}
+
+export function normalizeLocorp(item: LocorpItem): NoticePayload {
+  const cfg = LOCORP_BOARDS[item.board];
+  const sigungu = locorpSigungu(item);
+  const schedule = inferSchedule(item.title, false);
+  return {
+    source: 'locorp',
+    source_notice_id: `${item.board}-${item.id}`,
+    lh_pan_id: null,
+    agency_name: cfg.agency,
+    title: item.title,
+    category: 'rent',
+    supply_type: locorpSupplyType(item.title),
+    house_type: null,
+    is_correction: /정정/.test(item.title),
+    previous_source_notice_id: null,
+    announce_date: item.posted,
+    schedule_kind: schedule.kind,
+    early_close_possible: schedule.earlyClose,
+    region_sido: cfg.sido,
+    region_sigungu: sigungu,
+    detail_url: cfg.viewUrl(item.id),
+    mobile_url: null,
+    contact: null,
+    price_deposit_min: null,
+    price_rent_min: null,
+    price_sale_min: null,
+    supply_count_total: null,
+    providers: ['locorp'],
+    raw: { locorp: { board: item.board, id: item.id, title: item.title, posted: item.posted } },
+    units: [
+      {
+        source_unit_key: item.id,
+        complex_name: item.title,
+        address: null,
+        region_sido: cfg.sido,
+        region_sigungu: sigungu,
+        pnu: null,
+        heating: null,
+        total_households: null,
+        supply_count: null,
+        supply_unit: '세대',
+        move_in_expected: null,
+        min_deposit: null,
+        min_monthly_rent: null,
+        min_sale_price: null,
+      },
+    ],
+    house_types: [],
+    rounds: [],
+    files: [],
+  };
+}
+
+/** 임대 분류의 모집 글만 공고로 (같은 글이 여러 쪽에 나오면 하나) */
+export function normalizeLocorpAll(items: LocorpItem[]): NoticePayload[] {
+  const out = new Map<string, NoticePayload>();
+  for (const it of items) {
+    if (!it.rent || !isLocorpRecruit(it.title)) continue;
+    const n = normalizeLocorp(it);
+    if (!out.has(n.source_notice_id)) out.set(n.source_notice_id, n);
+  }
+  return [...out.values()];
+}

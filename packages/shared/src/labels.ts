@@ -10,6 +10,10 @@ export function publicAgencyShort(agencyName: string | null): string | null {
   if (/서울주택도시|^SH/.test(name)) return 'SH';
   if (/경기주택도시공사|^GH/.test(name)) return 'GH';
   if (/인천도시공사/.test(name)) return 'iH';
+  // 이름이 길어 아래 규칙에 안 맞는 광역 지방공사
+  if (/^대구도시개발공사/.test(name)) return '대구도개공';
+  if (/^경상북도개발공사/.test(name)) return '경북개발공사';
+  if (/^충청남도개발공사/.test(name)) return '충남개발공사';
   const local = /^(\S{1,4}?(?:도시|개발|도시개발|도시관리)?공사)/.exec(name.replace(/\s+/g, ''));
   return local && local[1]!.length <= 6 ? local[1]! : null;
 }

@@ -1,0 +1,99 @@
+{
+ "pageInfo": {
+  "currentPageNo": 1,
+  "totalPageCount": 4,
+  "totalRecordCount": 38
+ },
+ "resultList": [
+  {
+   "IPDS_IDX": "38F45729A8A44D7A91F428DADAEAFDFD",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "2026년 청년매입임대주택 입주자모집 공고",
+   "CPDS_WDATE": "2026-11-06 09:07",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "진주시"
+  },
+  {
+   "IPDS_IDX": "BF896C4C35674EAF88D530BB6B577213",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "2026년 거북이집 1호(청년셰어하우스) 입주자 모집 공고",
+   "CPDS_WDATE": "2026-09-18 10:58",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "창원성산구"
+  },
+  {
+   "IPDS_IDX": "F7054C80FACF4D22AD23CAD92547CE03",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "2026년 진주정촌올리움 국민임대 예비입주자 1차 모집 공고",
+   "CPDS_WDATE": "2026-09-14 09:35",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "진주시"
+  },
+  {
+   "IPDS_IDX": "0F1FC340767349CCBAA1556F45DA12FA",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "2026년 전세임대주택 입주자모집(제2차) 공고",
+   "CPDS_WDATE": "2026-08-10 10:04",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "기타"
+  },
+  {
+   "IPDS_IDX": "0f9007e7-6dea-43e7-adf3-05eec9b6c42f",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "진주강남 청년머뭄센터 통합공공임대주택 입주자모집",
+   "CPDS_WDATE": "2026-06-30 17:38",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "공급완료",
+   "COLM3_VAL": "진주시"
+  },
+  {
+   "IPDS_IDX": "d62aba6e-fdf0-4f49-bb9a-52f5f9f4b181",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "2026년 전세임대주택 입주자모집 공고",
+   "CPDS_WDATE": "2026-05-06 09:38",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "N",
+   "COLM3_VAL": "N"
+  },
+  {
+   "IPDS_IDX": "e648a946-969f-42df-b22d-29a54322e60a",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "창원현동 휴튼 공공임대주택 예비입주자 당첨자 명단",
+   "CPDS_WDATE": "2026-05-04 09:04",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "N",
+   "COLM3_VAL": "창원마산합포구"
+  },
+  {
+   "IPDS_IDX": "cfdf969f-e03d-427f-8ed3-dc330bf02f10",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "2026년 청년매입임대주택사업 기존주택 매입 공고",
+   "CPDS_WDATE": "2026-05-12 13:42",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "N",
+   "COLM3_VAL": "N"
+  },
+  {
+   "IPDS_IDX": "ddb1a4e7-d960-4e56-8815-3ba48255d266",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "민간참여형 청년주택(거북이집 7호) 입주자 모집 공고(4차)",
+   "CPDS_WDATE": "2025-12-01 09:35",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "N",
+   "COLM3_VAL": "함양군"
+  },
+  {
+   "IPDS_IDX": "f8a8c69e-3082-47c3-97bc-c46753b5858d",
+   "BBS_ID": "B491A490314446318099F9D828047900",
+   "CPDS_SUBJECT": "『웅동지구(1지구) 개발사업 비회원제 골프장 임대 운영사업』  사업자 공모 재공고",
+   "CPDS_WDATE": "2025-08-26 10:08",
+   "COLM1_VAL": "임대",
+   "COLM2_VAL": "N",
+   "COLM3_VAL": "창원진해구"
+  }
+ ]
+}

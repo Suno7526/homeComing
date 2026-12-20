@@ -11,6 +11,12 @@ describe('labels', () => {
     expect(agencyShort('applyhome', '인천도시공사')).toBe('iH');
     expect(agencyShort('applyhome', '시흥도시공사')).toBe('시흥도시공사');
     expect(agencyShort('applyhome', '전북개발공사')).toBe('전북개발공사');
+    // 지방공사 임대 게시판 (locorp)
+    expect(agencyShort('locorp', '대구도시개발공사')).toBe('대구도개공');
+    expect(agencyShort('locorp', '경상북도개발공사')).toBe('경북개발공사');
+    expect(agencyShort('locorp', '충청남도개발공사')).toBe('충남개발공사');
+    expect(agencyShort('locorp', '울산도시공사')).toBe('울산도시공사');
+    expect(agencyShort('locorp', '경남개발공사')).toBe('경남개발공사');
   });
   it('시·도를 줄이고, 필터용 원래 이름을 돌려준다', () => {
     expect(sidoShort('서울특별시')).toBe('서울');

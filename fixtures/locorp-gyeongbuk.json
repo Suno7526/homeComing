@@ -1,0 +1,109 @@
+{
+ "pageInfo": {
+  "currentPageNo": 1,
+  "totalPageCount": 16,
+  "totalRecordCount": 159
+ },
+ "resultList": [
+  {
+   "IPDS_IDX": "168b1b25-3144-414d-b2e0-4821f4b1d7a4",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "[당첨자 발표] 칠곡군 천원주택(청년 및 신혼신생아 매입임대주택)  입주(예정)자 발표",
+   "CPDS_WDATE": "2026-11-20 11:07",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "주거운영팀"
+  },
+  {
+   "IPDS_IDX": "c3aeabdb-9854-4f8d-8320-a0f2038a61f6",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "[당첨자발표] 포항 우현 행복주택 당첨자 및 예비입주자 결과안내",
+   "CPDS_WDATE": "2026-10-29 10:56",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "주거운영팀"
+  },
+  {
+   "IPDS_IDX": "65ece228-0c1f-4cbb-b8d7-55dd68eb4405",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "2026년 영주시 일반 매입임대주택 입주자 및 예비입주자 모집공고",
+   "CPDS_WDATE": "2026-09-22 09:32",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "주거운영팀"
+  },
+  {
+   "IPDS_IDX": "11c991e5-1799-44a9-81bb-46ec039a129e",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "2026년 영주시 드림주택(신혼·신생아 매입임대주택Ⅰ) 입주자 및 예비입주자 모집공고(2026.9.22) ",
+   "CPDS_WDATE": "2026-09-22 09:13",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "주거운영팀"
+  },
+  {
+   "IPDS_IDX": "a909c7bf-c6d5-4501-9cb5-3e511fefee38",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "2026년 영주시 드림주택(청년 매입임대주택) 입주자 및 예비입주자 모집 공고",
+   "CPDS_WDATE": "2026-09-22 09:06",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "주거운영팀"
+  },
+  {
+   "IPDS_IDX": "1e1810eb-2e40-4455-987e-3b5c2f97f347",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "2026년도 약정형 매입임대주택 매입 재공고",
+   "CPDS_WDATE": "2026-09-04 14:15",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "매입임대사업팀"
+  },
+  {
+   "IPDS_IDX": "8304674e-22c6-4056-a076-38e47c5efcf1",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "포항 우현 행복주택 예비입주자 모집결과 및 접수번호 안내",
+   "CPDS_WDATE": "2026-08-26 10:38",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "주거운영팀"
+  },
+  {
+   "IPDS_IDX": "1ae9f619-c38b-414d-85cf-fdba32d9a323",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "[당첨자 발표] 고령군 매입임대주택(청년, 신혼신생아 임대지원주택 및 일반 매입임대주택) 입주(예정)자 발표(정정)",
+   "CPDS_WDATE": "2026-07-29 09:02",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "주거운영팀"
+  },
+  {
+   "IPDS_IDX": "e54448a5-4c8c-4c3d-bfcf-bc465f677408",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "2026년 칠곡군 천원주택(신혼·신생아 매입임대주택Ⅰ) 예비입주자 모집공고(2026.7.28)",
+   "CPDS_WDATE": "2026-07-28 09:16",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "주거운영팀"
+  },
+  {
+   "IPDS_IDX": "2e8989e9-02ae-48be-9591-f3c4c8e7fa39",
+   "BBS_ID": "4c9b3e75-2935-4bcd-96be-62fb07903949",
+   "CPDS_SUBJECT": "2026년 칠곡군 천원주택(청년 매입임대주택) 입주자 및 예비입주자 모집 공고(2026.7.28)",
+   "CPDS_WDATE": "2026-07-28 09:10",
+   "COLM1_VAL": "임대공고",
+   "COLM2_VAL": "공급중",
+   "COLM3_VAL": "N",
+   "DEPT_NAME": "주거운영팀"
+  }
+ ]
+}

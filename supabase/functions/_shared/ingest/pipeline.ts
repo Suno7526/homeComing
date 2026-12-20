@@ -22,6 +22,7 @@ import { normalizeMyhome, parseMyhomeResponse, type MyhomeItem } from './myhome.
 import { isShRecruit, normalizeSh, parseShDetail, parseShList, pickShForDetail, SH_LIST_FORM, type ShDetail, type ShListItem } from './sh.ts';
 import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
 import { normalizeElyes, parseElyesList, type ElyesItem } from './elyes.ts';
+import { LOCORP_BOARDS, LOCORP_IDS, normalizeLocorpAll, parseLocorpHtml, parseLocorpJson, type LocorpItem } from './locorp.ts';
 import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
 export interface IngestStore {
@@ -82,6 +83,8 @@ export interface IngestOptions {
   socoPages?: number;
   /** 롯데 엘리스 모집 목록을 몇 쪽까지 읽을지 (1쪽 10건, 기본 3 ≈ 6주) */
   elyesPages?: number;
+  /** 지방공사 임대 게시판을 몇 쪽까지 읽을지. 없으면 게시판별 기본값(대개 1쪽, 충남 3쪽) */
+  locorpPages?: number;
   /** GH 게시판별로 몇 쪽까지 읽을지 (1쪽 10건, 기본 2) */
   ghPages?: number;
   /** GH 상세 페이지를 회차당 몇 건까지 읽을지 (기본 10) */
@@ -104,6 +107,7 @@ export interface IngestStats {
   applyhome_sale_items: number;
   soco_items: number;
   elyes_items: number;
+  locorp_items: number;
   gh_items: number;
   gh_detailed: number;
   sh_items: number;
@@ -187,6 +191,7 @@ export async function runIngest(
     applyhome_sale_items: 0,
     soco_items: 0,
     elyes_items: 0,
+    locorp_items: 0,
     gh_items: 0,
     gh_detailed: 0,
     sh_items: 0,
@@ -406,6 +411,51 @@ export async function runIngest(
   const elyesNotices = normalizeElyes(elyesItems);
   stats.elyes_items = elyesNotices.length;
 
+  // 5c. 광역 지방공사 임대 공고 게시판: 목록 제목·게시일·링크만. 기관 하나가 실패해도 나머지는 읽는다
+  const locorpItems: LocorpItem[] = [];
+  if (opts.boardClient) {
+    const board = opts.boardClient;
+    for (const id of LOCORP_IDS) {
+      const cfg = LOCORP_BOARDS[id];
+      sourcesTried += 1;
+      let failed = false;
+      const pages = Math.max(1, opts.locorpPages ?? cfg.pages);
+      for (let page = 1; page <= pages; page += 1) {
+        let rows: LocorpItem[];
+        let last = false;
+        if (cfg.format === 'json') {
+          const res = await board.get(cfg.endpoint, cfg.params(page));
+          const parsed = res.ok ? parseLocorpJson(res.value, id) : null;
+          if (!res.ok || !parsed) {
+            fail(res.ok ? { code: 'parse', source: cfg.endpoint, message: '응답 형식이 바뀌었다 (resultList 없음)' } : res.error);
+            failed = true;
+            break;
+          }
+          rows = parsed.items;
+          last = page >= parsed.totalPages;
+        } else {
+          const res = await board.getText(cfg.endpoint, cfg.params(page));
+          if (!res.ok) {
+            fail(res.error);
+            failed = true;
+            break;
+          }
+          rows = parseLocorpHtml(res.value, id);
+          if (rows.length === 0 && page === 1) {
+            fail({ code: 'parse', source: cfg.endpoint, message: '목록 표를 읽지 못했다 (형식 변경?)' });
+            failed = true;
+            break;
+          }
+        }
+        locorpItems.push(...rows);
+        if (rows.length === 0 || last) break;
+      }
+      if (!failed) sourcesOk += 1;
+    }
+  }
+  const locorpNotices = normalizeLocorpAll(locorpItems);
+  stats.locorp_items = locorpNotices.length;
+
   // 6. GH 청약·임대센터: 게시판 둘의 최근 몇 쪽 + 상세(회차당 상한)
   const ghItems = new Map<string, GhListItem>();
   const ghDetails = new Map<string, GhDetail>();
@@ -498,7 +548,7 @@ export async function runIngest(
   stats.sh_items = shNotices.length;
 
   // 8. 합치고 저장
-  const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices, ...elyesNotices, ...ghNotices, ...shNotices];
+  const notices = [...mergeNotices(lhNotices, myhomeNotices), ...applyhomeNotices, ...socoNotices, ...elyesNotices, ...locorpNotices, ...ghNotices, ...shNotices];
   stats.notices = notices.length;
   const save = async (input: NoticePayload) => {
     // 자격 조건도 해시에 넣어 기준이 바뀌면 다시 저장한다. upsert RPC에는 보내지 않는다

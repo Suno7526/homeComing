@@ -98,7 +98,8 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [x] 롯데 엘리스: 제목만으로 1차 수집(단지·접수일·원문 링크) — 2026-12-20 재점검 28일 11/11 (`elyes.ts`)
   - [ ] 롯데 엘리스 상세 이미지 OCR: 보증금·월세·세대수, 제목에 기간 없는 공실세대 글의 접수 기간
   - [x] 지방공사 임대 공고 점검 (2026-12-20, [coverage-audit.md](coverage-audit.md)): 9개 기관 최근 3개월 모집 23건 이상이 빠짐. 전북만 마이홈·청약홈으로 들어온다
-  - [ ] 지방공사 임대 게시판 저빈도 수집: 부산·대구·울산·대전·경북·경남·충남(robots 허용) — 제목·날짜·원문 링크만 **(사용자 승인 후)**
+  - [x] 지방공사 임대 게시판 저빈도 수집 (2026-12-20, `locorp.ts`): 대구·울산·대전·경북·경남·충남 6곳, 제목·게시일·원문 링크만. 로컬 수집 25건(9개월 치 포함), 실패 0. 부산은 식별 User-Agent에 403이라 제외
+  - [ ] 지방공사 공고 접수 일정: 지금은 일정 원문 확인(tbd)이라 오래된 글도 "진행 중"처럼 남는다 → 상세 본문의 접수기간 읽기 또는 게시 후 N일 지나면 숨기기 결정
   - [ ] 광주(게시판 막는 취지)·전남(접속 차단)은 제공신청 대상으로 P 항목에 넣기, 강원은 접속 재확인
 - [ ] P 수집률이 많이 낮은 기관이 있으면 제공신청서 제출 **(사용자)** → 결과를 data-offer-requests.md에 기록
 - [x] M3 자격 조건 추출 (유형별 법정 기준 + SH 본문 + GH 공고문 PDF, 공고 × 계층 저장. 검증 세트 87.5%·학습 세트 100%는 과적합 — [eligibility.md](eligibility.md))
@@ -174,7 +175,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [ ] 사용자: 처리방침 자리표시 채우기(시행일·운영자·보호책임자 이름·이메일·Supabase 리전) → 웹에 게시해 URL 확보. 출시 전 법률 검토 권장
   - [ ] 사용자: `eas init`(Expo 계정), `eas env`에 운영 Supabase 주소·anon 키, Apple Developer·Google Play 계정
   - [ ] 실기기: Maestro 4개 흐름 통과, VoiceOver·TalkBack으로 홈→상세→알림 켜기, 큰 글씨(최대)에서 잘림 없음, 모션 줄이기에서 이동 애니메이션 없음, 다크 모드
-  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`0800`, Edge Function 5개: ingest·ingest-pdf·send-due-pushes·geocode·delete-account) — 승인 필요
+  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`0900`, Edge Function 5개: ingest·ingest-pdf·send-due-pushes·geocode·delete-account) — 승인 필요
 
 ### 마일스톤별 완료 기준 (요약)
 - **M2**: 로컬에서 `ingest-*`를 실행하면 실제 공고가 notices에 들어가고, 같은 실행을 반복해도 중복이 생기지 않는다(멱등). 정정공고가 이전 공고와 연결된다.
