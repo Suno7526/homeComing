@@ -1,0 +1,28 @@
+# 내 정보 > 추천 > "내 활동 반영"을 끄고 켠다 (M9). 끄면 안내 문구가 바뀌고, 다시 켜면 돌아온다
+appId: ${APP_ID}
+name: 내 활동 반영 끄고 켜기
+tags: [core]
+---
+- launchApp:
+    clearState: true
+- runFlow: _skip-onboarding.yaml
+- tapOn: "내 정보"
+- scrollUntilVisible:
+    element:
+      id: "personalize-switch"
+    direction: DOWN
+- tapOn:
+    id: "personalize-switch"
+- assertVisible: "꺼져 있어요.*"
+- tapOn:
+    id: "personalize-switch"
+- assertNotVisible: "꺼져 있어요.*"
+# 끈 설정은 앱을 다시 켜도 남는다
+- tapOn:
+    id: "personalize-switch"
+- stopApp
+- launchApp
+- tapOn: "내 정보"
+- scrollUntilVisible:
+    element: "꺼져 있어요.*"
+    direction: DOWN

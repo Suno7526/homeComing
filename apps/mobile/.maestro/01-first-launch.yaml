@@ -1,0 +1,20 @@
+# 첫 실행: 온보딩이 자동으로 뜨고, 나중에 하면 추천 홈과 안내 카드가 보인다
+appId: ${APP_ID}
+name: 첫 실행 → 온보딩 건너뛰기 → 추천 홈
+tags: [smoke]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "나중에 할게요"
+    timeout: 15000
+- tapOn: "나중에 할게요"
+- assertVisible: "나에게 맞는 공고만 골라 드려요"
+- extendedWaitUntil:
+    visible:
+      id: "notice-card"
+    timeout: 20000
+# 다시 켜도 온보딩을 또 띄우지 않는다
+- stopApp
+- launchApp
+- assertNotVisible: "나중에 할게요"

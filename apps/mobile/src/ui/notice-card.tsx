@@ -50,6 +50,8 @@ export function NoticeCard({ notice, now, hero = false, tags, onPress }: NoticeC
   return (
     <PressableScale
       onPress={onPress}
+      // E2E(.maestro)에서 첫 카드를 고를 때 쓴다
+      testID="notice-card"
       accessibilityLabel={[notice.title, info.label, info.hint, meta, ...(tags ?? []).map((t) => t.label)].filter(Boolean).join(', ')}
       style={[styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }, hero && styles.hero]}>
       <View style={styles.top}>

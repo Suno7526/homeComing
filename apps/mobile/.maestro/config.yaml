@@ -1,0 +1,5 @@
+# Maestro 작업 공간 설정: 번호가 붙은 흐름만 돌린다 (_로 시작하는 파일은 다른 흐름이 부르는 조각)
+flows:
+  - "0*.yaml"
+executionOrder:
+  continueOnFailure: true

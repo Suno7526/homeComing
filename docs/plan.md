@@ -158,7 +158,20 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - 웹에서 확인: 같은 공고를 20일에 걸쳐 본 기록을 임시로 넣자 그 공고가 주인공 카드 첫 자리로, 끄면 원래 순서, 끈 동안 상세를 열어도 기록 없음 (임시 기록은 지움). pgTAP 101 · Jest 469
 - [ ] M9 후속: "관심 없어요"(dismiss) 입력 UI가 없다 (가중치 -3은 설정돼 있음). 카드 길게 누르기 메뉴 후보
 - [ ] M9 후속: 프로필 없이 쓰는 사용자는 카드 사유 태그를 숨기므로 "자주 본 …" 태그도 안 보인다 (순서 보정은 적용)
-- [ ] M10 QA·출시 준비
+- [ ] M10 QA·출시 준비 — 계정 없이 할 수 있는 것 완료 (2026-12-20)
+  - [x] 접근성 코드 점검: 누를 수 있는 요소 라벨·역할, 제목 header, 모든 애니메이션이 모션 줄이기를 따름(PressableScale·온보딩·지도·진행 막대). 새로 고칠 곳은 없었다
+  - [x] Maestro E2E 흐름 4개(`apps/mobile/.maestro`, [README](../apps/mobile/.maestro/README.md)): 첫 실행·상세 관심/비교·내 활동 반영·온보딩 일부 답하기. `testID` `notice-card`·`personalize-switch`. `npm run e2e -w apps/mobile -- -e APP_ID=kr.jibalim.app` **(아직 실행 못 함: Maestro·기기 필요)**
+  - [x] 앱 아이콘: Expo 템플릿 아이콘을 자체 아이콘(집 + 알림 점, accent·urgent 토큰)으로 교체. `node apps/mobile/scripts/make-icons.mjs`로 다시 만든다. iOS는 PNG 아이콘 사용(`assets/expo.icon` 템플릿은 더 쓰지 않음)
+  - [x] app.json: Android 적응형 배경 accent, iPhone 전용, 암호화 수출 신고 `usesNonExemptEncryption: false`, 스플래시 96. `eas.json` 프로필 development·development-device·preview·production. expo-doctor 20/20
+  - [x] 개인정보 처리방침: 원본 `apps/mobile/src/content/privacy.json` → 앱 화면(내 정보 > 앱 정보 > 개인정보 처리방침) + 웹 게시용 [privacy-policy.md](privacy-policy.md)(`node apps/mobile/scripts/export-privacy.mjs`). 국외 이전(Supabase·Expo·Apple/Google) 고지 포함
+  - [x] 보관 기간: 활동 기록 1년 지나면 매일 자동 삭제(`20261220000700_retention.sql`, cron `purge-old-user-events`). pgTAP 105
+  - [x] 내 정보 > 앱 정보: "정부·공공기관의 공식 앱이 아니에요" + 정보 출처 + 버전
+  - [x] 스토어 등록 정보 초안 [store-listing.md](store-listing.md): 이름·부제·키워드·설명·스크린샷 목록·App Store 개인정보 라벨·Play 데이터 보안·심사 메모
+  - [x] 번들 ID·패키지 이름 `kr.jibalim.app` (2026-12-20 사용자 결정, 스토어에 올린 뒤에는 바꿀 수 없다). 도메인은 지금 사지 않는다 — 처리방침은 Notion 공개 페이지 등 무료 주소에 게시. 유니버설 링크가 필요해지면 그때 도메인 구매
+  - [ ] 사용자: 처리방침 자리표시 채우기(시행일·운영자·보호책임자 이름·이메일·Supabase 리전) → 웹에 게시해 URL 확보. 출시 전 법률 검토 권장
+  - [ ] 사용자: `eas init`(Expo 계정), `eas env`에 운영 Supabase 주소·anon 키, Apple Developer·Google Play 계정
+  - [ ] 실기기: Maestro 4개 흐름 통과, VoiceOver·TalkBack으로 홈→상세→알림 켜기, 큰 글씨(최대)에서 잘림 없음, 모션 줄이기에서 이동 애니메이션 없음, 다크 모드
+  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`0700`, Edge Function 3개) — 승인 필요
 
 ### 마일스톤별 완료 기준 (요약)
 - **M2**: 로컬에서 `ingest-*`를 실행하면 실제 공고가 notices에 들어가고, 같은 실행을 반복해도 중복이 생기지 않는다(멱등). 정정공고가 이전 공고와 연결된다.

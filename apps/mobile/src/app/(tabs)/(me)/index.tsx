@@ -25,6 +25,7 @@ import {
   type ProfileAnswers,
   type StepId,
 } from '@homecoming/shared';
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -191,8 +192,40 @@ export default function Me() {
         ) : null}
       </View>
 
+      <AppInfo />
+
       {__DEV__ ? <Button variant="plain" compact label="디자인 미리보기 (개발용)" onPress={() => router.push('/design')} /> : null}
     </ScrollView>
+  );
+}
+
+/** 앱 정보 (M10): 처리방침, 공식 앱이 아니라는 안내와 정보 출처, 버전 */
+function AppInfo() {
+  const { c } = useTokens();
+  const version = Constants.expoConfig?.version;
+  return (
+    <View style={styles.section}>
+      <AppText variant="title3" accessibilityRole="header">
+        앱 정보
+      </AppText>
+      <View style={[styles.group, { backgroundColor: c.surface }]}>
+        <PressableScale onPress={() => router.push('/privacy')} accessibilityRole="link" style={styles.row}>
+          <AppText variant="body" style={styles.grow}>
+            개인정보 처리방침
+          </AppText>
+          <SymbolView name="chevron.right" size={size.dot * 2} tintColor={c.textTertiary} weight="semibold" fallback={null} />
+        </PressableScale>
+      </View>
+      <AppText variant="footnote" tone="textSecondary">
+        집알림은 정부·공공기관의 공식 앱이 아니에요. 공고는 공공데이터포털(마이홈·LH)과 SH·GH·서울 청년안심주택 등 기관이 공개한 정보를 모아 보여 줘요. 신청 전에는 기관
+        공고문 원문을 꼭 확인해 주세요.
+      </AppText>
+      {version ? (
+        <AppText variant="footnote" tone="textTertiary">
+          {`버전 ${version}`}
+        </AppText>
+      ) : null}
+    </View>
   );
 }
 
@@ -230,6 +263,7 @@ function Personalize() {
             // 웹은 켜진 손잡이 색이 activeThumbColor(react-native-web 전용, RN 타입에 없음)
             thumbColor={Platform.OS === 'ios' ? undefined : c.onAccent}
             {...(Platform.OS === 'web' ? ({ activeThumbColor: c.onAccent } as object) : null)}
+            testID="personalize-switch"
             accessibilityLabel="내 활동 반영"
             accessibilityHint="본 공고와 관심 기록으로 추천 순서를 조정해요"
           />

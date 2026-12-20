@@ -1,0 +1,22 @@
+# 온보딩에서 출생연도만 답하고 나머지는 건너뛰어도 끝까지 가고, 내 정보에 답이 남는다 (서버 저장 포함)
+appId: ${APP_ID}
+name: 온보딩 일부 답하기
+tags: [core]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "나중에 할게요"
+    timeout: 15000
+- tapOn: "출생연도 네 자리"
+- inputText: "1998"
+- hideKeyboard
+- tapOn: "다음"
+- repeat:
+    while:
+      visible: "이 질문 건너뛰기"
+    commands:
+      - tapOn: "이 질문 건너뛰기"
+- tapOn: "다 됐어요"
+- tapOn: "내 정보"
+- assertVisible: "출생연도, 1998년생"
