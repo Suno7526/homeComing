@@ -168,6 +168,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [x] 내 정보 > 앱 정보: "정부·공공기관의 공식 앱이 아니에요" + 정보 출처 + 버전
   - [x] 스토어 등록 정보 초안 [store-listing.md](store-listing.md): 이름·부제·키워드·설명·스크린샷 목록·App Store 개인정보 라벨·Play 데이터 보안·심사 메모
   - [x] 번들 ID·패키지 이름 `kr.jibalim.app` (2026-12-20 사용자 결정, 스토어에 올린 뒤에는 바꿀 수 없다). 도메인은 지금 사지 않는다 — 처리방침은 Notion 공개 페이지 등 무료 주소에 게시. 유니버설 링크가 필요해지면 그때 도메인 구매
+  - [x] `npm audit` 점검 (2026-12-20): moderate 22건 모두 개발·빌드 도구 안(jest의 `glob` 7, `@expo/fingerprint`의 `minimatch` 10). 앱 번들에는 들어가지 않는다. npm이 제안하는 수정은 `jest@19`·`expo@52`로 내리는 것이라 쓸 수 없고, `glob`은 14.0.5 이하 전부가 범위라 jest 30으로 올려도 남는다 → 바꾸지 않는다. Expo SDK·jest가 고친 버전을 쓰면 다시 확인
   - [ ] 사용자: 처리방침 자리표시 채우기(시행일·운영자·보호책임자 이름·이메일·Supabase 리전) → 웹에 게시해 URL 확보. 출시 전 법률 검토 권장
   - [ ] 사용자: `eas init`(Expo 계정), `eas env`에 운영 Supabase 주소·anon 키, Apple Developer·Google Play 계정
   - [ ] 실기기: Maestro 4개 흐름 통과, VoiceOver·TalkBack으로 홈→상세→알림 켜기, 큰 글씨(최대)에서 잘림 없음, 모션 줄이기에서 이동 애니메이션 없음, 다크 모드
