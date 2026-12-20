@@ -2,6 +2,8 @@ import {
   isLocorpRecruit,
   locorpSupplyType,
   normalizeLocorpAll,
+  parseLocorpDetail,
+  pickLocorpForDetail,
   parseLocorpHtml,
   parseLocorpJson,
   type LocorpId,
@@ -116,6 +118,64 @@ describe('normalizeLocorp', () => {
   it('같은 글이 두 쪽에 나오면 하나만', () => {
     const rows = html('ulsan');
     expect(normalizeLocorpAll([...rows, ...rows])).toHaveLength(5);
+  });
+});
+
+describe('parseLocorpDetail', () => {
+  it('대구: 인터넷접수 기간을 시각까지 읽는다', () => {
+    expect(parseLocorpDetail(loadTextFixture('locorp-daegu-detail.html'))).toEqual({
+      start: { date: '2026-12-16', time: '10:00' },
+      end: { date: '2026-12-22', time: '17:00' },
+    });
+  });
+
+  it('경북: 주택열람이 아니라 신청접수 기간', () => {
+    expect(parseLocorpDetail(loadTextFixture('locorp-gyeongbuk-detail.html'))).toEqual({
+      start: { date: '2026-10-07', time: null },
+      end: { date: '2026-10-08', time: null },
+    });
+  });
+
+  it('경남: 일정표에서 공고 게시일(끝 없음)은 건너뛰고 신청접수 기간', () => {
+    expect(parseLocorpDetail(loadTextFixture('locorp-gyeongnam-detail.html'))).toEqual({
+      start: { date: '2026-11-16', time: null },
+      end: { date: '2026-11-18', time: null },
+    });
+  });
+
+  it('대구 현장접수만 있는 공고', () => {
+    expect(parseLocorpDetail('<p>* 신청방법</p><p>현장접수: 2026. 11. 23.(월) ~ 12. 4.(금)</p><p>장소 : 대구광역시 북구 침산로 73</p>')).toEqual({
+      start: { date: '2026-11-23', time: null },
+      end: { date: '2026-12-04', time: null },
+    });
+  });
+
+  it('기간이 첨부에만 있으면 null, 라벨에서 멀리 떨어진 날짜 쌍은 쓰지 않는다', () => {
+    expect(parseLocorpDetail('<p>상세내용 붙임참고</p><p>주거약자만 신청가능합니다.</p>')).toBeNull();
+    expect(parseLocorpDetail(`<p>신청접수 방법은 공고문 참조</p>${'<p>안내</p>'.repeat(150)}<p>인증 기간 2026.06.04 ~ 2027.06.03</p>`)).toBeNull();
+  });
+
+  it('읽은 상세로 접수 회차를 만들고, 기간이 없어도 읽었다고 표시한다', () => {
+    const rows = html('daegu');
+    const key = 'daegu-9089';
+    const range = parseLocorpDetail(loadTextFixture('locorp-daegu-detail.html'));
+    const notices = normalizeLocorpAll(rows, new Map([[key, range], ['daegu-9088', null]]));
+    const withRange = notices.find((n) => n.source_notice_id === key)!;
+    expect(withRange.schedule_kind).toBe('fixed');
+    expect(withRange.providers).toEqual(['locorp', 'locorp_detail']);
+    expect(withRange.rounds).toEqual([
+      { kind: 'subscription', label: null, starts_at: '2026-12-16T10:00:00+09:00', ends_at: '2026-12-22T17:00:00+09:00', raw_text: null, sort_order: 0 },
+    ]);
+    const noRange = notices.find((n) => n.source_notice_id === 'daegu-9088')!;
+    expect(noRange).toMatchObject({ schedule_kind: 'tbd', rounds: [], providers: ['locorp', 'locorp_detail'] });
+    expect(notices.find((n) => n.source_notice_id === 'daegu-9057')!.providers).toEqual(['locorp']);
+  });
+
+  it('상세 대상: 본문에 기간이 있는 게시판의 안 읽은 모집 글, 최근 글부터 상한까지', () => {
+    const items = [...html('ulsan'), ...html('daegu'), ...json('gyeongnam').items];
+    const picked = pickLocorpForDetail(items, new Set(['daegu-9089']), 3);
+    expect(picked.map((i) => `${i.board}-${i.posted}`)).toEqual(['daegu-2026-12-04', 'daegu-2026-11-09', 'gyeongnam-2026-11-06']);
+    expect(picked.some((i) => i.board === 'ulsan')).toBe(false);
   });
 });
 

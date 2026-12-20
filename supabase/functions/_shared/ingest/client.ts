@@ -34,6 +34,10 @@ export const ENDPOINTS = {
   locorp_gyeongbuk_list: 'https://www.gbdc.co.kr/getBbsArticleList.do',
   locorp_gyeongnam_list: 'https://www.gndc.co.kr/getBbsArticleList.do',
   locorp_chungnam_list: 'https://www.cndc.kr/bbs/list.do',
+  /** 본문에 접수 기간을 적는 곳만 상세를 읽는다 */
+  locorp_daegu_detail: 'https://www.dudc.or.kr/ko/page.do',
+  locorp_gyeongbuk_detail: 'https://www.gbdc.co.kr/boardview/boardview.do',
+  locorp_gyeongnam_detail: 'https://www.gndc.co.kr/boardview/boardview.do',
 } as const;
 export type EndpointName = keyof typeof ENDPOINTS;
 
@@ -64,6 +68,9 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   locorp_gyeongbuk_list: null,
   locorp_gyeongnam_list: null,
   locorp_chungnam_list: null,
+  locorp_daegu_detail: null,
+  locorp_gyeongbuk_detail: null,
+  locorp_gyeongnam_detail: null,
 };
 
 /** 포털의 Encoding 키(%2B 등)를 받으면 한 번 디코드한다. URLSearchParams가 다시 인코딩한다 */

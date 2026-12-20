@@ -32,6 +32,9 @@ const ghHtml: Record<string, string> = {
   locorp_ulsan_list: loadTextFixture('locorp-ulsan.html'),
   locorp_daejeon_list: loadTextFixture('locorp-daejeon.html'),
   locorp_chungnam_list: loadTextFixture('locorp-chungnam.html'),
+  locorp_daegu_detail: loadTextFixture('locorp-daegu-detail.html'),
+  locorp_gyeongbuk_detail: loadTextFixture('locorp-gyeongbuk-detail.html'),
+  locorp_gyeongnam_detail: loadTextFixture('locorp-gyeongnam-detail.html'),
 };
 const emptyMyhome = { response: { header: { resultCode: '03' }, body: {} } };
 const emptyLh = [{ dsSch: [{}] }, { dsList: [], resHeader: [{ SS_CODE: 'Y' }] }];
@@ -236,12 +239,18 @@ describe('청약홈·청년안심주택 단계', () => {
     expect(board.log.filter((c) => c.endpoint === 'elyes_list').map((c) => c.params.i_iNowPageNo)).toEqual(['1', '2', '3']);
     expect(stats.elyes_items).toBe(store.saved.filter((n) => n.source === 'elyes').length);
     // 지방공사 6곳: 기본 1쪽(충남 3쪽), 모집 글만 (울산 5 + 대구 3 + 대전 3 + 경북 5 + 경남 7)
-    expect(board.log.filter((c) => c.endpoint.startsWith('locorp_')).map((c) => c.endpoint)).toEqual([
+    expect(board.log.filter((c) => /^locorp_.*_list$/.test(c.endpoint)).map((c) => c.endpoint)).toEqual([
       'locorp_daegu_list', 'locorp_ulsan_list', 'locorp_daejeon_list', 'locorp_gyeongbuk_list', 'locorp_gyeongnam_list',
       'locorp_chungnam_list', 'locorp_chungnam_list', 'locorp_chungnam_list',
     ]);
     expect(stats.locorp_items).toBe(23);
     expect(store.saved.filter((n) => n.source === 'locorp')).toHaveLength(23);
+    // 상세는 대구·경북·경남의 최근 모집 글 6건만 (기본 상한), 읽은 글은 접수 회차가 생긴다
+    expect(stats.locorp_detailed).toBe(6);
+    expect(board.log.filter((c) => /^locorp_.*_detail$/.test(c.endpoint))).toHaveLength(6);
+    const detailed = store.saved.filter((n) => n.providers.includes('locorp_detail'));
+    expect(detailed).toHaveLength(6);
+    expect(detailed.every((n) => n.rounds.length === 1 && n.schedule_kind === 'fixed')).toBe(true);
     // 도시형·오피스텔 분양은 빠진다
     expect(store.saved.filter((n) => n.source === 'applyhome').every((n) => n.category === 'rent')).toBe(true);
   });

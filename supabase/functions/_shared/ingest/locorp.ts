@@ -1,9 +1,10 @@
 // 광역 지방공사 임대 공고 게시판 어댑터 (대구·울산·대전·경북·경남·충남). 근거: docs/coverage-audit.md "지방공사 임대 공고 점검".
-// 목록 1~몇 쪽의 제목·게시일·원문 링크만 읽는다. 상세 본문과 첨부는 읽지도 저장하지도 않는다 → 일정은 원문에서 확인(tbd).
+// 목록 1~몇 쪽의 제목·게시일·원문 링크를 읽는다. 본문에 접수 기간을 적는 곳(대구·경북·경남)은 상세 페이지를 회차당 몇 건씩 읽어
+// 접수 기간만 뽑는다 (본문은 저장하지 않는다). 울산·대전·충남은 기간이 첨부 공고문에만 있어 일정은 원문 확인(tbd). 첨부는 내려받지 않는다.
 // robots.txt (2026-12-20 확인): 대구·울산 Allow: /, 대전·경북·경남·충남은 robots.txt 없음. 게시판 경로를 막는 곳은 넣지 않았다.
 // 부산도시공사는 robots.txt는 허용이지만 식별 User-Agent에 403을 돌려줘서 넣지 않았다 (우회하지 않는다).
-import { cleanText, inferSchedule, parseDate } from './parse.ts';
-import { htmlText } from './soco.ts';
+import { cleanText, inferSchedule, kstEnd, kstStart, parseDate } from './parse.ts';
+import { htmlText, parseSocoRange, type SocoRange } from './soco.ts';
 import type { EndpointName } from './client.ts';
 import type { NoticePayload } from './types.ts';
 
@@ -26,6 +27,8 @@ interface LocorpBoard {
   viewUrl: (id: string) => string;
   /** 제목에서 찾을 시·군 (도 단위 공사만) */
   sigungu?: readonly string[];
+  /** 본문에 접수 기간이 있는 게시판만: 상세 페이지 요청 */
+  detail?: { endpoint: EndpointName; params: (id: string) => Record<string, string> };
 }
 
 const GB_BBS = '4c9b3e75-2935-4bcd-96be-62fb07903949';
@@ -43,6 +46,7 @@ export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
     // 분류 칸: 임대·토지·분양
     isRent: (row) => /^\S+\s+임대\s/.test(row),
     viewUrl: (id) => `https://www.dudc.or.kr/ko/page.do?mnu_uid=101&appId=sale&board_idx=${encodeURIComponent(id)}&cmd=2`,
+    detail: { endpoint: 'locorp_daegu_detail', params: (id) => ({ mnu_uid: '101', appId: 'sale', board_idx: id, cmd: '2' }) },
   },
   ulsan: {
     agency: '울산도시공사',
@@ -76,6 +80,7 @@ export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
     pages: 1,
     isRent: (category) => category === '임대공고',
     viewUrl: (id) => `https://www.gbdc.co.kr/boardview/boardview.do?seqId=0000003638&BBS_ID=${GB_BBS}&IPDS_IDX=${encodeURIComponent(id)}&BBS_TYPE=L`,
+    detail: { endpoint: 'locorp_gyeongbuk_detail', params: (id) => ({ seqId: '0000003638', BBS_ID: GB_BBS, IPDS_IDX: id, BBS_TYPE: 'L' }) },
     sigungu: ['포항시', '경주시', '김천시', '안동시', '구미시', '영주시', '영천시', '상주시', '문경시', '경산시', '의성군', '청송군', '영양군', '영덕군', '청도군', '고령군', '성주군', '칠곡군', '예천군', '봉화군', '울진군', '울릉군'],
   },
   gyeongnam: {
@@ -87,6 +92,7 @@ export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
     pages: 1,
     isRent: (category) => category === '임대',
     viewUrl: (id) => `https://www.gndc.co.kr/boardview/boardview.do?seqId=0000006202&BBS_ID=${GN_BBS}&IPDS_IDX=${encodeURIComponent(id)}&BBS_TYPE=L`,
+    detail: { endpoint: 'locorp_gyeongnam_detail', params: (id) => ({ seqId: '0000006202', BBS_ID: GN_BBS, IPDS_IDX: id, BBS_TYPE: 'L' }) },
     sigungu: ['창원시', '진주시', '통영시', '사천시', '김해시', '밀양시', '거제시', '양산시', '의령군', '함안군', '창녕군', '고성군', '남해군', '하동군', '산청군', '함양군', '거창군', '합천군'],
   },
   chungnam: {
@@ -179,6 +185,42 @@ export function isLocorpRecruit(title: string): boolean {
   return !/결과|발표|당첨|명단|선정|순번|추첨|상가|임차인|입찰|사업자|용지|종료|마감|공지|외국인/.test(title);
 }
 
+/** 상세에서 뽑은 접수 기간. 못 찾으면 null (그래도 '읽었다'로 기록해 다시 요청하지 않는다) */
+export type LocorpDetail = SocoRange | null;
+
+const PERIOD_LABEL = /(인터넷\s*접수|현장\s*접수|방문\s*접수|우편\s*접수|신청\s*접수|접수\s*기간|신청\s*기간|모집\s*기간|청약\s*접수|접수\s*일시)/g;
+const DATE_START = /[‘'’]?\s*(?:\d{4}|\d{2})\.\s*\d{1,2}\.\s*\d{1,2}/g;
+
+/**
+ * 상세 본문에서 접수 기간: 라벨(신청접수·접수기간·인터넷접수…) 뒤 400자 안에서 처음 나오는 "시작 ~ 끝" 날짜 쌍.
+ * 대구 "인터넷접수 : 2026. 12. 16.(수) 10:00 ~ 12. 22.(화) 17:00", 경북 "신청접수 : 2026. 10.07(수 ) ~ 10.08( 목 )",
+ * 경남 일정표 "신청접수 … ‘26.11.16.( 월 ) ~ ’26.11.18.( 수 )" (앞의 공고 게시일처럼 끝이 없는 날짜는 건너뛴다).
+ */
+export function parseLocorpDetail(html: string): LocorpDetail {
+  const text = htmlText(html);
+  for (const label of text.matchAll(PERIOD_LABEL)) {
+    const from = (label.index ?? 0) + label[0].length;
+    const window = text.slice(from, from + 400);
+    for (const d of window.matchAll(DATE_START)) {
+      const r = parseSocoRange(window.slice(d.index));
+      if (r?.start && r.end) return r;
+    }
+  }
+  return null;
+}
+
+export const locorpKey = (item: Pick<LocorpItem, 'board' | 'id'>) => `${item.board}-${item.id}`;
+
+/** 상세를 읽을 모집 글: 본문에 기간이 있는 게시판, 아직 안 읽은 글, 최근 글부터 */
+export function pickLocorpForDetail(items: LocorpItem[], detailed: Set<string>, max: number): LocorpItem[] {
+  const seen = new Set<string>();
+  return items
+    .filter((it) => LOCORP_BOARDS[it.board].detail && it.rent && isLocorpRecruit(it.title) && !detailed.has(locorpKey(it)))
+    .filter((it) => !seen.has(locorpKey(it)) && !!seen.add(locorpKey(it)))
+    .sort((a, b) => (b.posted ?? '').localeCompare(a.posted ?? ''))
+    .slice(0, Math.max(0, max));
+}
+
 export function locorpSupplyType(title: string): string {
   const t = title.replace(/\s+/g, '');
   if (/통합공공임대/.test(t)) return '통합공공임대';
@@ -202,13 +244,15 @@ export function locorpSigungu(item: LocorpItem): string | null {
   return list.find((s) => item.title.includes(s.slice(0, -1))) ?? null;
 }
 
-export function normalizeLocorp(item: LocorpItem): NoticePayload {
+/** detail: undefined = 이번 회차에 상세를 안 읽음, null = 읽었지만 본문에 기간이 없음 */
+export function normalizeLocorp(item: LocorpItem, detail?: LocorpDetail): NoticePayload {
   const cfg = LOCORP_BOARDS[item.board];
   const sigungu = locorpSigungu(item);
-  const schedule = inferSchedule(item.title, false);
+  const range = detail ?? null;
+  const schedule = inferSchedule(item.title, !!range);
   return {
     source: 'locorp',
-    source_notice_id: `${item.board}-${item.id}`,
+    source_notice_id: locorpKey(item),
     lh_pan_id: null,
     agency_name: cfg.agency,
     title: item.title,
@@ -229,7 +273,7 @@ export function normalizeLocorp(item: LocorpItem): NoticePayload {
     price_rent_min: null,
     price_sale_min: null,
     supply_count_total: null,
-    providers: ['locorp'],
+    providers: detail === undefined ? ['locorp'] : ['locorp', 'locorp_detail'],
     raw: { locorp: { board: item.board, id: item.id, title: item.title, posted: item.posted } },
     units: [
       {
@@ -250,17 +294,29 @@ export function normalizeLocorp(item: LocorpItem): NoticePayload {
       },
     ],
     house_types: [],
-    rounds: [],
+    rounds: range?.start
+      ? [
+          {
+            kind: 'subscription',
+            label: null,
+            starts_at: kstStart(range.start.date, range.start.time),
+            ends_at: range.end ? kstEnd(range.end.date, range.end.time) : null,
+            raw_text: null,
+            sort_order: 0,
+          },
+        ]
+      : [],
     files: [],
   };
 }
 
-/** 임대 분류의 모집 글만 공고로 (같은 글이 여러 쪽에 나오면 하나) */
-export function normalizeLocorpAll(items: LocorpItem[]): NoticePayload[] {
+/** 임대 분류의 모집 글만 공고로 (같은 글이 여러 쪽에 나오면 하나). details: 이번 회차에 읽은 상세 (키 locorpKey) */
+export function normalizeLocorpAll(items: LocorpItem[], details: Map<string, LocorpDetail> = new Map()): NoticePayload[] {
   const out = new Map<string, NoticePayload>();
   for (const it of items) {
     if (!it.rent || !isLocorpRecruit(it.title)) continue;
-    const n = normalizeLocorp(it);
+    const key = locorpKey(it);
+    const n = normalizeLocorp(it, details.has(key) ? details.get(key)! : undefined);
     if (!out.has(n.source_notice_id)) out.set(n.source_notice_id, n);
   }
   return [...out.values()];

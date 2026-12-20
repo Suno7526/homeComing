@@ -70,6 +70,10 @@ Deno.serve(async (req) => {
       const r = await db.rpc('ingest_gh_detailed_ids');
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
     },
+    async locorpDetailedIds() {
+      const r = await db.rpc('ingest_locorp_detailed_ids');
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
+    },
     async shDetailedIds() {
       const r = await db.rpc('ingest_sh_detailed_ids');
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
@@ -121,6 +125,8 @@ Deno.serve(async (req) => {
       elyesPages: intIn(body.elyes_pages, 1, 25, 3),
       // 광역 지방공사 임대 게시판 6곳: 게시판별 기본(대개 1쪽, 충남 3쪽). 처음 채울 때만 locorp_pages로 늘린다 (최대 10쪽)
       locorpPages: body.locorp_pages === undefined ? undefined : intIn(body.locorp_pages, 1, 10, 1),
+      // 대구·경북·경남 상세(접수 기간): 회차당 6건 (요청 간격 2초 → 약 12초)
+      locorpDetailBudget: intIn(body.locorp_detail_budget, 0, 30, 6),
       // GH 청약·임대센터: 게시판별 2쪽, 상세는 회차당 10건 (요청 간격 2초 → 약 30초)
       ghPages: intIn(body.gh_pages, 1, 30, 2),
       ghDetailBudget: intIn(body.gh_detail_budget, 0, 40, 10),

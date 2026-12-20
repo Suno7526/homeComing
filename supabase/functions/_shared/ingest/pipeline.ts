@@ -22,7 +22,7 @@ import { normalizeMyhome, parseMyhomeResponse, type MyhomeItem } from './myhome.
 import { isShRecruit, normalizeSh, parseShDetail, parseShList, pickShForDetail, SH_LIST_FORM, type ShDetail, type ShListItem } from './sh.ts';
 import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
 import { normalizeElyes, parseElyesList, type ElyesItem } from './elyes.ts';
-import { LOCORP_BOARDS, LOCORP_IDS, normalizeLocorpAll, parseLocorpHtml, parseLocorpJson, type LocorpItem } from './locorp.ts';
+import { LOCORP_BOARDS, LOCORP_IDS, locorpKey, normalizeLocorpAll, parseLocorpDetail, parseLocorpHtml, parseLocorpJson, pickLocorpForDetail, type LocorpDetail, type LocorpItem } from './locorp.ts';
 import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
 export interface IngestStore {
@@ -33,6 +33,8 @@ export interface IngestStore {
   ghDetailedIds?(): Promise<Result<Set<string>>>;
   /** 이미 SH 상세까지 저장된 공고 seq */
   shDetailedIds?(): Promise<Result<Set<string>>>;
+  /** 지방공사 상세를 이미 읽은 source_notice_id (`daegu-9089`) */
+  locorpDetailedIds?(): Promise<Result<Set<string>>>;
   /** 자격 조건 저장 (ingest_set_eligibility). pdf가 있으면 공고문 PDF 시도도 기록한다 */
   setEligibility?(input: EligibilityWrite): Promise<Result<string>>;
   /** 공고문 PDF를 아직 읽지 않은 GH 공고 (ingest_gh_pdf_candidates) */
@@ -85,6 +87,8 @@ export interface IngestOptions {
   elyesPages?: number;
   /** 지방공사 임대 게시판을 몇 쪽까지 읽을지. 없으면 게시판별 기본값(대개 1쪽, 충남 3쪽) */
   locorpPages?: number;
+  /** 지방공사 상세(접수 기간)를 회차당 몇 건까지 읽을지 (기본 6) */
+  locorpDetailBudget?: number;
   /** GH 게시판별로 몇 쪽까지 읽을지 (1쪽 10건, 기본 2) */
   ghPages?: number;
   /** GH 상세 페이지를 회차당 몇 건까지 읽을지 (기본 10) */
@@ -108,6 +112,7 @@ export interface IngestStats {
   soco_items: number;
   elyes_items: number;
   locorp_items: number;
+  locorp_detailed: number;
   gh_items: number;
   gh_detailed: number;
   sh_items: number;
@@ -192,6 +197,7 @@ export async function runIngest(
     soco_items: 0,
     elyes_items: 0,
     locorp_items: 0,
+    locorp_detailed: 0,
     gh_items: 0,
     gh_detailed: 0,
     sh_items: 0,
@@ -453,7 +459,25 @@ export async function runIngest(
       if (!failed) sourcesOk += 1;
     }
   }
-  const locorpNotices = normalizeLocorpAll(locorpItems);
+  // 본문에 접수 기간이 있는 게시판(대구·경북·경남)은 아직 안 읽은 모집 글의 상세를 회차당 상한까지 읽는다
+  const locorpDetails = new Map<string, LocorpDetail>();
+  if (opts.boardClient && locorpItems.length) {
+    const detailedRes = store.locorpDetailedIds ? await store.locorpDetailedIds() : ok(new Set<string>());
+    if (!detailedRes.ok) fail(detailedRes.error);
+    const detailed = detailedRes.ok ? detailedRes.value : new Set<string>();
+    for (const item of pickLocorpForDetail(locorpItems, detailed, opts.locorpDetailBudget ?? 6)) {
+      if (opts.boardDeadline !== undefined && clock() > opts.boardDeadline) break;
+      const detail = LOCORP_BOARDS[item.board].detail!;
+      const res = await opts.boardClient.getText(detail.endpoint, detail.params(item.id));
+      if (!res.ok) {
+        fail({ ...res.error, message: `${locorpKey(item)}: ${res.error.message}` });
+        continue;
+      }
+      locorpDetails.set(locorpKey(item), parseLocorpDetail(res.value));
+      stats.locorp_detailed += 1;
+    }
+  }
+  const locorpNotices = normalizeLocorpAll(locorpItems, locorpDetails);
   stats.locorp_items = locorpNotices.length;
 
   // 6. GH 청약·임대센터: 게시판 둘의 최근 몇 쪽 + 상세(회차당 상한)
