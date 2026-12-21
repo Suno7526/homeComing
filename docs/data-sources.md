@@ -170,3 +170,12 @@ pg_cron (06/12/18/23시 KST)
 3. LH 상세·공급정보 활용가이드 docx를 읽고 일정·주택형 필드를 확정한다
 4. 마이홈 코드표 xlsx를 `docs/codes/`에 정리한다 (시도·시군구·공급유형·주택유형)
 5. `suplyInsttNm` 값 분포를 보고 SH·GH 포함 여부를 판단한다
+
+## 8. 청약홈 청약접수 경쟁률 (2026-12-21 사용자 승인으로 추가)
+
+- 데이터: 한국부동산원_청약홈 청약접수 경쟁률 및 특별공급 신청현황 조회 서비스 ([data.go.kr 15098905](https://www.data.go.kr/data/15098905/openapi.do)), `api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/…`
+- 이용허락범위 **제한 없음**, 무료, 실시간. 접수 건수는 은행 전산 사정으로 나중에 조금 바뀔 수 있다(기관 안내) → 마감 45일 안에 한 번 더 받는다
+- 오퍼레이션 8개: APT(`getAPTLttotPblancCmpet` 순위·거주지역별), 오피스텔·도시형·민간임대(`getUrbtyOfctlLttotPblancCmpet`), 공공지원민간임대(`getPblPvtRentLttotPblancCmpet` 일반·청년·신혼부부·고령자별 배정 세대), 취소후재공급, 잔여세대, APT 당첨가점(`getAptLttotPblancScore` 최저·평균·최고), 임의공급, APT 특별공급 신청현황. 조건 `cond[HOUSE_MANAGE_NO::EQ]`·`cond[PBLANC_NO::EQ]`
+- 응답 칸 이름은 포털 Swagger 모델에서 확인. **실제 응답은 아직 못 봤다**: 지금 인증키가 이 데이터에 등록되지 않아 `-4 등록되지 않은 인증키` → 공공데이터포털에서 이 데이터 활용신청 필요(사용자). 등록되면 같은 키로 된다
+- 쓰는 곳: `ingest-pdf`가 접수 끝난 청약홈 공고마다 1회 호출(`competition.ts`) → `notice_competition` → `notice_chance` → 상세 "당첨 가능성"
+- 한계: LH 국민임대·행복주택·매입임대, SH·GH, 지방공사는 경쟁률 자료가 없다 (청약홈에 올라오지 않음). 이런 공고에는 당첨 가능성을 보이지 않는다

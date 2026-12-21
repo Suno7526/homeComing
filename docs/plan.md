@@ -191,11 +191,15 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
     - 홈 추천: 자격이 맞아 보이고 점수 70 이상(`isStrongMatch`)인 공고는 액센트 바탕·테두리 + "나와 잘 맞아요" 배지
   - [ ] 엘리스 OCR: 계약신청 표의 "당첨자 발표" 칸도 읽기 (지금은 신청기간만)
 - [x] 핵심 원칙 1 보완 (2026-12-21): 공고문 PDF 금액표 읽기 — 청년안심주택·GH·지방공사 금액 빈칸을 `notice_pdf_amounts`로 채움 (목록 범위·상세 줄). 채움률표는 [coverage-audit.md](coverage-audit.md)
-- [ ] 핵심 원칙 1 남은 빈칸: 좌표(키 대기) · 당첨 가능성(경쟁률 자료 — 청약홈 경쟁률 API 승인 필요) · LH 시군구 59% · 당첨자 발표일(청년안심주택·지방공사·엘리스) · 이미지 금액표 OCR(청년안심주택 4건) · SH 금액
+- [ ] 핵심 원칙 1 남은 빈칸: 좌표(키 대기) · LH 시군구 59% · 당첨자 발표일(청년안심주택·지방공사·엘리스) · 이미지 금액표 OCR(청년안심주택 4건) · SH 금액
+- [x] 당첨 가능성 1차 (2026-12-21, 사용자 승인으로 청약홈 경쟁률 API 추가): 수집(`competition.ts`, ingest-pdf), 저장·계산(`20261222000300_competition.sql` notice_competition·notice_chance), `@homecoming/reco` estimateChance, 상세 "당첨 가능성" 섹션. 방법은 [ingest.md](ingest.md)
+  - [ ] 사용자: 공공데이터포털에서 "한국부동산원_청약홈 청약접수 경쟁률 및 특별공급 신청현황 조회 서비스"(15098905) 활용신청 → 같은 키로 호출됨
+  - [ ] 키 등록 뒤: 로컬 ingest-pdf로 지난 2년 청약홈 공고 경쟁률 채우기(약 300건, 회차당 20건), 실제 응답 칸·경쟁률 표기 확인, 상세 화면 확인
+  - [ ] 다음: LH 임대(국민·행복) 경쟁률 출처 찾기(청약플러스 접수현황은 게시판 → 승인 필요), APT 당첨가점(getAptLttotPblancScore)으로 가점제 비교(프로필에 가점 항목 필요), 목록 카드에 "경쟁 낮음" 배지
 - [x] 핵심 원칙 2 보완 (2026-12-21): 매일 누락 점검 워크플로 `.github/workflows/coverage-audit.yml` (빠지면 실패 알림, 범위 밖 사업주체 = 새 출처 후보)
   - [ ] 사용자: 저장소 Secrets `SUPABASE_URL`·`SUPABASE_ANON_KEY`·`DATA_GO_KR_KEY` 등록 (운영 배포 후)
   - [ ] 목록에 없는 기관을 스스로 찾기(검색 API) — 새 출처라 승인 필요
-  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`1100`·`20261221000100`·`20261221000200`·`20261222000100`·`20261222000200`, Edge Function 5개: ingest·ingest-pdf·send-due-pushes·geocode·delete-account) — 승인 필요
+  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`1100`·`20261221000100`·`20261221000200`·`20261222000100`·`20261222000200`·`20261222000300`, Edge Function 5개: ingest·ingest-pdf·send-due-pushes·geocode·delete-account) — 승인 필요
 
 ### 마일스톤별 완료 기준 (요약)
 - **M2**: 로컬에서 `ingest-*`를 실행하면 실제 공고가 notices에 들어가고, 같은 실행을 반복해도 중복이 생기지 않는다(멱등). 정정공고가 이전 공고와 연결된다.

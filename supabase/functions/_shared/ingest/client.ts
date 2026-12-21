@@ -15,6 +15,13 @@ export const ENDPOINTS = {
   /** 무순위·재공급 / 임의공급 (공공 사업주체만 쓴다) */
   applyhome_remndr: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getRemndrLttotPblancDetail',
   applyhome_opt: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getOPTLttotPblancDetail',
+  /** 청약홈 청약접수 경쟁률 (data.go.kr 15098905, 이용허락범위 제한 없음). 접수가 끝난 공고만 값이 있다 */
+  cmpet_apt: 'https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet',
+  cmpet_urbty: 'https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getUrbtyOfctlLttotPblancCmpet',
+  cmpet_pvt_rent: 'https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getPblPvtRentLttotPblancCmpet',
+  cmpet_canc: 'https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getCancResplLttotPblancCmpet',
+  cmpet_remndr: 'https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getRemndrLttotPblancCmpet',
+  cmpet_opt: 'https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getOPTLttotPblancCmpet',
   /** 서울 청년안심주택 모집공고 목록 (POST 폼, 인증키 없음) */
   soco_list: 'https://soco.seoul.go.kr/youth/pgm/home/yohome/bbsListJson.json',
   /** 롯데 엘리스 모집공고 목록 (POST 폼 i_iNowPageNo, 인증키 없음) */
@@ -58,6 +65,12 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   applyhome_apt_mdl: 'serviceKey',
   applyhome_remndr: 'serviceKey',
   applyhome_opt: 'serviceKey',
+  cmpet_apt: 'serviceKey',
+  cmpet_urbty: 'serviceKey',
+  cmpet_pvt_rent: 'serviceKey',
+  cmpet_canc: 'serviceKey',
+  cmpet_remndr: 'serviceKey',
+  cmpet_opt: 'serviceKey',
   soco_list: null,
   elyes_list: null,
   gh_sr7150_list: null,

@@ -99,7 +99,8 @@ select lives_ok($$select public.delete_my_data()$$, 'A는 자기 데이터를 �
 reset role;
 -- 15: A는 지워지고, B는 남아 있고, B의 birth_year는 바뀌지 않았다
 select results_eq(
-  $$select user_id::text, birth_year from public.user_profiles order by user_id$$,
+  $$select user_id::text, birth_year from public.user_profiles
+    where user_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b') order by user_id$$,
   $$values ('00000000-0000-0000-0000-00000000000b', 1995::smallint)$$,
   'delete_my_data는 본인 것만 지우고, A는 B를 수정하지 못했다'
 );

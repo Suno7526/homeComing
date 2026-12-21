@@ -2,6 +2,7 @@
 // PDF 글자 추출은 CPU를 많이 써서 수집 함수(ingest)와 나눴다. 한 번에 1건, 앞 16쪽만 읽는다.
 // 인증: Authorization: Bearer <service_role 키>. 요청 body(선택): limit(GH 1~3), locorp_limit(지방공사 0~3, 기본 1)
 // 그다음 금액이 없는 청년안심주택·GH·지방공사 공고문 PDF에서 공급 금액표를 읽는다(body amount_limit 0~5, 기본 1 — CPU 한도).
+// 맨 먼저 접수가 끝난 청약홈 공고의 경쟁률을 받는다(청약홈 경쟁률 API, body competition_limit 0~40, 기본 20, DATA_GO_KR_KEY 없으면 건너뜀) — 당첨 가능성 계산용.
 // PDF 파일과 글자는 저장하지 않는다. 받는 호스트는 client.ts BYTE_HOSTS(GH CDN·울산·대전·인천 공사·청년안심주택)만, 15MB 상한.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { extractText, getDocumentProxy } from 'npm:unpdf@3.1.0';
@@ -11,9 +12,12 @@ import {
   err,
   ok,
   runAmountPdf,
+  runCompetition,
   runGhPdf,
   runLocorpPdf,
   type AmountPdfCandidate,
+  type CompetitionCandidate,
+  type CompetitionStats,
   type IngestStore,
   type LogEvent,
   type PdfCandidate,
@@ -97,13 +101,35 @@ Deno.serve(async (req) => {
   });
   try {
     const deadline = startedAt + 100_000;
+    // 경쟁률은 PDF처럼 CPU를 쓰지 않으니 먼저 (PDF가 CPU 한도에 걸려도 남는다)
+    const apiKey = Deno.env.get('DATA_GO_KR_KEY');
+    let competition: CompetitionStats | null = null;
+    if (apiKey) {
+      const api = createApiClient({ serviceKey: apiKey, log });
+      competition = await runCompetition(
+        api,
+        {
+          async competitionCandidates(limit) {
+            const r = await db.rpc('ingest_competition_candidates', { p_limit: limit });
+            return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok((r.data ?? []) as CompetitionCandidate[]);
+          },
+          async setCompetition(input) {
+            const r = await db.rpc('ingest_set_competition', { p: input });
+            return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
+          },
+        },
+        log,
+        { limit: intIn(body.competition_limit, 0, 40, 20), deadline: startedAt + 40_000 },
+      );
+      log({ level: competition.errors.length ? 'warn' : 'info', event: 'competition_done', ...competition, errors: competition.errors.length });
+    }
     const stats = await runGhPdf(board, store, log, { pdfText, limit: intIn(body.limit, 1, 3, 1), deadline });
     log({ level: stats.errors.length ? 'warn' : 'info', event: 'pdf_done', ...stats, errors: stats.errors.length });
     const locorp = await runLocorpPdf(board, store, log, { pdfText, limit: intIn(body.locorp_limit, 0, 3, 1), deadline });
     log({ level: locorp.errors.length ? 'warn' : 'info', event: 'locorp_pdf_done', ...locorp, errors: locorp.errors.length });
     const amounts = await runAmountPdf(board, store, log, { pdfText, limit: intIn(body.amount_limit, 0, 5, 1), deadline });
     log({ level: amounts.errors.length ? 'warn' : 'info', event: 'amount_pdf_done', ...amounts, errors: amounts.errors.length });
-    return json(200, { ...stats, locorp, amounts });
+    return json(200, { ...stats, locorp, amounts, competition });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log({ level: 'error', event: 'pdf_crashed', message });

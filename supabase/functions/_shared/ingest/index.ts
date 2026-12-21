@@ -11,3 +11,4 @@ export * from './merge.ts';
 export * from './hash.ts';
 export * from './pipeline.ts';
 export * from './auth.ts';
+export * from './competition.ts';

@@ -198,3 +198,12 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 - 청년안심주택 공고문 주소: `https://soco.seoul.go.kr/coHouse/cmmn/file/fileDown.do?atchFileId=<raw.soco.atchFileId>&fileSn=1` (첫 첨부). `soco.seoul.go.kr`는 바이트 받기 허용 호스트.
 - `ingest_upsert_notice`가 주택형·금액을 통째로 바꿔 쓰므로 PDF 금액은 별도 표에 두고, `notice_cards`가 주택형 금액이 없을 때만 PDF 금액으로 범위를 채운다. 상세 화면은 주택형이 없을 때 "공고문 PDF에서 읽은 기준 금액" 줄을 보여 준다.
 - 표 꼴 두 가지: (1) 청년안심주택 "(단위 : 만 원|천원|원)" 다음 줄들 끝에 보증금·임대료 쌍(비율별 여러 쌍), (2) GH·지방공사 "임대조건" 아래 "임대보증금(원)" 머리 — 계약금·잔금 칸이 있으면 첫 큰 수가 보증금, 마지막이 월세.
+
+## 청약홈 경쟁률 → 당첨 가능성 (2026-12-21)
+
+- `ingest-pdf`가 PDF보다 먼저(CPU를 쓰지 않으니) 접수가 끝난 청약홈 공고의 경쟁률을 받는다: `runCompetition` (`competition.ts`), body `competition_limit` 0~40(기본 20), 40초 안. `DATA_GO_KR_KEY`가 없으면 건너뛴다. 인증키 오류가 나면 그 회차는 바로 멈춘다.
+- 대상 `ingest_competition_candidates`: 청약홈 공고 중 접수 마감 1일~2년. 처음 묻는 것·최근 마감 먼저. 값이 비면 3일마다 최대 6번, 값을 받은 공고는 마감 45일 안에 한 번 더(접수 건수 정정). 시도는 `ingest_competition_attempts`.
+- 저장 `ingest_set_competition` → `notice_competition` (주택형 × 공급유형 × 거주지역 × 순위, 숫자만).
+- 계산 `notice_chance(공고 id)` (anon 실행 가능): 그 공고에 자료가 있으면 실제 결과(self), 없으면 같은 묶음(공공지원·민간임대 / 공공분양·신혼희망타운) 같은 시군구의 지난 2년 공고 3건 이상(아니면 같은 시도)의 공고별 경쟁률 중앙값. 경쟁률 = 접수 건수 ÷ 공급 세대 수, APT는 1순위만.
+- 앱 `@homecoming/reco` `estimateChance`: 사용자 나이·혼인으로 공급유형(신혼부부 7년 이내 → 청년 19~39 → 고령자 65+ → 일반)을 골라 단계(1.5:1 미만 높음 · 4:1까지 보통 · 10:1까지 낮음 · 그 위 매우 낮음)와 "대략 n명 중 1명"을 보여 준다. 자료가 없으면 섹션을 그리지 않는다.
+- 2026-12-21 로컬 확인은 가짜 경쟁률(4건)로 함수·화면만 봤고 지웠다. 실제 값은 인증키 등록 뒤 확인.

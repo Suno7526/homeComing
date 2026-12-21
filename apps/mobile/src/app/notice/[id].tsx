@@ -1,6 +1,6 @@
-// 공고 상세 (M5b·M6·M7·M8): 헤더 하트(관심) · D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 첨부·문의 → 원문 보기.
+// 공고 상세 (M5b·M6·M7·M8): 헤더 하트(관심) · D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 당첨 가능성 → 첨부·문의 → 원문 보기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
-import { evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER } from '@homecoming/reco';
+import { CHANCE_LABEL, estimateChance, evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER, userKinds, type ChanceLevel, type ChanceResult } from '@homecoming/reco';
 import { ddayInfo, formatWon, groupNotice, layout, offsetSummary, radius, roundLabel, spacing, type NoticeGroup, type TimelineInput } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -332,6 +332,8 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
 
       <Match d={d} now={now} />
 
+      <Chance d={d} now={now} />
+
       {d.files.length || d.contact ? (
         <View style={styles.section}>
           <AppText variant="title3" accessibilityRole="header">
@@ -509,7 +511,92 @@ function Match({ d, now }: { d: NoticeDetail; now: Date }) {
   );
 }
 
+const CHANCE_TONE: Record<ChanceLevel, 'open' | 'upcoming' | 'accentText' | 'urgent'> = {
+  high: 'open',
+  medium: 'upcoming',
+  low: 'accentText',
+  very_low: 'urgent',
+};
+const CHANCE_STEPS: ChanceLevel[] = ['very_low', 'low', 'medium', 'high'];
+
+const fmtRate = (r: number) => `${r < 10 ? Math.round(r * 10) / 10 : Math.round(r)}:1`;
+const fmtYm = (d: string) => `${Number(d.slice(2, 4))}년 ${Number(d.slice(5, 7))}월`;
+
+function chanceBasis(r: ChanceResult): string {
+  if (r.basis === 'self') return `이 공고의 실제 접수 결과예요 · ${r.kind} 공급 ${fmtRate(r.rate)}`;
+  const span = r.minRate !== null && r.maxRate !== null && r.maxRate > r.minRate ? ` (${fmtRate(r.minRate)}~${fmtRate(r.maxRate)})` : '';
+  const when = r.fromDate && r.toDate ? ` · ${fmtYm(r.fromDate)}${fmtYm(r.toDate) !== fmtYm(r.fromDate) ? `~${fmtYm(r.toDate)}` : ''}` : '';
+  return `${r.areaLabel ?? '같은 지역'} 비슷한 지난 공고 ${r.notices}건의 ${r.kind} 공급 경쟁률 ${fmtRate(r.rate)}${span}${when}`;
+}
+
+/** 당첨 가능성: 청약홈 경쟁률(이 공고의 실제 결과 또는 같은 지역 비슷한 지난 공고)로 어림한다. 자료가 없으면 그리지 않는다 */
+function Chance({ d, now }: { d: NoticeDetail; now: Date }) {
+  const { c, scheme } = useTokens();
+  const state = useProfile();
+  if (state.status === 'loading' || !d.chance.length) return null;
+  const profile = state.status === 'ready' && state.profile ? toRecoProfile(state.profile) : null;
+  const r = estimateChance(d.chance, profile, now);
+  if (!r) return null;
+  const tone = CHANCE_TONE[r.level];
+  const step = CHANCE_STEPS.indexOf(r.level);
+  const surface = [styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }];
+  const headline =
+    r.oneIn !== null ? `대략 ${r.oneIn.toLocaleString('ko-KR')}명 중 1명` : r.rate < 1 ? '신청자가 공급보다 적었어요' : '신청자와 공급 세대 수가 비슷했어요';
+  const knowsKinds = userKinds(profile, now).length > 0;
+  return (
+    <View style={styles.section}>
+      <AppText variant="title3" accessibilityRole="header">
+        당첨 가능성
+      </AppText>
+      <View style={[surface, styles.match]} accessible accessibilityLabel={`당첨 가능성 ${CHANCE_LABEL[r.level]}. ${headline}. ${chanceBasis(r)}`}>
+        <View style={styles.chanceHead}>
+          <View style={styles.grow}>
+            <AppText variant="title2" tone={tone}>
+              {CHANCE_LABEL[r.level]}
+            </AppText>
+            <AppText variant="subhead" numeric>
+              {headline}
+            </AppText>
+          </View>
+          <View style={[styles.pill, { backgroundColor: c.accentSoft }]}>
+            <AppText variant="caption" tone="accentText">
+              {r.personal ? `내 조건 · ${r.kind}` : `${r.kind} 공급 기준`}
+            </AppText>
+          </View>
+        </View>
+        <View style={styles.meter}>
+          {CHANCE_STEPS.map((s, i) => (
+            <View key={s} style={[styles.meterStep, { backgroundColor: i <= step ? c[tone] : c.separator }]} />
+          ))}
+        </View>
+        <AppText variant="footnote" tone="textSecondary" numeric>
+          {chanceBasis(r)}
+        </AppText>
+        {r.others.length ? (
+          <AppText variant="footnote" tone="textTertiary" numeric>
+            {`다른 공급 · ${r.others
+              .slice(0, 3)
+              .map((o) => `${o.kind} ${fmtRate(o.rate)}`)
+              .join(' · ')}`}
+          </AppText>
+        ) : null}
+        {!knowsKinds && r.others.length ? (
+          <AppText variant="footnote" tone="textTertiary">
+            나이·결혼 여부를 알려 주면 청년·신혼부부 공급 기준으로 보여 드려요
+          </AppText>
+        ) : null}
+        <AppText variant="footnote" tone="textTertiary">
+          지난 경쟁률로 어림한 참고 값이에요. 가점·순위·추첨 방식에 따라 실제와 달라요
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  chanceHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  meter: { flexDirection: 'row', gap: spacing.xs },
+  meterStep: { flex: 1, height: spacing.xs, borderRadius: radius.pill },
   match: { gap: spacing.lg },
   content: { paddingHorizontal: layout.screenPadding, paddingTop: spacing.sm, paddingBottom: spacing['4xl'], gap: spacing['2xl'] },
   head: { gap: spacing.sm },

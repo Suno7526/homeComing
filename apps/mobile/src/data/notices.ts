@@ -1,5 +1,5 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
-import type { NoticeEligibility } from '@homecoming/reco';
+import type { ChanceRow, NoticeEligibility } from '@homecoming/reco';
 import { agencyShort, openNoticesFilter, regionLabel, sidoNames, type RoundKind } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -209,6 +209,8 @@ export interface NoticeDetail {
   eligibility: NoticeEligibility[];
   /** 공고문 PDF 금액표에서 읽은 금액 (주택형 금액이 없을 때 쓴다) */
   pdfAmounts: PdfAmountRow[];
+  /** 당첨 가능성 계산 재료 (notice_chance: 이 공고의 실제 경쟁률 또는 같은 지역 비슷한 지난 공고). 자료가 없으면 빈 배열 */
+  chance: ChanceRow[];
 }
 
 export interface PdfAmountRow {
@@ -220,7 +222,7 @@ export interface PdfAmountRow {
 }
 
 async function fetchDetail(id: string): Promise<NoticeDetail | null> {
-  const [card, full] = await Promise.all([
+  const [card, full, chance] = await Promise.all([
     supabase.from('notice_cards').select('*').eq('id', id).maybeSingle(),
     supabase
       .from('notices')
@@ -229,6 +231,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
       )
       .eq('id', id)
       .maybeSingle(),
+    supabase.rpc('notice_chance', { p_notice_id: id }),
   ]);
   if (card.error) throw new Error(card.error.message);
   if (full.error) throw new Error(full.error.message);
@@ -266,6 +269,15 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
       parse_confidence: e.parse_confidence === null ? null : Number(e.parse_confidence),
     })),
     // bigint·numeric은 문자열로 올 수 있다
+    // 경쟁률은 덤: 실패해도 상세는 보인다. numeric은 문자열로 올 수 있다
+    chance: chance.error
+      ? []
+      : ((chance.data ?? []) as ChanceRow[]).map((r) => ({
+          ...r,
+          median_rate: r.median_rate === null ? null : Number(r.median_rate),
+          min_rate: r.min_rate === null ? null : Number(r.min_rate),
+          max_rate: r.max_rate === null ? null : Number(r.max_rate),
+        })),
     pdfAmounts: [...(f.notice_pdf_amounts ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((r) => ({
