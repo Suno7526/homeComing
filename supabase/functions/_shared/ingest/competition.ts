@@ -133,7 +133,9 @@ export function parseCompetition(json: unknown, op: CompetitionOp, houseManageNo
   const rows = json.data
     .filter(isRecord)
     .filter((r) => same(r.HOUSE_MANAGE_NO, houseManageNo) && (!pblancNo || same(r.PBLANC_NO, pblancNo)))
-    .flatMap((r) => rowsOf(r, op));
+    .flatMap((r) => rowsOf(r, op))
+    // 공공지원민간임대는 없는 특별공급도 공급 0·접수 0 줄로 온다 (2026-12-21 실측)
+    .filter((x) => (x.supply ?? 0) > 0 || (x.requests ?? 0) > 0);
   return ok(rows.slice(0, 400));
 }
 

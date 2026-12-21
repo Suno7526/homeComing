@@ -1,7 +1,7 @@
 # Graph Report - homeComing  (2026-12-21)
 
 ## Corpus Check
-- 266 files · ~331,942 words
+- 266 files · ~332,116 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: .otf 5, (none) 4, .example 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `842057ba`
+- Built from commit: `5d948c45`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -529,7 +529,7 @@ Nodes (11): areasFromListCells(), areasFromNoticeText(), FULL_ADDRESS, inflateRa
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `체크리스트` connect `useTokens` to `Result`, `compare.tsx`, `구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림)`, `juso.ts`, `recommend.ts`, `data/behavior.ts`?**
-  _High betweenness centrality (0.328) - this node is a cross-community bridge._
+  _High betweenness centrality (0.329) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `ok()` (e.g. with `구조` and `자격 판정`) actually correct?**
   _`ok()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `expo/tsconfig.base`, `../../tsconfig.base.json`, `../../tsconfig.base.json` to the rest of the system?**
@@ -537,7 +537,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `useTokens` be split into smaller, more focused modules?**
   _Cohesion score 0.10112994350282486 - nodes in this community are weakly interconnected._
 - **Why does `runLocorpPdf()` connect `Result` to `useTokens`, `pipeline.ts`, `cleanText`, `extract.ts`, `공고 수집 파이프라인 (M2)`, `ok`, `pipeline.test.ts`, `pipeline.ts`?**
-  _High betweenness centrality (0.256) - this node is a cross-community bridge._
+  _High betweenness centrality (0.255) - this node is a cross-community bridge._
 - **Are the 10 inferred relationships involving `runIngest()` (e.g. with `.calls()` and `.get()`) actually correct?**
   _`runIngest()` has 10 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Claude Code 입력용 프롬프트 — 공공주택 공고 추천·알림 앱` be split into smaller, more focused modules?**

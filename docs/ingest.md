@@ -202,6 +202,7 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 ## 청약홈 경쟁률 → 당첨 가능성 (2026-12-21)
 
 - `ingest-pdf`가 PDF보다 먼저(CPU를 쓰지 않으니) 접수가 끝난 청약홈 공고의 경쟁률을 받는다: `runCompetition` (`competition.ts`), body `competition_limit` 0~40(기본 20), 40초 안. `DATA_GO_KR_KEY`가 없으면 건너뛴다. 인증키 오류가 나면 그 회차는 바로 멈춘다.
+- 실측 (2026-12-21): `cond[HOUSE_MANAGE_NO::EQ]`·`cond[PBLANC_NO::EQ]`가 모든 오퍼레이션에서 서버 쪽으로 걸러진다. 미달은 `"(△21)"`(공급보다 21 적음), 공급 세대 수는 숫자·접수 건수는 글자, APT 가점 없음은 -1. 공공지원민간임대는 없는 특별공급도 공급 0·접수 0 줄로 와서 뺀다. 인증키는 .env의 인코딩된 키를 주소에 그대로 붙인다(다시 인코딩하면 "등록되지 않은 인증키").
 - 대상 `ingest_competition_candidates`: 청약홈 공고 중 접수 마감 1일~2년. 처음 묻는 것·최근 마감 먼저. 값이 비면 3일마다 최대 6번, 값을 받은 공고는 마감 45일 안에 한 번 더(접수 건수 정정). 시도는 `ingest_competition_attempts`.
 - 저장 `ingest_set_competition` → `notice_competition` (주택형 × 공급유형 × 거주지역 × 순위, 숫자만).
 - 계산 `notice_chance(공고 id)` (anon 실행 가능): 그 공고에 자료가 있으면 실제 결과(self), 없으면 같은 묶음(공공지원·민간임대 / 공공분양·신혼희망타운) 같은 시군구의 지난 2년 공고 3건 이상(아니면 같은 시도)의 공고별 경쟁률 중앙값. 경쟁률 = 접수 건수 ÷ 공급 세대 수, APT는 1순위만.
