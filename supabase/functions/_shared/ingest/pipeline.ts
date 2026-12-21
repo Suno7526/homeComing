@@ -25,6 +25,7 @@ import { normalizeElyes, parseElyesList, type ElyesItem } from './elyes.ts';
 import { LOCORP_BOARDS, LOCORP_IDS, locorpKey, normalizeLocorpAll, parseLocorpDetail, parseLocorpPeriod, parseLocorpHtml, parseLocorpJson, pickLocorpForDetail, type LocorpDetail, type LocorpItem } from './locorp.ts';
 import { parsePdfAmounts, type PdfAmountRow } from './pdf-amounts.ts';
 import { areasFromListCells, areasFromNoticeText } from './pdf-areas.ts';
+import { winnerFromNoticeText } from './pdf-schedule.ts';
 import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
 export interface IngestStore {
@@ -53,6 +54,19 @@ export interface IngestStore {
   areaFileCandidates?(limit: number): Promise<Result<AreaFileCandidate[]>>;
   /** 파일에서 읽은 시군구 저장 (ingest_set_file_areas). ok=false면 시도만 기록 */
   setFileAreas?(input: FileAreasWrite): Promise<Result<string>>;
+  /** 접수 일정은 있는데 당첨자 발표가 없고 공고문 PDF가 있는 공고 (ingest_winner_pdf_candidates) */
+  winnerPdfCandidates?(limit: number): Promise<Result<AmountPdfCandidate[]>>;
+  /** 공고문 PDF에서 읽은 당첨자 발표 일시 저장 (ingest_set_pdf_winner). ok=false면 시도만 기록 */
+  setPdfWinner?(input: PdfWinnerWrite): Promise<Result<string>>;
+}
+
+export interface PdfWinnerWrite {
+  source: NoticePayload['source'];
+  source_notice_id: string;
+  file_url: string;
+  ok: boolean;
+  /** KST ISO. 못 찾으면 없음 */
+  winner_at?: string | null;
 }
 
 /** 후보 파일 한 줄 (공고 하나에 공고문 PDF·주택목록 엑셀 최대 2줄) */
@@ -916,6 +930,61 @@ export async function runAreaFile(
       stats.failed += 1;
       fail({ ...r.error, message: `area-file ${key.source_notice_id}: ${r.error.message}` });
     } else if (areas.length > 0) stats.read += 1;
+  }
+  return stats;
+}
+
+/**
+ * 당첨자 발표일이 빈 공고의 공고문 PDF → 당첨자 발표 일시 (pdf-schedule.ts). ingest-pdf가 위치 다음에 부른다.
+ * 받기 전에 시도로 먼저 적어 두고(7일 동안 다시 받지 않음), 파일과 글자는 저장하지 않는다. 해는 지금 기준 -1~+2년만.
+ * stats.read: 발표일을 찾은 공고 수
+ */
+export async function runWinnerPdf(board: ApiClient, store: IngestStore, log: Logger, opts: PdfOptions): Promise<PdfStats> {
+  const stats: PdfStats = { candidates: 0, read: 0, failed: 0, errors: [] };
+  const fail = (e: IngestError) => {
+    if (stats.errors.length < MAX_ERRORS) stats.errors.push(e);
+    log({ level: 'warn', event: 'ingest_error', code: e.code, source: e.source, message: e.message });
+  };
+  if (!store.winnerPdfCandidates || !store.setPdfWinner) return stats;
+  const clock = opts.clock ?? Date.now;
+  const cands = await store.winnerPdfCandidates(opts.limit ?? 1);
+  if (!cands.ok) {
+    fail(cands.error);
+    return stats;
+  }
+  stats.candidates = cands.value.length;
+  const year = new Date(clock()).getUTCFullYear();
+  for (const c of cands.value) {
+    if (opts.deadline !== undefined && clock() > opts.deadline) break;
+    const key = { source: c.source, source_notice_id: c.source_notice_id, file_url: c.file_url };
+    const mark = await store.setPdfWinner({ ...key, ok: false });
+    if (!mark.ok) {
+      fail({ ...mark.error, message: `winner-pdf ${c.source_notice_id}: ${mark.error.message}` });
+      continue;
+    }
+    const bytes = await board.getBytes(c.file_url);
+    if (!bytes.ok) {
+      stats.failed += 1;
+      fail({ ...bytes.error, message: `winner-pdf ${c.source_notice_id}: ${bytes.error.message}` });
+      continue;
+    }
+    let text = '';
+    try {
+      text = await opts.pdfText(bytes.value);
+    } catch (e) {
+      log({ level: 'warn', event: 'pdf_parse_failed', notice: c.source_notice_id, message: e instanceof Error ? e.message : String(e) });
+    }
+    if (text.replace(/\s/g, '').length < MIN_PDF_TEXT) {
+      stats.failed += 1;
+      continue;
+    }
+    const winner_at = winnerFromNoticeText(text, { minYear: year - 1, maxYear: year + 2 });
+    // 읽기는 끝났다(ok). 날짜가 "3월 중"처럼 없어도 같은 파일을 다시 받지 않는다
+    const r = await store.setPdfWinner({ ...key, ok: true, winner_at });
+    if (!r.ok) {
+      stats.failed += 1;
+      fail({ ...r.error, message: `winner-pdf ${c.source_notice_id}: ${r.error.message}` });
+    } else if (winner_at) stats.read += 1;
   }
   return stats;
 }

@@ -3,6 +3,8 @@
  * 날짜는 모두 KST 달력 기준. 기준 문서: /DESIGN.md (3절 상태 색, 6절 문구 톤)
  */
 
+import type { RoundKind } from './labels';
+
 const KST_OFFSET = 9 * 3_600_000;
 const DAY = 86_400_000;
 
@@ -113,6 +115,25 @@ export function timelineSteps(rounds: readonly TimelineInput[], now: Date): Time
     const state: StepState = i === current ? 'current' : e !== null && e < t ? 'done' : 'next';
     return { ...r, state };
   });
+}
+
+export interface RoundLike {
+  id: string;
+  kind: RoundKind;
+  label: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  sort_order: number;
+}
+
+/**
+ * 당첨자 발표 회차가 없을 때만 공고문 PDF에서 읽은 발표 일시(notice_pdf_schedule)를 공통 회차로 붙인다.
+ * 수집한 회차가 있으면 그것이 우선이다. 타임라인은 날짜순으로 다시 놓으니 순서는 맨 뒤로 둔다.
+ */
+export function withPdfWinner<R extends RoundLike>(rounds: readonly R[], winnerAt: string | null | undefined): (R | RoundLike)[] {
+  if (!winnerAt || rounds.some((r) => r.kind === 'winner')) return [...rounds];
+  const last = rounds.reduce((m, r) => Math.max(m, r.sort_order), -1);
+  return [...rounds, { id: 'pdf-winner', kind: 'winner', label: null, starts_at: winnerAt, ends_at: null, sort_order: last + 1 }];
 }
 
 /** 일정 미정(원문 확인) 공고는 게시 후 이 일수가 지나면 목록·추천·지도에서 숨긴다 */

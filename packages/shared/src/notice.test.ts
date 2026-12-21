@@ -1,5 +1,5 @@
 import { formatKstDateTime, formatWon, splitWon, splitWonRange } from './format';
-import { ddayInfo, kstDay, openNoticesFilter, timelineSteps } from './notice';
+import { ddayInfo, kstDay, openNoticesFilter, timelineSteps, withPdfWinner } from './notice';
 
 // 2026-12-20(일) 12:00 KST
 const NOW = new Date('2026-12-20T03:00:00Z');
@@ -62,6 +62,25 @@ describe('timelineSteps', () => {
   it('모든 단계가 지났으면 current가 없다', () => {
     const past = [{ label: '접수', startsAt: kst('2026-12-01T10:00:00'), endsAt: kst('2026-12-02T17:00:00') }];
     expect(timelineSteps(past, NOW).map((s) => s.state)).toEqual(['done']);
+  });
+});
+
+describe('withPdfWinner', () => {
+  const sub = { id: 'a', kind: 'subscription' as const, label: null, starts_at: '2026-12-15T00:00:00+09:00', ends_at: '2026-12-18T23:59:59+09:00', sort_order: 0 };
+  const contract = { id: 'b', kind: 'contract' as const, label: null, starts_at: '2027-01-04T00:00:00+09:00', ends_at: null, sort_order: 3 };
+
+  it('발표 회차가 없으면 PDF 일시를 공통 회차로 붙인다', () => {
+    expect(withPdfWinner([sub, contract], '2026-12-24T17:00:00+09:00')).toEqual([
+      sub,
+      contract,
+      { id: 'pdf-winner', kind: 'winner', label: null, starts_at: '2026-12-24T17:00:00+09:00', ends_at: null, sort_order: 4 },
+    ]);
+  });
+
+  it('수집한 발표 회차가 있거나 PDF 값이 없으면 그대로', () => {
+    const winner = { ...contract, id: 'c', kind: 'winner' as const };
+    expect(withPdfWinner([sub, winner], '2026-12-24T17:00:00+09:00')).toEqual([sub, winner]);
+    expect(withPdfWinner([sub], null)).toEqual([sub]);
   });
 });
 

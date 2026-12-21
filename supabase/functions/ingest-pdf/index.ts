@@ -1,6 +1,7 @@
 // GH 공고문 PDF → 자격 조건, 지방공사(울산·대전) 공고문 PDF → 접수 기간·자격 조건. pg_cron이 매시 40분에 POST로 부른다 (migrations/20261219000800_eligibility_groups.sql).
 // PDF 글자 추출은 CPU를 많이 써서 수집 함수(ingest)와 나눴다. 한 번에 1건, 앞 16쪽만 읽는다.
 // 인증: Authorization: Bearer <service_role 키>. 요청 body(선택): limit(GH 1~3), locorp_limit(지방공사 0~3, 기본 1)
+// 그다음 당첨자 발표일이 빈 공고의 공고문 PDF에서 발표 일시를 읽는다(body winner_limit 0~5, 기본 1, 앞 40쪽).
 // 마지막으로 위치(시군구)가 없는 공고의 주택목록 엑셀·공고문 PDF에서 단지 시군구를 읽는다(body area_limit 0~5, 기본 1).
 // 그다음 금액이 없는 청년안심주택·GH·지방공사 공고문 PDF에서 공급 금액표를 읽는다(body amount_limit 0~5, 기본 1 — CPU 한도).
 // 맨 먼저 접수가 끝난 청약홈 공고의 경쟁률을 받는다(청약홈 경쟁률 API, body competition_limit 0~40, 기본 20, DATA_GO_KR_KEY 없으면 건너뜀) — 당첨 가능성 계산용.
@@ -14,6 +15,7 @@ import {
   ok,
   runAmountPdf,
   runAreaFile,
+  runWinnerPdf,
   xlsxCells,
   runCompetition,
   runGhPdf,
@@ -29,6 +31,8 @@ import {
 
 /** 소득 문장은 실측 10건에서 늦어도 15쪽 안에 나왔다 */
 const MAX_PDF_PAGES = 16;
+/** 당첨자 발표는 공고문 뒤쪽(대구 29쪽 중 20쪽)에 있어 더 읽는다. 29쪽 글자 추출 ≈ 0.3초 (2026-12-22 실측) */
+const MAX_WINNER_PDF_PAGES = 40;
 
 const log = (e: LogEvent) => console.log(JSON.stringify({ ts: new Date().toISOString(), fn: 'ingest-pdf', ...e }));
 
@@ -36,9 +40,9 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-async function pdfText(bytes: Uint8Array): Promise<string> {
+async function pdfText(bytes: Uint8Array, maxPages = MAX_PDF_PAGES): Promise<string> {
   const pdf = await getDocumentProxy(bytes);
-  const pages = Array.from({ length: MAX_PDF_PAGES }, (_, i) => i + 1);
+  const pages = Array.from({ length: Math.min(maxPages, pdf.numPages) }, (_, i) => i + 1);
   const { text } = await extractText(pdf, { pages, mergePages: false });
   return text.join('\n');
 }
@@ -96,6 +100,14 @@ Deno.serve(async (req) => {
       const r = await db.rpc('ingest_set_file_areas', { p: input });
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
     },
+    async winnerPdfCandidates(limit) {
+      const r = await db.rpc('ingest_winner_pdf_candidates', { p_limit: limit });
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok((r.data ?? []) as AmountPdfCandidate[]);
+    },
+    async setPdfWinner(input) {
+      const r = await db.rpc('ingest_set_pdf_winner', { p: input });
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
+    },
     async setLocorpPeriod(input) {
       const r = await db.rpc('ingest_set_locorp_period', { p: input });
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
@@ -143,7 +155,9 @@ Deno.serve(async (req) => {
     log({ level: amounts.errors.length ? 'warn' : 'info', event: 'amount_pdf_done', ...amounts, errors: amounts.errors.length });
     const areas = await runAreaFile(board, store, log, { pdfText, xlsxCells, limit: intIn(body.area_limit, 0, 5, 1), deadline });
     log({ level: areas.errors.length ? 'warn' : 'info', event: 'area_file_done', ...areas, errors: areas.errors.length });
-    return json(200, { ...stats, locorp, amounts, areas, competition });
+    const winner = await runWinnerPdf(board, store, log, { pdfText: (b) => pdfText(b, MAX_WINNER_PDF_PAGES), limit: intIn(body.winner_limit, 0, 5, 1), deadline });
+    log({ level: winner.errors.length ? 'warn' : 'info', event: 'winner_pdf_done', ...winner, errors: winner.errors.length });
+    return json(200, { ...stats, locorp, amounts, areas, winner, competition });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log({ level: 'error', event: 'pdf_crashed', message });

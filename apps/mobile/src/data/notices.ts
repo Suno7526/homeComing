@@ -1,6 +1,6 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
 import type { ChanceRow, NoticeEligibility } from '@homecoming/reco';
-import { agencyShort, areasLabel, openNoticesFilter, regionLabel, sidoNames, type RoundKind } from '@homecoming/shared';
+import { agencyShort, areasLabel, openNoticesFilter, regionLabel, sidoNames, withPdfWinner, type RoundKind } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NoticeCardData } from '@/ui';
@@ -229,7 +229,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     supabase
       .from('notices')
       .select(
-        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence), notice_pdf_amounts(house_type_name, exclusive_area, deposit, monthly_rent, sort_order)',
+        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence), notice_pdf_amounts(house_type_name, exclusive_area, deposit, monthly_rent, sort_order), notice_pdf_schedule(winner_at)',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -250,7 +250,10 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     notice_units: UnitRow[] | null;
     notice_eligibility: NoticeEligibility[] | null;
     notice_pdf_amounts: PdfAmountRow[] | null;
+    /** 기본키가 notice_id라 PostgREST가 객체 하나(또는 null)로 준다 */
+    notice_pdf_schedule: { winner_at: string } | { winner_at: string }[] | null;
   };
+  const pdfSchedule = Array.isArray(f.notice_pdf_schedule) ? f.notice_pdf_schedule[0] : f.notice_pdf_schedule;
   return {
     card: card.data as NoticeCardRow,
     announceDate: f.announce_date,
@@ -258,7 +261,8 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     mobileUrl: f.mobile_url,
     earlyClosePossible: f.early_close_possible,
     supplyCount: f.supply_count_total,
-    rounds: f.notice_rounds,
+    // 당첨자 발표가 없으면 공고문 PDF에서 읽은 일시를 붙인다
+    rounds: withPdfWinner(f.notice_rounds, pdfSchedule?.winner_at),
     houseTypes: [...f.notice_house_types].sort(
       (a, b) => (a.exclusive_area ?? 0) - (b.exclusive_area ?? 0) || a.house_type_name.localeCompare(b.house_type_name),
     ),

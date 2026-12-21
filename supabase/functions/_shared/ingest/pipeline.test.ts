@@ -4,6 +4,7 @@ import {
   myhomeWindow,
   pickForDetail,
   runAmountPdf,
+  runWinnerPdf,
   runGhPdf,
   runIngest,
   runLocorpPdf,
@@ -11,6 +12,7 @@ import {
   type EligibilityWrite,
   type IngestStore,
   type PdfAmountsWrite,
+  type PdfWinnerWrite,
   type PdfCandidate,
 } from './pipeline.ts';
 import type { LhListItem } from './lh.ts';
@@ -526,6 +528,39 @@ describe('자격 조건', () => {
     expect(writes[1]?.rows?.[0]).toEqual({ name: '26A', area: 17.05, deposit: 73_561_000, rent: 320_000, households: null });
     const none = await runAmountPdf(fakeClient(), fakeStore(), () => {}, { pdfText: async () => pdfText });
     expect(none.candidates).toBe(0);
+  });
+
+  it('당첨자 발표 PDF: 일시를 찾으면 저장하고, 못 찾아도 읽은 것으로 남긴다', async () => {
+    const writes: PdfWinnerWrite[] = [];
+    const cands: AmountPdfCandidate[] = [
+      { ...cand('6941', 'https://soco.seoul.go.kr/dated'), source: 'seoul_youth' },
+      { ...cand('daejeon-1', 'https://www.dcco.kr/nodate'), source: 'locorp' },
+      { ...cand('sr7155-9', 'https://apply-cdn.gh.or.kr/broken'), source: 'gh' },
+    ];
+    const store = {
+      ...fakeStore(),
+      async winnerPdfCandidates(limit: number): Promise<Result<AmountPdfCandidate[]>> {
+        return ok(cands.slice(0, limit));
+      },
+      async setPdfWinner(w: PdfWinnerWrite): Promise<Result<string>> {
+        writes.push(w);
+        return ok(w.ok && w.winner_at ? 'set' : 'marked');
+      },
+    };
+    const stats = await runWinnerPdf(fakeClient(), store, () => {}, {
+      limit: 3,
+      clock: () => Date.parse('2026-12-22T00:00:00Z'),
+      pdfText: async (bytes) =>
+        `${pdfText}\n${new TextDecoder().decode(bytes).endsWith('dated') ? '■ 당첨자 발표 : 2026.12.24.(목) 17:00' : '순번 발표 2027. 3월 중'}`,
+    });
+    expect(stats).toMatchObject({ candidates: 3, read: 1, failed: 1 });
+    expect(writes.map((w) => [w.source_notice_id, w.ok, w.winner_at ?? null])).toEqual([
+      ['6941', false, null],
+      ['6941', true, '2026-12-24T17:00:00+09:00'],
+      ['daejeon-1', false, null],
+      ['daejeon-1', true, null],
+      ['sr7155-9', false, null],
+    ]);
   });
 
   it('수집 회차는 PDF를 받지 않는다', async () => {
