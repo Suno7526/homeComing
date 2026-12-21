@@ -10,7 +10,7 @@ export default function NoticesLayout() {
         name="index"
         options={{
           title: '공고',
-          headerRight: () => <HeaderButton icon="map" label="지도로 보기" fallback="지도" onPress={() => router.push('/map')} />,
+          headerRight: () => <HeaderButton pill icon="map" label="지도로 보기" onPress={() => router.push('/map')} />,
         }}
       />
     </Stack>

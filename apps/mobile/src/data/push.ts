@@ -156,11 +156,12 @@ export function setupNotifications() {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
   });
-  if (Platform.OS === 'android') {
-    void Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, {
+  // Expo Go(안드로이드)는 원격 푸시가 없고, 채널을 만들면 NullPointerException으로 거절된다. 개발 빌드·스토어 빌드에서만 만든다
+  if (Platform.OS === 'android' && Constants.executionEnvironment !== 'storeClient') {
+    Notifications.setNotificationChannelAsync(ANDROID_CHANNEL, {
       name: '공고 알림',
       importance: AndroidImportance.HIGH,
-    });
+    }).catch(() => undefined);
   }
 }
 

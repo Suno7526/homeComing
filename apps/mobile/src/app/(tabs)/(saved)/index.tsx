@@ -24,7 +24,7 @@ export default function SavedScreen() {
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <Stack.Screen
         options={{
-          headerRight: () => <HeaderButton icon="calendar" label="일정 캘린더" fallback="일정" onPress={() => router.push('/calendar')} />,
+          headerRight: () => <HeaderButton pill icon="calendar" label="일정 보기" onPress={() => router.push('/calendar')} />,
         }}
       />
       <View style={styles.modes}>

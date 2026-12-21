@@ -26,17 +26,19 @@ import {
   type StepId,
 } from '@homecoming/shared';
 import Constants from 'expo-constants';
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { recoConfig, urbanWorkerIncome } from '@homecoming/reco';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
+import { APPEARANCE_OPTIONS, setAppearance, useAppearanceMode } from '@/data/appearance';
 import { COLD_START_EVENTS, setPersonalize, useBehavior, usePersonalize } from '@/data/behavior';
 import { clearDismissed, useCollections } from '@/data/collections';
 import { deleteMyData, useProfile } from '@/data/profile';
 import { PUSH_SUPPORTED, usePush } from '@/data/push';
-import { AppText, Button, PressableScale, useTokens } from '@/ui';
+import { AppText, Button, Chip, PressableScale, useTokens } from '@/ui';
 
 const SHORT_TITLE: Record<StepId, string> = {
   birth: '출생연도',
@@ -158,6 +160,8 @@ export default function Me() {
       )}
 
       <Personalize />
+
+      <ScreenMode />
 
       <View style={styles.section}>
         <AppText variant="title3" accessibilityRole="header">
@@ -303,6 +307,35 @@ function Personalize() {
   );
 }
 
+/** 화면 모드: 기기 설정을 따르거나 라이트·다크로 고정. 기기에만 저장 */
+function ScreenMode() {
+  const mode = useAppearanceMode();
+  return (
+    <View style={styles.section}>
+      <AppText variant="title3" accessibilityRole="header">
+        화면
+      </AppText>
+      <View style={styles.chips} accessibilityRole="radiogroup">
+        {APPEARANCE_OPTIONS.map((o) => (
+          <Chip
+            key={o.value}
+            label={o.label}
+            selected={mode === o.value}
+            onPress={() => {
+              if (mode === o.value) return;
+              void Haptics.selectionAsync();
+              void setAppearance(o.value);
+            }}
+          />
+        ))}
+      </View>
+      <AppText variant="footnote" tone="textSecondary">
+        {mode === 'system' ? '휴대폰의 라이트·다크 설정을 따라가요.' : `휴대폰 설정과 상관없이 늘 ${mode === 'dark' ? '다크' : '라이트'} 모드로 보여요.`}
+      </AppText>
+    </View>
+  );
+}
+
 function Row({ title, value, last, onPress }: { title: string; value: string | null; last: boolean; onPress: () => void }) {
   const { c } = useTokens();
   return (
@@ -338,6 +371,7 @@ const styles = StyleSheet.create({
   valueText: { flexShrink: 1, textAlign: 'right' },
   count: { flex: 1, textAlign: 'right' },
   grow: { flex: 1 },
+  chips: { flexDirection: 'row', gap: spacing.sm },
   empty: { padding: spacing['2xl'], borderRadius: radius.xl, borderCurve: 'continuous', gap: spacing.md },
   section: { gap: spacing.sm, marginTop: spacing.lg },
 });

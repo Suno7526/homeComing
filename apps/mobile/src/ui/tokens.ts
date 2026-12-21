@@ -13,6 +13,8 @@ import {
 import { useColorScheme, type TextStyle } from 'react-native';
 import { cubicBezier, useReducedMotion } from 'react-native-reanimated';
 
+import { useAppearanceMode } from '@/data/appearance';
+
 export type Palette = Record<ColorToken, string>;
 
 export interface Tokens {
@@ -23,7 +25,10 @@ export interface Tokens {
 }
 
 export function useTokens(): Tokens {
-  const scheme: ColorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const mode = useAppearanceMode();
+  const system = useColorScheme();
+  // 앱 안에서 고른 모드가 먼저, '기기 설정'이면 시스템을 따른다
+  const scheme: ColorScheme = mode === 'system' ? (system === 'dark' ? 'dark' : 'light') : mode;
   return { scheme, c: colors[scheme], reduceMotion: useReducedMotion() };
 }
 

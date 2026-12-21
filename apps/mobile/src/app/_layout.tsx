@@ -9,11 +9,13 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { BackHandler, Platform, ToastAndroid } from 'react-native';
 
+import { loadAppearance } from '@/data/appearance';
 import { setupNotifications, useNotificationRouting } from '@/data/push';
 import { setPretendardReady, useStackOptions, useTokens } from '@/ui';
 
 SplashScreen.preventAutoHideAsync();
 setupNotifications();
+void loadAppearance();
 
 const FONTS = {
   [fontFamily.regular]: require('../../assets/fonts/Pretendard-Regular.otf'),
