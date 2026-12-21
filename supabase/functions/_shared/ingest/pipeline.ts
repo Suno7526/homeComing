@@ -16,13 +16,13 @@ import type { ApiClient } from './client.ts';
 import { contentHash } from './hash.ts';
 import { lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhBlocks, type LhListItem } from './lh.ts';
 import { mergeNotices } from './merge.ts';
-import { parseDate } from './parse.ts';
+import { kstEnd, kstStart, parseDate } from './parse.ts';
 import { GH_BOARDS, normalizeGh, parseGhDetail, parseGhList, pickGhForDetail, type GhBoard, type GhDetail, type GhListItem } from './gh.ts';
 import { normalizeMyhome, parseMyhomeResponse, type MyhomeItem } from './myhome.ts';
 import { isShRecruit, normalizeSh, parseShDetail, parseShList, pickShForDetail, SH_LIST_FORM, type ShDetail, type ShListItem } from './sh.ts';
 import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
 import { normalizeElyes, parseElyesList, type ElyesItem } from './elyes.ts';
-import { LOCORP_BOARDS, LOCORP_IDS, locorpKey, normalizeLocorpAll, parseLocorpDetail, parseLocorpHtml, parseLocorpJson, pickLocorpForDetail, type LocorpDetail, type LocorpItem } from './locorp.ts';
+import { LOCORP_BOARDS, LOCORP_IDS, locorpKey, normalizeLocorpAll, parseLocorpDetail, parseLocorpPeriod, parseLocorpHtml, parseLocorpJson, pickLocorpForDetail, type LocorpDetail, type LocorpItem } from './locorp.ts';
 import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
 export interface IngestStore {
@@ -39,6 +39,10 @@ export interface IngestStore {
   setEligibility?(input: EligibilityWrite): Promise<Result<string>>;
   /** 공고문 PDF를 아직 읽지 않은 GH 공고 (ingest_gh_pdf_candidates) */
   ghPdfCandidates?(limit: number): Promise<Result<PdfCandidate[]>>;
+  /** 접수 일정이 없고 공고문 PDF를 아직 안 읽은 지방공사 공고 (ingest_locorp_pdf_candidates) */
+  locorpPdfCandidates?(limit: number): Promise<Result<PdfCandidate[]>>;
+  /** 공고문 PDF에서 읽은 접수 기간 저장 (ingest_set_locorp_period). 이후 목록만 읽은 회차가 덮지 않도록 providers에 locorp_pdf를 붙인다 */
+  setLocorpPeriod?(input: { source_notice_id: string; starts_at: string; ends_at: string | null }): Promise<Result<string>>;
 }
 
 export interface EligibilityWrite {
@@ -473,7 +477,7 @@ export async function runIngest(
         fail({ ...res.error, message: `${locorpKey(item)}: ${res.error.message}` });
         continue;
       }
-      locorpDetails.set(locorpKey(item), parseLocorpDetail(res.value));
+      locorpDetails.set(locorpKey(item), parseLocorpDetail(res.value, item.board, item.posted));
       stats.locorp_detailed += 1;
     }
   }
@@ -630,6 +634,8 @@ export interface PdfStats {
   candidates: number;
   read: number;
   failed: number;
+  /** 지방공사: 접수 기간을 찾은 수 */
+  periods?: number;
   errors: IngestError[];
 }
 
@@ -677,6 +683,70 @@ export async function runGhPdf(board: ApiClient, store: IngestStore, log: Logger
     else {
       stats.failed += 1;
       fail({ ...r.error, message: `gh-pdf ${c.source_notice_id}: ${r.error.message}` });
+    }
+  }
+  return stats;
+}
+
+/**
+ * 지방공사(울산·대전) 공고문 PDF → 접수 기간 (+ 자격 조건). ingest-pdf가 GH 다음에 부른다.
+ * GH와 같이 받기 전에 실패로 먼저 적어 두고(7일 동안 다시 받지 않음), PDF와 글자는 저장하지 않는다.
+ */
+export async function runLocorpPdf(board: ApiClient, store: IngestStore, log: Logger, opts: PdfOptions): Promise<PdfStats> {
+  const stats: PdfStats = { candidates: 0, read: 0, failed: 0, periods: 0, errors: [] };
+  const fail = (e: IngestError) => {
+    if (stats.errors.length < MAX_ERRORS) stats.errors.push(e);
+    log({ level: 'warn', event: 'ingest_error', code: e.code, source: e.source, message: e.message });
+  };
+  if (!store.locorpPdfCandidates || !store.setEligibility || !store.setLocorpPeriod) return stats;
+  const clock = opts.clock ?? Date.now;
+  const cands = await store.locorpPdfCandidates(opts.limit ?? 1);
+  if (!cands.ok) {
+    fail(cands.error);
+    return stats;
+  }
+  stats.candidates = cands.value.length;
+  for (const c of cands.value) {
+    if (opts.deadline !== undefined && clock() > opts.deadline) break;
+    const id = c.source_notice_id;
+    const mark = await store.setEligibility({ source: 'locorp', source_notice_id: id, rows: [], pdf: { url: c.file_url, ok: false } });
+    if (!mark.ok) {
+      fail({ ...mark.error, message: `locorp-pdf ${id}: ${mark.error.message}` });
+      continue;
+    }
+    const bytes = await board.getBytes(c.file_url);
+    if (!bytes.ok) {
+      stats.failed += 1;
+      fail({ ...bytes.error, message: `locorp-pdf ${id}: ${bytes.error.message}` });
+      continue;
+    }
+    let text = '';
+    try {
+      text = await opts.pdfText(bytes.value);
+    } catch (e) {
+      log({ level: 'warn', event: 'pdf_parse_failed', notice: id, message: e instanceof Error ? e.message : String(e) });
+    }
+    if (text.replace(/\s/g, '').length < MIN_PDF_TEXT) {
+      stats.failed += 1;
+      continue;
+    }
+    // 후보는 최근 60일 공고라서 오늘 근처 날짜만 접수 기간으로 본다
+    const range = parseLocorpPeriod(text, new Date(clock() + 9 * 3_600_000).toISOString().slice(0, 10));
+    if (range?.start) {
+      const r = await store.setLocorpPeriod({
+        source_notice_id: id,
+        starts_at: kstStart(range.start.date, range.start.time)!,
+        ends_at: range.end ? kstEnd(range.end.date, range.end.time) : null,
+      });
+      if (r.ok) stats.periods! += 1;
+      else fail({ ...r.error, message: `locorp-pdf ${id}: ${r.error.message}` });
+    }
+    const rows = extractEligibility({ title: c.title, houseType: c.house_type, text, source: 'pdf', sourceRef: c.file_name });
+    const r = await store.setEligibility({ source: 'locorp', source_notice_id: id, rows, pdf: { url: c.file_url, ok: true } });
+    if (r.ok) stats.read += 1;
+    else {
+      stats.failed += 1;
+      fail({ ...r.error, message: `locorp-pdf ${id}: ${r.error.message}` });
     }
   }
   return stats;

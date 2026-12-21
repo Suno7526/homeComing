@@ -1,12 +1,14 @@
 // 광역 지방공사 임대 공고 게시판 어댑터 (대구·울산·대전·경북·경남·충남). 근거: docs/coverage-audit.md "지방공사 임대 공고 점검".
-// 목록 1~몇 쪽의 제목·게시일·원문 링크를 읽는다. 본문에 접수 기간을 적는 곳(대구·경북·경남)은 상세 페이지를 회차당 몇 건씩 읽어
-// 접수 기간만 뽑는다 (본문은 저장하지 않는다). 울산·대전·충남은 기간이 첨부 공고문에만 있어 일정은 원문 확인(tbd). 첨부는 내려받지 않는다.
+// 목록 1~몇 쪽의 제목·게시일·원문 링크를 읽는다. 상세 페이지를 회차당 몇 건씩 읽어 본문의 접수 기간(대구·경북·경남)이나
+// 첨부 공고문 링크(울산·대전)를 얻는다. 울산·대전 공고문 PDF는 ingest-pdf가 한 건씩 받아 접수 기간을 읽는다 (runLocorpPdf).
+// 본문·PDF 글자는 저장하지 않는다. 충남은 첨부 링크가 세션에 묶여 있어(직접 요청 시 '잘못된 접근') 일정은 원문 확인(tbd).
 // robots.txt (2026-12-20 확인): 대구·울산 Allow: /, 대전·경북·경남·충남은 robots.txt 없음. 게시판 경로를 막는 곳은 넣지 않았다.
 // 부산도시공사는 robots.txt는 허용이지만 식별 User-Agent에 403을 돌려줘서 넣지 않았다 (우회하지 않는다).
 import { cleanText, inferSchedule, kstEnd, kstStart, parseDate } from './parse.ts';
 import { htmlText, parseSocoRange, type SocoRange } from './soco.ts';
 import type { EndpointName } from './client.ts';
-import type { NoticePayload } from './types.ts';
+import { fileKind } from './gh.ts';
+import type { FilePayload, NoticePayload } from './types.ts';
 
 export type LocorpId = 'daegu' | 'ulsan' | 'daejeon' | 'gyeongbuk' | 'gyeongnam' | 'chungnam';
 
@@ -27,9 +29,13 @@ interface LocorpBoard {
   viewUrl: (id: string) => string;
   /** 제목에서 찾을 시·군 (도 단위 공사만) */
   sigungu?: readonly string[];
-  /** 본문에 접수 기간이 있는 게시판만: 상세 페이지 요청 */
+  /** 상세 페이지 요청 (본문에 접수 기간이 있거나 첨부 공고문을 받을 수 있는 게시판만) */
   detail?: { endpoint: EndpointName; params: (id: string) => Record<string, string> };
+  /** 상세 HTML에서 첨부 링크 (공고문 PDF를 ingest-pdf가 읽는다) */
+  files?: (html: string) => FilePayload[];
 }
+
+const fileOf = (name: string, url: string): FilePayload => ({ kind: fileKind(name), name: cleanText(name), url });
 
 const GB_BBS = '4c9b3e75-2935-4bcd-96be-62fb07903949';
 const GN_BBS = 'B491A490314446318099F9D828047900';
@@ -57,6 +63,13 @@ export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
     pages: 1,
     rowId: /dataId=(\d+)/,
     isRent: () => true,
+    detail: { endpoint: 'locorp_ulsan_detail', params: (id) => ({ mId: '001001004000000000', bbsId: 'BBS_0000000000000004', dataId: id }) },
+    // <a onclick="HHBbs.DownFile('/umca', 'BBS_…','FILE_…','0');"> … 이름.pdf&nbsp; (378.6KByte)</a> → /umca/bbs/FileDown.do
+    files: (html) =>
+      [...html.matchAll(/DownFile\('\/umca',\s*'([A-Z0-9_]+)',\s*'([A-Z0-9_]+)',\s*'(\d+)'\);?"?[^>]*>([\s\S]*?)<\/a>/g)].map((m) => fileOf(
+        htmlText(m[4]!.replace(/<img[^>]*>/g, '')).replace(/\s*\([\d.]+\s*[KMG]?Byte\)\s*$/i, ''),
+        `https://www.umca.co.kr/umca/bbs/FileDown.do?bbsId=${m[1]}&atchFileId=${encodeURIComponent(m[2]!)}&fileSn=${m[3]}`,
+      )),
     viewUrl: (id) => `https://www.umca.co.kr/umca/bbs/view.do?mId=001001004000000000&bbsId=BBS_0000000000000004&dataId=${encodeURIComponent(id)}`,
   },
   daejeon: {
@@ -67,6 +80,12 @@ export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
     params: (page) => ({ mId: '43', page: String(page) }),
     pages: 1,
     rowId: /brdIdx=(\d+)/,
+    detail: { endpoint: 'locorp_daejeon_detail', params: (id) => ({ mId: '43', brdIdx: id }) },
+    // <a href="download.do?mId=43&brdIdx=24819&fidx=1&itId=file" class="fn_filedown">이름.pdf</a>
+    files: (html) =>
+      [...html.matchAll(/href="(download\.do\?[^"]*brdIdx=\d+[^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) =>
+        fileOf(htmlText(m[2]), `https://www.dcco.kr/web/board/${m[1]!.replace(/&amp;/g, '&')}`),
+      ),
     // "[모집공고][주택임대]"만. [공고결과]·분류 없는 매입 공고는 뺀다
     isRent: (row) => /\[모집공고\]\s*\[주택임대\]/.test(row),
     viewUrl: (id) => `https://www.dcco.kr/web/board/view.do?mId=43&brdIdx=${encodeURIComponent(id)}`,
@@ -185,28 +204,49 @@ export function isLocorpRecruit(title: string): boolean {
   return !/결과|발표|당첨|명단|선정|순번|추첨|상가|임차인|입찰|사업자|용지|종료|마감|공지|외국인/.test(title);
 }
 
-/** 상세에서 뽑은 접수 기간. 못 찾으면 null (그래도 '읽었다'로 기록해 다시 요청하지 않는다) */
-export type LocorpDetail = SocoRange | null;
+/** 상세에서 얻은 것: 본문의 접수 기간(없으면 null)과 첨부 링크. 상세를 읽은 글은 '읽었다'로 기록해 다시 요청하지 않는다 */
+export interface LocorpDetail {
+  range: SocoRange | null;
+  files: FilePayload[];
+}
 
-const PERIOD_LABEL = /(인터넷\s*접수|현장\s*접수|방문\s*접수|우편\s*접수|신청\s*접수|접수\s*기간|신청\s*기간|모집\s*기간|청약\s*접수|접수\s*일시)/g;
+const PERIOD_LABEL = /(서류\s*접수|인터넷\s*접수|현장\s*접수|방문\s*접수|우편\s*접수|신청\s*접수|접수\s*기간|신청\s*기간|모집\s*기간|청약\s*접수|접수\s*일시)/g;
 const DATE_START = /[‘'’]?\s*(?:\d{4}|\d{2})\.\s*\d{1,2}\.\s*\d{1,2}/g;
 
 /**
- * 상세 본문에서 접수 기간: 라벨(신청접수·접수기간·인터넷접수…) 뒤 400자 안에서 처음 나오는 "시작 ~ 끝" 날짜 쌍.
+ * 상세 본문이나 공고문 PDF 글자에서 접수 기간: 라벨(신청접수·접수기간·인터넷접수…) 뒤 400자 안에서 처음 나오는 "시작 ~ 끝" 날짜 쌍.
  * 대구 "인터넷접수 : 2026. 12. 16.(수) 10:00 ~ 12. 22.(화) 17:00", 경북 "신청접수 : 2026. 10.07(수 ) ~ 10.08( 목 )",
  * 경남 일정표 "신청접수 … ‘26.11.16.( 월 ) ~ ’26.11.18.( 수 )" (앞의 공고 게시일처럼 끝이 없는 날짜는 건너뛴다).
  */
-export function parseLocorpDetail(html: string): LocorpDetail {
-  const text = htmlText(html);
+const DAY_MS = 86_400_000;
+const dayNum = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
+
+/** 접수 기간으로 볼 만한지: 120일 이하, 기준일(게시일·오늘)에서 200일 안 ("1987.12.04 ~ 2007.12.03 출생자" 같은 나이 기준 날짜를 거른다) */
+function plausible(r: SocoRange, near: string | null): boolean {
+  if (!r.start || !r.end) return false;
+  const span = dayNum(r.end.date) - dayNum(r.start.date);
+  if (span < 0 || span > 120) return false;
+  return !near || Math.abs(dayNum(r.start.date) - dayNum(near)) <= 200;
+}
+
+/** near: 게시일이나 오늘(YYYY-MM-DD). 주면 그 근처 날짜만 접수 기간으로 본다 */
+export function parseLocorpPeriod(raw: string, near: string | null = null): SocoRange | null {
+  // "2026. 12. 09(수). ~ 2026. 12. 11.(금)": 요일 뒤의 점을 뗀다
+  const text = raw.replace(/(\([^)]{1,4}\))\s*\./g, '$1');
   for (const label of text.matchAll(PERIOD_LABEL)) {
     const from = (label.index ?? 0) + label[0].length;
     const window = text.slice(from, from + 400);
     for (const d of window.matchAll(DATE_START)) {
       const r = parseSocoRange(window.slice(d.index));
-      if (r?.start && r.end) return r;
+      if (r && plausible(r, near)) return r;
     }
   }
   return null;
+}
+
+/** 상세 HTML: 본문의 접수 기간 + (울산·대전) 첨부 링크 */
+export function parseLocorpDetail(html: string, board: LocorpId, posted: string | null = null): LocorpDetail {
+  return { range: parseLocorpPeriod(htmlText(html), posted), files: LOCORP_BOARDS[board].files?.(html) ?? [] };
 }
 
 export const locorpKey = (item: Pick<LocorpItem, 'board' | 'id'>) => `${item.board}-${item.id}`;
@@ -248,7 +288,7 @@ export function locorpSigungu(item: LocorpItem): string | null {
 export function normalizeLocorp(item: LocorpItem, detail?: LocorpDetail): NoticePayload {
   const cfg = LOCORP_BOARDS[item.board];
   const sigungu = locorpSigungu(item);
-  const range = detail ?? null;
+  const range = detail?.range ?? null;
   const schedule = inferSchedule(item.title, !!range);
   return {
     source: 'locorp',
@@ -306,7 +346,7 @@ export function normalizeLocorp(item: LocorpItem, detail?: LocorpDetail): Notice
           },
         ]
       : [],
-    files: [],
+    files: detail?.files ?? [],
   };
 }
 

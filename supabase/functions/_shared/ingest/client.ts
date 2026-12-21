@@ -36,6 +36,8 @@ export const ENDPOINTS = {
   locorp_chungnam_list: 'https://www.cndc.kr/bbs/list.do',
   /** 본문에 접수 기간을 적는 곳만 상세를 읽는다 */
   locorp_daegu_detail: 'https://www.dudc.or.kr/ko/page.do',
+  locorp_ulsan_detail: 'https://www.umca.co.kr/umca/bbs/view.do',
+  locorp_daejeon_detail: 'https://www.dcco.kr/web/board/view.do',
   locorp_gyeongbuk_detail: 'https://www.gbdc.co.kr/boardview/boardview.do',
   locorp_gyeongnam_detail: 'https://www.gndc.co.kr/boardview/boardview.do',
 } as const;
@@ -69,6 +71,8 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   locorp_gyeongnam_list: null,
   locorp_chungnam_list: null,
   locorp_daegu_detail: null,
+  locorp_ulsan_detail: null,
+  locorp_daejeon_detail: null,
   locorp_gyeongbuk_detail: null,
   locorp_gyeongnam_detail: null,
 };
@@ -104,8 +108,11 @@ export interface ApiClient {
   calls(): number;
 }
 
-/** 첨부를 받아도 되는 호스트 (robots.txt 확인: GH 첨부 CDN은 Allow: /*). 저장된 주소를 그대로 따라가지 않도록 목록으로 막는다 */
-export const BYTE_HOSTS: ReadonlySet<string> = new Set(['apply-cdn.gh.or.kr']);
+/**
+ * 첨부를 받아도 되는 호스트. 저장된 주소를 그대로 따라가지 않도록 목록으로 막는다.
+ * robots.txt 확인(2026-12-20): GH 첨부 CDN Allow: /*, 울산도시공사 Allow: /, 대전도시공사 robots.txt 없음
+ */
+export const BYTE_HOSTS: ReadonlySet<string> = new Set(['apply-cdn.gh.or.kr', 'www.umca.co.kr', 'www.dcco.kr']);
 export const MAX_FILE_BYTES = 15_000_000;
 
 /** 키 오류 등은 XML로 온다: <returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg> */

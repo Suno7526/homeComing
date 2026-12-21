@@ -186,9 +186,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/client.ts": {
-    "mtime": 1797777186.1853447,
-    "seen": 1797777535.3738296,
-    "ast_hash": "8c4ab2f5e52e84fdc77b5feb2d01aea3",
+    "mtime": 1797778112.5255756,
+    "seen": 1797813878.9268918,
+    "ast_hash": "39e2f398a98450ca525091aa68b0602c",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/hash.ts": {
@@ -252,15 +252,15 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/pipeline.test.ts": {
-    "mtime": 1797777259.0725508,
-    "seen": 1797777535.37697,
-    "ast_hash": "68eedee99fc8315c23ae3c8d8aa592d5",
+    "mtime": 1797813720.352744,
+    "seen": 1797813878.929656,
+    "ast_hash": "af30c26f3a60ce938ca9e38860ac3c2a",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/pipeline.ts": {
-    "mtime": 1797777186.188861,
-    "seen": 1797777535.3769722,
-    "ast_hash": "5c266228d362909628f416253f4a85b3",
+    "mtime": 1797813704.856346,
+    "seen": 1797813878.9296594,
+    "ast_hash": "784b29e1e0900460cae2df9e20c40c8a",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/testing.ts": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/types.ts": {
-    "mtime": 1797777186.186347,
-    "seen": 1797777535.3782701,
-    "ast_hash": "636250efe279acd80da996548a1f4bf0",
+    "mtime": 1797778112.527084,
+    "seen": 1797813878.931114,
+    "ast_hash": "e2ea41d581cbc6f4e8d5c3dca8151138",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/jest.config.js": {
@@ -288,8 +288,8 @@
     "semantic_hash": ""
   },
   "supabase/functions/ingest/index.ts": {
-    "mtime": 1797777186.188861,
-    "seen": 1797777535.3800206,
+    "mtime": 1797777557.040233,
+    "seen": 1797813878.9334416,
     "ast_hash": "96d74a5a3f00731f9778e1f2abf71b8b",
     "semantic_hash": ""
   },
@@ -354,15 +354,15 @@
     "semantic_hash": ""
   },
   "docs/ingest.md": {
-    "mtime": 1797777522.3987255,
-    "seen": 1797777535.3855827,
-    "ast_hash": "0a3c7cf23e2f593c03e28f07c6b8027c",
+    "mtime": 1797813837.09002,
+    "seen": 1797813878.9371715,
+    "ast_hash": "3ea0aa6b6b15dd0232a284c0d9588da6",
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1797777522.4015172,
-    "seen": 1797777535.3855865,
-    "ast_hash": "380976e22eea1f052e363dc20ed287a3",
+    "mtime": 1797813844.2319827,
+    "seen": 1797813878.9371748,
+    "ast_hash": "a4990f97509b7100ca662f8c21d8e658",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/ingest-pdf/index.ts": {
-    "mtime": 1797694305.529933,
-    "seen": 1797694467.5748994,
-    "ast_hash": "ab4b65fee78efe2ca38a326591132ac3",
+    "mtime": 1797778200.4219506,
+    "seen": 1797813878.9334366,
+    "ast_hash": "bf060356bb4836c1aee37979f23723f6",
     "semantic_hash": ""
   },
   ".claude/launch.json": {
@@ -1572,15 +1572,15 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/locorp.test.ts": {
-    "mtime": 1797777429.6681325,
-    "seen": 1797777535.3756363,
-    "ast_hash": "eaba8037eddbfcbfad384095a031ae1b",
+    "mtime": 1797813704.8573465,
+    "seen": 1797813878.9287007,
+    "ast_hash": "b40b54bb35c1fae622acc5f0f7dac8a5",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/locorp.ts": {
-    "mtime": 1797777429.6656857,
-    "seen": 1797777535.3756418,
-    "ast_hash": "9a53e249e17a5653c8e5b1d6f339293e",
+    "mtime": 1797813704.855345,
+    "seen": 1797813878.9287057,
+    "ast_hash": "a6892919cc48fff8c5fe10453a5198bb",
     "semantic_hash": ""
   },
   "fixtures/locorp-chungnam.html": {
@@ -1608,21 +1608,33 @@
     "semantic_hash": ""
   },
   "fixtures/locorp-daegu-detail.html": {
-    "mtime": 1797777207.7773793,
-    "seen": 1797777535.391063,
-    "ast_hash": "cb0abaa9c764b02da1f9fc566adc0c12",
+    "mtime": 1797777557.0016136,
+    "seen": 1797813878.9437947,
+    "ast_hash": "2a11381db989919ddf0fc01be2948e2f",
     "semantic_hash": ""
   },
   "fixtures/locorp-gyeongbuk-detail.html": {
-    "mtime": 1797777207.780882,
-    "seen": 1797777535.39107,
-    "ast_hash": "85a3e3aaa433aaa1060cdcbe57891236",
+    "mtime": 1797777557.0046263,
+    "seen": 1797813878.9441888,
+    "ast_hash": "ce08c787578c57c1f73d114e93e65762",
     "semantic_hash": ""
   },
   "fixtures/locorp-gyeongnam-detail.html": {
-    "mtime": 1797777244.8259366,
-    "seen": 1797777535.3910728,
-    "ast_hash": "327f79e052885def1b6ea26d64f686b2",
+    "mtime": 1797777557.006199,
+    "seen": 1797813878.9441912,
+    "ast_hash": "7f495635eabb983fb62251f42c81b517",
+    "semantic_hash": ""
+  },
+  "fixtures/locorp-daejeon-detail.html": {
+    "mtime": 1797778134.4703085,
+    "seen": 1797813878.943983,
+    "ast_hash": "da1cc2eda3716c28e9207e47f7d87054",
+    "semantic_hash": ""
+  },
+  "fixtures/locorp-ulsan-detail.html": {
+    "mtime": 1797778128.7181573,
+    "seen": 1797813878.9441934,
+    "ast_hash": "483c3ee5ca15789e184e2bb13bfba50b",
     "semantic_hash": ""
   },
   "package-lock.json": {

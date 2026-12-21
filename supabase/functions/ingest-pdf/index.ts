@@ -1,11 +1,11 @@
-// GH 공고문 PDF → 자격 조건. pg_cron이 매시 40분에 POST로 부른다 (migrations/20261219000800_eligibility_groups.sql).
+// GH 공고문 PDF → 자격 조건, 지방공사(울산·대전) 공고문 PDF → 접수 기간·자격 조건. pg_cron이 매시 40분에 POST로 부른다 (migrations/20261219000800_eligibility_groups.sql).
 // PDF 글자 추출은 CPU를 많이 써서 수집 함수(ingest)와 나눴다. 한 번에 1건, 앞 16쪽만 읽는다.
-// 인증: Authorization: Bearer <service_role 키>. 요청 body(선택): limit(1~3)
-// PDF 파일과 글자는 저장하지 않는다. 받는 호스트는 apply-cdn.gh.or.kr만 (client.ts BYTE_HOSTS), 15MB 상한.
+// 인증: Authorization: Bearer <service_role 키>. 요청 body(선택): limit(GH 1~3), locorp_limit(지방공사 0~3, 기본 1)
+// PDF 파일과 글자는 저장하지 않는다. 받는 호스트는 client.ts BYTE_HOSTS(GH CDN·울산·대전 공사)만, 15MB 상한.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { extractText, getDocumentProxy } from 'npm:unpdf@3.1.0';
 import { intIn, safeEqual } from '../_shared/ingest/auth.ts';
-import { createApiClient, err, ok, runGhPdf, type IngestStore, type LogEvent, type PdfCandidate } from '../_shared/ingest/index.ts';
+import { createApiClient, err, ok, runGhPdf, runLocorpPdf, type IngestStore, type LogEvent, type PdfCandidate } from '../_shared/ingest/index.ts';
 
 /** 소득 문장은 실측 10건에서 늦어도 15쪽 안에 나왔다 */
 const MAX_PDF_PAGES = 16;
@@ -56,6 +56,14 @@ Deno.serve(async (req) => {
       const r = await db.rpc('ingest_gh_pdf_candidates', { p_limit: limit });
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok((r.data ?? []) as PdfCandidate[]);
     },
+    async locorpPdfCandidates(limit) {
+      const r = await db.rpc('ingest_locorp_pdf_candidates', { p_limit: limit });
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok((r.data ?? []) as PdfCandidate[]);
+    },
+    async setLocorpPeriod(input) {
+      const r = await db.rpc('ingest_set_locorp_period', { p: input });
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
+    },
   };
 
   const startedAt = Date.now();
@@ -68,9 +76,12 @@ Deno.serve(async (req) => {
     userAgent: 'jibalim-ingest/0.1 (public housing notice alerts; low frequency; honors robots.txt)',
   });
   try {
-    const stats = await runGhPdf(board, store, log, { pdfText, limit: intIn(body.limit, 1, 3, 1), deadline: startedAt + 100_000 });
+    const deadline = startedAt + 100_000;
+    const stats = await runGhPdf(board, store, log, { pdfText, limit: intIn(body.limit, 1, 3, 1), deadline });
     log({ level: stats.errors.length ? 'warn' : 'info', event: 'pdf_done', ...stats, errors: stats.errors.length });
-    return json(200, stats);
+    const locorp = await runLocorpPdf(board, store, log, { pdfText, limit: intIn(body.locorp_limit, 0, 3, 1), deadline });
+    log({ level: locorp.errors.length ? 'warn' : 'info', event: 'locorp_pdf_done', ...locorp, errors: locorp.errors.length });
+    return json(200, { ...stats, locorp });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log({ level: 'error', event: 'pdf_crashed', message });

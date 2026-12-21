@@ -1,5 +1,5 @@
 import type { ApiClient, EndpointName } from './client.ts';
-import { lhWindow, myhomeWindow, pickForDetail, runGhPdf, runIngest, type EligibilityWrite, type IngestStore, type PdfCandidate } from './pipeline.ts';
+import { lhWindow, myhomeWindow, pickForDetail, runGhPdf, runIngest, runLocorpPdf, type EligibilityWrite, type IngestStore, type PdfCandidate } from './pipeline.ts';
 import type { LhListItem } from './lh.ts';
 import { loadFixture, loadTextFixture } from './testing.ts';
 import { err, ok, type LogEvent, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
@@ -33,6 +33,8 @@ const ghHtml: Record<string, string> = {
   locorp_daejeon_list: loadTextFixture('locorp-daejeon.html'),
   locorp_chungnam_list: loadTextFixture('locorp-chungnam.html'),
   locorp_daegu_detail: loadTextFixture('locorp-daegu-detail.html'),
+  locorp_ulsan_detail: loadTextFixture('locorp-ulsan-detail.html'),
+  locorp_daejeon_detail: loadTextFixture('locorp-daejeon-detail.html'),
   locorp_gyeongbuk_detail: loadTextFixture('locorp-gyeongbuk-detail.html'),
   locorp_gyeongnam_detail: loadTextFixture('locorp-gyeongnam-detail.html'),
 };
@@ -245,12 +247,16 @@ describe('청약홈·청년안심주택 단계', () => {
     ]);
     expect(stats.locorp_items).toBe(23);
     expect(store.saved.filter((n) => n.source === 'locorp')).toHaveLength(23);
-    // 상세는 대구·경북·경남의 최근 모집 글 6건만 (기본 상한), 읽은 글은 접수 회차가 생긴다
+    // 상세는 충남을 뺀 게시판의 최근 모집 글 6건만 (기본 상한): 대전 12.17, 울산·대구 12.4 …
     expect(stats.locorp_detailed).toBe(6);
-    expect(board.log.filter((c) => /^locorp_.*_detail$/.test(c.endpoint))).toHaveLength(6);
+    const detailCalls = board.log.filter((c) => /^locorp_.*_detail$/.test(c.endpoint)).map((c) => c.endpoint);
+    expect(detailCalls).toHaveLength(6);
+    expect(detailCalls).not.toContain('locorp_chungnam_detail');
     const detailed = store.saved.filter((n) => n.providers.includes('locorp_detail'));
     expect(detailed).toHaveLength(6);
-    expect(detailed.every((n) => n.rounds.length === 1 && n.schedule_kind === 'fixed')).toBe(true);
+    // 본문에 기간이 있는 대구는 접수 회차, 울산·대전은 첨부 공고문 링크 (PDF는 ingest-pdf가 읽는다)
+    expect(detailed.filter((n) => n.source_notice_id.startsWith('daegu-')).every((n) => n.rounds.length === 1 && n.schedule_kind === 'fixed')).toBe(true);
+    expect(detailed.filter((n) => /^(ulsan|daejeon)-/.test(n.source_notice_id)).every((n) => n.rounds.length === 0 && n.files.some((f) => f.kind === 'pdf'))).toBe(true);
     // 도시형·오피스텔 분양은 빠진다
     expect(store.saved.filter((n) => n.source === 'applyhome').every((n) => n.category === 'rent')).toBe(true);
   });
@@ -424,6 +430,37 @@ describe('자격 조건', () => {
     const stats = await runGhPdf(fakeClient(), store, () => {}, { pdfText: async () => { throw new Error('bad pdf'); } });
     expect(stats.failed).toBe(1);
     expect(store.writes.map((w) => w.pdf)).toEqual([{ url: 'https://apply-cdn.gh.or.kr/ok', ok: false }]);
+  });
+
+  it('지방공사 공고문 PDF: 접수 기간을 회차로 저장하고 자격 조건도 읽는다. 기간이 없으면 회차는 건너뛴다', async () => {
+    const periods: Array<{ source_notice_id: string; starts_at: string; ends_at: string | null }> = [];
+    const base = eligibilityStore();
+    const store = {
+      ...base,
+      async locorpPdfCandidates(limit: number): Promise<Result<PdfCandidate[]>> {
+        return ok([cand('daejeon-24819', 'https://www.dcco.kr/web/board/download.do?ok'), cand('ulsan-4645', 'https://www.umca.co.kr/umca/bbs/FileDown.do?noperiod')].slice(0, limit));
+      },
+      async setLocorpPeriod(input: { source_notice_id: string; starts_at: string; ends_at: string | null }): Promise<Result<string>> {
+        periods.push(input);
+        return ok('set');
+      },
+    };
+    const stats = await runLocorpPdf(fakeClient(), store, () => {}, {
+      limit: 2,
+      // 접수 기간은 오늘 근처만 본다 → 시계를 고정
+      clock: () => Date.parse('2026-12-20T00:00:00Z'),
+      pdfText: async (bytes) => (new TextDecoder().decode(bytes).endsWith('?ok') ? `${pdfText} ■ 공급일정 신청 접수 2026. 12. 21.(월) ~ 2026. 12. 24.(목)` : pdfText),
+    });
+    expect(stats).toMatchObject({ candidates: 2, read: 2, failed: 0, periods: 1 });
+    expect(periods).toEqual([{ source_notice_id: 'daejeon-24819', starts_at: '2026-12-21T00:00:00+09:00', ends_at: '2026-12-24T23:59:59+09:00' }]);
+    expect(base.writes.map((w) => [w.source, w.source_notice_id, w.pdf?.ok])).toEqual([
+      ['locorp', 'daejeon-24819', false],
+      ['locorp', 'daejeon-24819', true],
+      ['locorp', 'ulsan-4645', false],
+      ['locorp', 'ulsan-4645', true],
+    ]);
+    const none = await runLocorpPdf(fakeClient(), eligibilityStore(), () => {}, { pdfText: async () => pdfText });
+    expect(none.candidates).toBe(0);
   });
 
   it('마감 시각이 지나면 건너뛰고, 저장소에 PDF 함수가 없으면 아무것도 안 한다', async () => {
