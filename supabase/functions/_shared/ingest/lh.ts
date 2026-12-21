@@ -238,6 +238,116 @@ function toUnits(blocks: LhBlocks, houseTypes: HouseTypePayload[]): UnitPayload[
   });
 }
 
+// 매입임대·집주인임대 공급정보는 단지가 아니라 공급 지역 줄이다 (2026-12-21 로컬 저장 원본 실측).
+// SGG_NM "경기도 고양시 덕양구" · DNG_HS_ADR "경남 창원시(마산)"·"동두천시 보산동" · ADR/SBD_LGO_ADR 전체 주소 ·
+// SBD_LGO_NM "매입다가구(대구달서구)". 첨부 주택목록(lhFile.do)은 robots.txt 금지라 읽지 않는다.
+const SIDO_HEAD =
+  /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|충청북|충청남|전라북|전라남|경상북|경상남)(특별자치시|특별자치도|특별시|광역시|도)?\s*/;
+
+// 서울 본부는 "종로관철동(…)"처럼 구 이름을 줄여 쓴다
+const SEOUL_GU = ['종로', '중', '용산', '성동', '광진', '동대문', '중랑', '성북', '강북', '도봉', '노원', '은평', '서대문', '마포', '양천', '강서', '구로', '금천', '영등포', '동작', '관악', '서초', '강남', '송파', '강동'];
+
+/** "종로관철동" → "종로구" (서울 구 이름 + 동). 두 글자 이상 구 이름만, 긴 이름부터 */
+function seoulGu(s: string): string | null {
+  const gu = SEOUL_GU.filter((g) => g.length >= 2)
+    .sort((a, b) => b.length - a.length)
+    .find((g) => s.startsWith(g) && /^[가-힣]+동/.test(s.slice(g.length)));
+  return gu ? `${gu}구` : null;
+}
+
+/**
+ * 지역 글 하나 → 시군구 ("경남창원시" → "창원시", "고양시 덕양구" → "고양시 덕양구"). 시군구가 없으면 null.
+ * 괄호 밖에서 못 찾으면 괄호 안("청년매입임대(청주시 서원구)_공고", "매입다가구(대구달서구)")에서 찾는다.
+ * seoul이면 "종로관철동"처럼 줄인 구 이름도 읽는다.
+ */
+export function areaSigungu(text: unknown, seoul = false): string | null {
+  const s = cleanText(text);
+  if (!s) return null;
+  const outside = s.replace(/\([^)]*\)/g, ' ').trim();
+  const insides = [...s.matchAll(/\(([^)]+)\)/g)].map((m) => m[1] ?? '');
+  for (const part of [outside, ...insides]) {
+    const hit = sigunguIn(part) ?? (seoul ? seoulGu(part) : null);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function sigunguIn(text: string): string | null {
+  let s = text.trim();
+  const head = SIDO_HEAD.exec(s);
+  // "광주시"(경기)처럼 시도 이름으로 시작하는 시군구는 자르지 않는다
+  if (head && !/^[시군구]/.test(s.slice(head[0].length))) s = s.slice(head[0].length);
+  const tokens = s.split(/\s+/).filter(Boolean);
+  // "매입다가구"처럼 주택 종류 이름은 시군구가 아니다
+  const i = tokens.findIndex((t) => !/(매입|다가구|임대)/.test(t) && (/..(시|군|구)$/.test(t) || /^.(군|구)$/.test(t)));
+  if (i < 0) return null;
+  const first = tokens[i]!;
+  const next = tokens[i + 1];
+  return first.endsWith('시') && next && /구$/.test(next) ? `${first} ${next}` : first;
+}
+
+/** 공급 지역 줄들의 시군구 (처음 나온 순서, 중복 없이). 단지 공급정보(주택형 줄)는 빈 배열 */
+export function lhSupplyAreas(supply: LhBlocks | null): string[] {
+  const seen = new Set<string>();
+  for (const { row } of supplyRows(supply)) {
+    if (row.HTY_NNA !== undefined || row.HTY_NM !== undefined) continue;
+    const seoul = /^서울/.test(String(row.CNP_NM ?? row.SGG_NM ?? row.ADR ?? ''));
+    const area = [row.SGG_NM, row.ADR, row.SBD_LGO_ADR, row.DNG_HS_ADR, row.SBD_LGO_NM].map((t) => areaSigungu(t, seoul)).find(Boolean);
+    if (area) seen.add(area);
+  }
+  return [...seen];
+}
+
+// 시도 정식 이름 (DB에 들어 있는 이름과 같게). 2026 통합 "전남광주"는 "광주"·"전남"보다 먼저 본다
+const SIDO_FULL: Array<[RegExp, string]> = [
+  [/^(전남광주|광주전남)/, '전남광주통합특별시'],
+  [/^서울/, '서울특별시'],
+  [/^부산/, '부산광역시'],
+  [/^대구/, '대구광역시'],
+  [/^인천/, '인천광역시'],
+  [/^광주광역/, '광주광역시'],
+  [/^대전/, '대전광역시'],
+  [/^울산/, '울산광역시'],
+  [/^세종/, '세종특별자치시'],
+  [/^경기/, '경기도'],
+  [/^강원/, '강원특별자치도'],
+  [/^(충북|충청북)/, '충청북도'],
+  [/^(충남|충청남)/, '충청남도'],
+  [/^(전북|전라북)/, '전북특별자치도'],
+  [/^(전남|전라남)/, '전라남도'],
+  [/^(경북|경상북)/, '경상북도'],
+  [/^(경남|경상남)/, '경상남도'],
+  [/^제주/, '제주특별자치도'],
+];
+
+function sidoFull(text: unknown): string | null {
+  const s = cleanText(text);
+  return s ? (SIDO_FULL.find(([re]) => re.test(s))?.[1] ?? null) : null;
+}
+
+/**
+ * LH 목록의 시도(CNP_CD_NM)가 "전국"·"대전광역시 외"면 지역 필터에 안 걸린다 (2026-12-21 실측 12건).
+ * 공급 지역 줄의 시도 → 제목 머리 본부 이름("[서울지역본부]", "[대전충남]") → 제목 괄호 속 시도("(경기도 김포시)") →
+ * "외"를 뗀 첫 시도 순으로 고친다. 여러 시도에 걸친 공고는 첫 시도로 둔다.
+ */
+export function lhSido(listSido: unknown, title: string, supply: LhBlocks | null): string | null {
+  const given = cleanText(listSido);
+  if (given && given !== '전국' && !/\s외$/.test(given)) return given;
+  const fromSupply = supplyRows(supply)
+    .map(({ row }) => sidoFull(row.CNP_NM) ?? sidoFull(row.SGG_NM) ?? sidoFull(row.ADR) ?? sidoFull(row.SBD_LGO_ADR))
+    .find(Boolean);
+  const head = /^\s*(?:\[정정공고\]\s*)?\[([^\]]+)\]/.exec(title)?.[1];
+  const paren = [...title.matchAll(/\(([^)]+)\)/g)].map((m) => sidoFull(m[1])).find(Boolean);
+  return fromSupply ?? (head ? sidoFull(head) : null) ?? titleRegion(title).sido ?? paren ?? (given ? (sidoFull(given.replace(/\s외$/, '')) ?? given) : null);
+}
+
+/** 제목이 시도로 시작하면("경남 의령군 화정면 …", "부산수영구 …") 그 시도·시군구 */
+export function titleRegion(title: string): { sido: string | null; sigungu: string | null } {
+  const t = title.trim();
+  if (!SIDO_HEAD.test(t)) return { sido: null, sigungu: null };
+  return { sido: sidoFull(t), sigungu: sigunguIn(t.split(/\s+/).slice(0, 3).join(' ')) };
+}
+
 function common(values: Array<string | null>): string | null {
   const set = new Set(values);
   return set.size === 1 ? (values[0] ?? null) : null;
@@ -250,6 +360,9 @@ export function normalizeLh(item: LhListItem, detail: LhBlocks | null, supply: L
   const rounds = detail ? scheduleRounds(detail.dsSplScdl ?? []) : [];
   const title = cleanText(item.PAN_NM) ?? '';
   const schedule = inferSchedule(title, rounds.some((r) => r.kind === 'subscription'));
+  const unitSigungu = units.length ? common(units.map((u) => u.region_sigungu)) : null;
+  // 매입임대 단지 줄은 이름 없는 본부 주소 한 줄이라 시군구가 대개 비어 있다 → 공급 지역 줄로 채운다
+  const areas = unitSigungu ? [] : lhSupplyAreas(supply);
   const providers: Provider[] = ['lh_list'];
   if (detail) providers.push('lh_detail');
   if (supply) providers.push('lh_supply');
@@ -269,8 +382,9 @@ export function normalizeLh(item: LhListItem, detail: LhBlocks | null, supply: L
     announce_date: parseDate(item.PAN_NT_ST_DT) ?? parseDate(item.PAN_DT),
     schedule_kind: schedule.kind,
     early_close_possible: schedule.earlyClose,
-    region_sido: (units.length ? common(units.map((u) => u.region_sido)) : null) ?? cleanText(item.CNP_CD_NM),
-    region_sigungu: units.length ? common(units.map((u) => u.region_sigungu)) : null,
+    region_sido: (units.length ? common(units.map((u) => u.region_sido)) : null) ?? lhSido(item.CNP_CD_NM, title, supply),
+    region_sigungu: unitSigungu ?? (areas.length === 1 ? areas[0]! : null) ?? (areas.length === 0 ? titleRegion(title).sigungu : null),
+    ...(areas.length > 1 ? { region_areas: areas } : {}),
     detail_url: cleanText(item.DTL_URL),
     mobile_url: cleanText(item.DTL_URL_MOB),
     contact: cleanText(detail?.dsCtrtPlc?.[0]?.SIL_OFC_TLNO),

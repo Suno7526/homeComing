@@ -1,4 +1,4 @@
-import { lhCategory, lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhListItem, lhTypeName } from './lh.ts';
+import { areaSigungu, lhCategory, lhSido, titleRegion, lhDetailParams, lhSupplyAreas, normalizeLh, parseLhBlocks, parseLhList, type LhListItem, lhTypeName } from './lh.ts';
 import { loadFixture } from './testing.ts';
 
 const listJson = loadFixture('lh-list');
@@ -203,5 +203,86 @@ describe('분양 공급정보 금액 (칸 이름 줄 기준)', () => {
       dsList01Nm: [{ HTY_NNA: '주택형', LS_GMY: '임대보증금(원)', RFE: '월임대료(원)', NOW_HSH_CNT: '금회공급 세대수' }],
     });
     expect(n.house_types[0]).toMatchObject({ deposit: 20000000, monthly_rent: 100000, sale_price: null, supply_households: 5 });
+  });
+});
+
+describe('LH 시도 보정 ("전국"·"OO 외")', () => {
+  it('정상 시도는 그대로', () => expect(lhSido('경기도', '[경기북부] 청년 매입임대', null)).toBe('경기도'));
+  it('공급 지역 줄의 시도', () => {
+    expect(lhSido('전국', '모집공고', { dsList01: [{ CNP_NM: '경상남도', DNG_HS_ADR: '경남 진주시' }] })).toBe('경상남도');
+  });
+  it('제목 머리 본부 이름', () => {
+    expect(lhSido('전국', '[서울지역본부] 고령자 매입임대주택 예비입주자 모집공고', null)).toBe('서울특별시');
+    expect(lhSido('전국', '[정정공고][광주전남지역본부] 고령자 매입임대', null)).toBe('전남광주통합특별시');
+    expect(lhSido('대전광역시 외', '[대전충남] 2026년 12월 청년 매입임대주택', null)).toBe('대전광역시');
+  });
+  it('제목 괄호 속 시도, 없으면 "외"를 뗀다', () => {
+    expect(lhSido('전국', '장애인 자립특화형 주택 입주자 모집공고(경기도 김포시)', null)).toBe('경기도');
+    expect(lhSido('인천광역시 외', '일반 매입임대주택 입주자 모집 공고', null)).toBe('인천광역시');
+    expect(lhSido('전국', '전국 공고', null)).toBe('전국');
+  });
+  it('제목이 시도로 시작하면 시도·시군구', () => {
+    expect(titleRegion('경남 의령군 화정면 다자녀 매입임대주택 예비입주자 모집공고')).toEqual({ sido: '경상남도', sigungu: '의령군' });
+    expect(titleRegion('부산수영구 고령자형 매입임대주택 예비입주자 모집 공고')).toEqual({ sido: '부산광역시', sigungu: '수영구' });
+    expect(titleRegion('대구신서13,14, 경산삼주봉황1,2 국민임대주택')).toEqual({ sido: '대구광역시', sigungu: null });
+    expect(titleRegion('2026년 하반기 청년매입임대')).toEqual({ sido: null, sigungu: null });
+    expect(lhSido('전국', '경남 거창군 신원면 다자녀 매입임대주택', null)).toBe('경상남도');
+  });
+});
+
+describe('매입임대 공급 지역 (공급정보 지역 줄)', () => {
+  it('지역 글에서 시군구를 읽는다', () => {
+    expect(areaSigungu('경남 창원시(마산)')).toBe('창원시');
+    expect(areaSigungu('동두천시 보산동')).toBe('동두천시');
+    expect(areaSigungu('경기도 고양시 덕양구')).toBe('고양시 덕양구');
+    expect(areaSigungu('매입다가구(대구달서구)')).toBe('달서구');
+    expect(areaSigungu('매입다가구(경남창원시)')).toBe('창원시');
+    expect(areaSigungu('대구광역시 달서구 달구벌대로 1770(두류동) 308호')).toBe('달서구');
+    expect(areaSigungu('경기도 광주시 오포읍')).toBe('광주시');
+    expect(areaSigungu('광주시 퇴촌면')).toBe('광주시');
+    expect(areaSigungu('당진시(센트럴파크푸르지오)')).toBe('당진시');
+    expect(areaSigungu('청년매입임대(청주시 서원구)_20261215 공고')).toBe('청주시 서원구');
+    expect(areaSigungu('종로관철동(프라움스테이)', true)).toBe('종로구');
+    expect(areaSigungu('동대문답십리동(OO빌)', true)).toBe('동대문구');
+    expect(areaSigungu('종로관철동(프라움스테이)')).toBeNull();
+    expect(areaSigungu('해당없음')).toBeNull();
+  });
+
+  const blocks = (rows: Record<string, string>[], labels: Record<string, string>) => ({ dsList01: rows, dsList01Nm: [labels] });
+
+  it('지역 줄들의 시군구를 중복 없이 모은다', () => {
+    const supply = blocks(
+      [
+        { CNP_NM: '경상남도', DNG_HS_ADR: '경남 창원시(마산)', QUP_CNT: '10' },
+        { CNP_NM: '경상남도', DNG_HS_ADR: '경남 창원시(진해)', QUP_CNT: '21' },
+        { CNP_NM: '경상남도', DNG_HS_ADR: '경남 진주시', QUP_CNT: '60' },
+      ],
+      { CNP_NM: '지자체명', DNG_HS_ADR: '주택정보', QUP_CNT: '모집인원' },
+    );
+    expect(lhSupplyAreas(supply)).toEqual(['창원시', '진주시']);
+  });
+
+  it('주택형 줄(단지 공급정보)은 지역으로 보지 않는다', () => {
+    const supply = blocks([{ HTY_NNA: '26A', SBD_LGO_NM: '부천원종 행복주택' }], { HTY_NNA: '주택형', SBD_LGO_NM: '단지명' });
+    expect(lhSupplyAreas(supply)).toEqual([]);
+  });
+
+  it('공고 시군구가 비면 지역이 하나일 때 시군구, 여럿이면 region_areas', () => {
+    const one = normalizeLh(target(), null, blocks([{ SBD_LGO_NM: '매입다가구(경남창원시)', QUP_CNT: '250' }], { SBD_LGO_NM: '모집지역' }));
+    expect(one.region_sigungu).toBe('창원시');
+    expect(one.region_areas).toBeUndefined();
+    const many = normalizeLh(
+      target(),
+      null,
+      blocks(
+        [
+          { SGG_NM: '경기도 의정부시', DNG_HS_ADR: '의정부시' },
+          { SGG_NM: '경기도 고양시 덕양구', DNG_HS_ADR: '고양시 덕양구' },
+        ],
+        { SGG_NM: '지자체명', DNG_HS_ADR: '주택정보' },
+      ),
+    );
+    expect(many.region_sigungu).toBeNull();
+    expect(many.region_areas).toEqual(['의정부시', '고양시 덕양구']);
   });
 });

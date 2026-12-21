@@ -103,6 +103,8 @@ export interface NoticePayload {
   house_types: HouseTypePayload[];
   rounds: RoundPayload[];
   files: FilePayload[];
+  /** 공고 하나에 시군구가 여럿일 때(매입임대 공급 지역 등) 그 시군구들. 하나뿐이면 region_sigungu에 넣고 비운다 */
+  region_areas?: string[];
   /** 자격 조건(공고 × 계층). 없으면 파이프라인이 유형 기준으로 채운다. 저장은 ingest_set_eligibility RPC가 따로 한다 */
   eligibility?: EligibilityPayload[];
 }
