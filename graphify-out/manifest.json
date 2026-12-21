@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797723908.897421,
-    "seen": 1797724043.5224645,
-    "ast_hash": "d2bdb51a2c46806bf80faeb1827115e7",
+    "mtime": 1797820891.31361,
+    "seen": 1797821881.0717933,
+    "ast_hash": "88c8d8f50206fac4ecd41bbe1a69d296",
     "semantic_hash": ""
   },
   "packages/reco/jest.config.js": {
@@ -186,8 +186,8 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/client.ts": {
-    "mtime": 1797820337.252641,
-    "seen": 1797820592.110329,
+    "mtime": 1797820596.9231813,
+    "seen": 1797821881.0912263,
     "ast_hash": "e61b411fb3895fb9fcdbc6e4ac8f6ec3",
     "semantic_hash": ""
   },
@@ -252,8 +252,8 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/pipeline.test.ts": {
-    "mtime": 1797820394.274265,
-    "seen": 1797820592.1118767,
+    "mtime": 1797820596.9267743,
+    "seen": 1797821881.094447,
     "ast_hash": "dc1a38eb016d184414117f8d98b8e068",
     "semantic_hash": ""
   },
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/types.ts": {
-    "mtime": 1797813895.600839,
-    "seen": 1797817121.4791293,
-    "ast_hash": "e2ea41d581cbc6f4e8d5c3dca8151138",
+    "mtime": 1797821175.5117583,
+    "seen": 1797821881.0954716,
+    "ast_hash": "73cc79efa5b1f682e8efa13e437d5b9f",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/jest.config.js": {
@@ -354,15 +354,15 @@
     "semantic_hash": ""
   },
   "docs/ingest.md": {
-    "mtime": 1797820560.6173623,
-    "seen": 1797820592.1169887,
-    "ast_hash": "135bc513806b3f00d14510c695f2957d",
+    "mtime": 1797821838.3398743,
+    "seen": 1797821881.1021197,
+    "ast_hash": "e6ef90c83dd5e04d7853d3262cf24448",
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1797820560.6173623,
-    "seen": 1797820592.116991,
-    "ast_hash": "0645ccb74c4bae7659564c3da2d1f896",
+    "mtime": 1797821838.341875,
+    "seen": 1797821881.1021225,
+    "ast_hash": "417c61a887b12a84bc5bf12ad4b9331b",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -1572,14 +1572,14 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/locorp.test.ts": {
-    "mtime": 1797820378.4563408,
-    "seen": 1797820592.1111636,
+    "mtime": 1797820596.9231813,
+    "seen": 1797821881.093201,
     "ast_hash": "5ede6bd94c7653bef09e149bbdf7e970",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/locorp.ts": {
-    "mtime": 1797820337.2516415,
-    "seen": 1797820592.1111653,
+    "mtime": 1797820596.92573,
+    "seen": 1797821881.093204,
     "ast_hash": "814bde5398fcdfac6f6246d1c9e97b8e",
     "semantic_hash": ""
   },
@@ -1638,21 +1638,63 @@
     "semantic_hash": ""
   },
   "fixtures/locorp-incheon-detail.html": {
-    "mtime": 1797820315.004859,
-    "seen": 1797820592.122966,
-    "ast_hash": "5b7dae5519b4049eea523ed36f6d1b27",
+    "mtime": 1797820596.9011626,
+    "seen": 1797821881.1101022,
+    "ast_hash": "6f05cbd913bef18176ac4aa408f13ed1",
     "semantic_hash": ""
   },
   "fixtures/locorp-incheon.html": {
-    "mtime": 1797820315.002859,
-    "seen": 1797820592.1229706,
-    "ast_hash": "424d043ae8393fe3233b74db65fdaffe",
+    "mtime": 1797820596.9016707,
+    "seen": 1797821881.1101067,
+    "ast_hash": "e57042a7d718fee1b336e28283b14859",
+    "semantic_hash": ""
+  },
+  ".github/workflows/elyes-ocr.yml": {
+    "mtime": 1797821780.6226027,
+    "seen": 1797821881.044079,
+    "ast_hash": "99b2e5797e4c80d0ac21fe4eb87bc020",
+    "semantic_hash": ""
+  },
+  "scripts/elyes-ocr/image.mjs": {
+    "mtime": 1797820907.5825317,
+    "seen": 1797821881.0843234,
+    "ast_hash": "8fa13647ed1834c576982098b053f2c7",
+    "semantic_hash": ""
+  },
+  "scripts/elyes-ocr/package.json": {
+    "mtime": 1797820893.5911202,
+    "seen": 1797821881.0843294,
+    "ast_hash": "61b1c80d3b44c49020783aa5e433323a",
+    "semantic_hash": ""
+  },
+  "scripts/elyes-ocr/run.mjs": {
+    "mtime": 1797821233.2966468,
+    "seen": 1797821881.0843337,
+    "ast_hash": "8da162cfe5b65b5be1e20da09b494443",
+    "semantic_hash": ""
+  },
+  "supabase/functions/_shared/ingest/elyes-ocr.test.ts": {
+    "mtime": 1797821635.4568067,
+    "seen": 1797821881.0912302,
+    "ast_hash": "193b1ed6b621b1d75fceab2db3245301",
+    "semantic_hash": ""
+  },
+  "supabase/functions/_shared/ingest/elyes-ocr.ts": {
+    "mtime": 1797821635.4568067,
+    "seen": 1797821881.0912325,
+    "ast_hash": "d2ea594b253e718c2c35d76ab13ce2f1",
     "semantic_hash": ""
   },
   "package-lock.json": {
-    "mtime": 1797748471.349174,
-    "seen": 1797748912.5906148,
-    "ast_hash": "7576e3f1a7863d2c371fc6503a303668",
+    "mtime": 1797820893.251075,
+    "seen": 1797821881.1241264,
+    "ast_hash": "8c34ede37069bcf35c24da4d8a9269dd",
+    "semantic_hash": ""
+  },
+  "scripts/elyes-ocr/package-lock.json": {
+    "mtime": 1797820895.4184916,
+    "seen": 1797821881.1241293,
+    "ast_hash": "61633071f94ef26668ce4e7fa4146ede",
     "semantic_hash": ""
   }
 }

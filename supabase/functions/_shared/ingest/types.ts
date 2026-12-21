@@ -22,7 +22,7 @@ export type ScheduleKind = 'fixed' | 'rolling' | 'until_notice' | 'tbd';
 export type RoundKind = 'subscription' | 'document_target_announce' | 'documents' | 'winner' | 'contract' | 'other';
 export type FileKind = 'pdf' | 'hwp' | 'image' | 'other';
 /** 어떤 API 응답으로 채웠는지. 덜 완전한 데이터가 더 완전한 데이터를 덮어쓰지 않게 하는 데 쓴다. */
-export type Provider = 'myhome' | 'lh_list' | 'lh_detail' | 'lh_supply' | 'applyhome' | 'soco' | 'gh_list' | 'gh_detail' | 'sh_list' | 'sh_detail' | 'elyes' | 'locorp' | 'locorp_detail' | 'locorp_pdf';
+export type Provider = 'myhome' | 'lh_list' | 'lh_detail' | 'lh_supply' | 'applyhome' | 'soco' | 'gh_list' | 'gh_detail' | 'sh_list' | 'sh_detail' | 'elyes' | 'locorp' | 'locorp_detail' | 'locorp_pdf' | 'elyes_ocr';
 
 export interface UnitPayload {
   source_unit_key: string;

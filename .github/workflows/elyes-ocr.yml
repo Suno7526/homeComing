@@ -1,0 +1,43 @@
+# 롯데 엘리스 공고 이미지 OCR (scripts/elyes-ocr). Edge Function은 CPU 한도 때문에 OCR을 못 해서 여기서 돈다.
+# 필요한 저장소 Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — 없으면 아무것도 하지 않고 끝난다.
+# 한 번에 최근 공고 5건, 요청 사이 2초. 이미지·OCR 글자는 러너의 임시 폴더에만 있다가 지워진다.
+name: elyes-ocr
+
+on:
+  schedule:
+    - cron: '20 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: '읽을 공고 수 (1~20)'
+        required: false
+        default: '5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elyes-ocr
+  cancel-in-progress: false
+
+jobs:
+  ocr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Tesseract (한국어)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-kor
+      - name: 의존성
+        working-directory: scripts/elyes-ocr
+        run: npm ci --no-audit --no-fund
+      - name: OCR
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          OCR_LIMIT: ${{ github.event.inputs.limit || '5' }}
+          NODE_NO_WARNINGS: '1'
+        run: node scripts/elyes-ocr/run.mjs

@@ -99,12 +99,26 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 
 - 목록: POST `https://www.elyes.co.kr/post/data/recruit/list` 폼 `i_iNowPageNo`, 한 쪽 10건, 회차마다 3쪽(약 6주). 처음 채울 때 body `{"elyes_pages": 8}` (최대 25).
 - id는 글 번호 `nt_idx2`, 원문 링크는 `/post/recruit/detail?i_sNtCode=BHCT&nt_idx=<nt_idx>` (`nt_idx`는 같은 글이면 같은 값).
-- **제목만 쓴다.** 본문은 이미지라 읽지 않고 저장하지도 않는다 → 금액·세대수는 비우고 "공고문에서 확인" (OCR은 체크리스트에 남김).
+- **목록 수집은 제목만 쓴다.** 금액·세대수·제목에 없는 접수 기간은 아래 OCR이 채운다.
 - 제목에서 단지(`[…]`), 접수 기간을 읽는다: `접수기간: 12/18~12/20`, `모집기간 : 26.11.05~26.11.08`, `접수일시: '26. 12.18(금) 10시~15시`, `접수일 '26.12.15`. 연도가 없으면 게시일 연도(반년 넘게 앞이면 다음 해).
 - 기간 없는 글(`공고일:'26.12.17`만 있는 공실세대 글): 게시일부터 열림. 같은 단지의 다음 글(기간 없는 새 모집 글 또는 "접수 현황" 글)이 올라오면 그 전날, 제목에 "마감"이 붙으면 게시일에 끝난 것으로 본다.
 - "접수 현황" 글은 결과 안내라 공고로 만들지 않는다. 제목 끝의 "-->마감되었습니다"는 떼고 마감 신호로만 쓴다.
 - 지역은 주소를 확인한 단지만 표(`COMPLEX_REGION`)로 붙인다. 모르는 단지는 비운다.
 - 출처 enum `elyes` (마이그레이션 `20261220000100_elyes_source.sql`). 앱 배지는 "롯데".
+
+### 롯데 엘리스 OCR (2026-12-21)
+
+공고 본문이 이미지 한두 장이라 Edge Function(CPU 2초)으로는 못 읽는다 → **GitHub Actions**(`.github/workflows/elyes-ocr.yml`, 6시간마다 20분)에서 `scripts/elyes-ocr/run.mjs`가 돈다.
+
+- 대상(`ingest_elyes_ocr_candidates`): 최근 30일 엘리스 공고 중 OCR 성공 기록이 없고 최근 3일 안에 시도하지 않은 것, 한 번에 5건. 시도 기록은 `ingest_pdf_attempts`를 같이 쓴다.
+- 상세 페이지 → 본문 `/getFile/` 이미지(서명 주소라 곧 만료, 바로 받는다, 10MB 상한) → `sharp`로 3배 키우고 흑백, **표 테두리(길게 이어진 선)를 지운다**(테두리 때문에 표 숫자를 잘못 읽었다) → Tesseract `kor+eng --psm 6`.
+- 글자 → 값(`_shared/ingest/elyes-ocr.ts`, Jest): "임대조건" 표의 타입·보증금("1,000만" 단위 포함)·월 임대료(범위)·세대수(칸 순서를 머리줄로 판단), "계약신청 안내" 표 첫 칸의 신청기간(하루짜리 "09시 ~ 18시", 여러 날 "~ 26.12.20(일) 18시"). 옆 칸(당첨자 발표·계약체결) 날짜는 쓰지 않는다. 게시일에서 60일 넘게 떨어진 날짜는 버린다.
+- 저장(`ingest_set_elyes_ocr`, 마이그레이션 `20261221000200_elyes_ocr.sql`): 주택형을 바꾸고 공고의 최저 보증금·월세·공급 세대를 채운다. 접수 회차는 제목에서 읽은 회차가 있으면 두고, 없거나 게시일로 어림한 회차면 이미지에서 읽은 기간으로 넣는다(`raw_text` "공고 이미지에서 읽음"). providers에 `elyes_ocr`을 붙여 이후 목록 값이 덮지 않는다. 타입을 알아볼 수 없으면 "공고문 확인".
+- 이미지와 OCR 글자는 저장하지 않는다(러너 임시 폴더에서 지운다).
+- 로컬 실행 (Tesseract와 한국어 데이터 `kor.traineddata` 필요):
+  `cd scripts/elyes-ocr && npm ci` → 루트에서 `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… TESSERACT=<tesseract 경로> TESSDATA_PREFIX=<kor 데이터 폴더> OCR_LIMIT=12 node scripts/elyes-ocr/run.mjs`
+- 2026-12-21 로컬 결과: 최근 공고 11건 모두 표를 읽음(주택형 18줄), 10건 신청기간, 실패 0. 이미지와 대조해 금액·기간 일치 확인. 타입 글자를 잘못 읽은 줄은 "공고문 확인"으로 남는다.
+- 운영: 저장소 Secrets `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`가 있어야 돈다(없으면 건너뛰고 성공으로 끝난다). **등록은 사용자 승인 후.**
 
 ## 광역 지방공사 임대 게시판 (2026-12-20)
 
