@@ -8,3 +8,4 @@ export * from './profile';
 export * from './push';
 export * from './calendar';
 export * from './cluster';
+export * from './groups';

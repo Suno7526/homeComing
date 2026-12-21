@@ -24,6 +24,14 @@ export function reasonTags(r: Pick<RankedNotice, 'eligibility' | 'explanations'>
   return tags.slice(0, max);
 }
 
+/** "정말 잘 맞는 공고" 기준 점수: 중립(선호 미입력·값 없음)이 50점쯤이라, 지역·예산 같은 큰 항목이 맞아야 넘는다 */
+export const STRONG_MATCH_SCORE = 70;
+
+/** 자격이 맞아 보이고 선호 점수도 높은 공고. 카드를 강조해 먼저 눌러 보게 한다 */
+export function isStrongMatch(r: Pick<RankedNotice, 'eligibility' | 'score'>): boolean {
+  return r.eligibility.status === 'eligible' && r.score >= STRONG_MATCH_SCORE;
+}
+
 /**
  * 프로필 없이 쓰는 사용자용: 내 활동에서 나온 사유("자주 본 지역이에요")만 태그로.
  * 자격 상태·희망 조건 태그는 답한 조건이 없으면 의미가 없어서 뺀다.

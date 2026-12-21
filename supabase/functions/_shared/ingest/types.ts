@@ -69,6 +69,8 @@ export interface FilePayload {
   kind: FileKind;
   name: string | null;
   url: string;
+  /** 여러 단지 공고에서 이 파일이 속한 단지 이름 (회차 label·단지 complex_name과 같다). 공통 파일은 없음 */
+  group_label?: string | null;
 }
 
 export interface NoticePayload {

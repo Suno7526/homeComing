@@ -156,6 +156,8 @@ export function useNoticeList(q: NoticeQuery, now: Date) {
 
 export interface HouseTypeRow {
   id: string;
+  /** 여러 단지 공고에서 이 주택형의 단지 */
+  unit_id: string | null;
   house_type_name: string;
   exclusive_area: number | null;
   supply_households: number | null;
@@ -179,6 +181,16 @@ export interface FileRow {
   kind: string;
   name: string | null;
   url: string;
+  /** 여러 단지 공고에서 이 파일의 단지 이름. 공통 파일은 null */
+  group_label: string | null;
+}
+
+export interface UnitRow {
+  id: string;
+  source_unit_key: string;
+  complex_name: string | null;
+  region_sigungu: string | null;
+  supply_count: number | null;
 }
 
 export interface NoticeDetail {
@@ -191,6 +203,8 @@ export interface NoticeDetail {
   rounds: RoundRow[];
   houseTypes: HouseTypeRow[];
   files: FileRow[];
+  /** 단지 (여러 단지 공고면 둘 이상) */
+  units: UnitRow[];
   /** 계층별 자격 조건 (없으면 빈 배열) */
   eligibility: NoticeEligibility[];
 }
@@ -201,7 +215,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     supabase
       .from('notices')
       .select(
-        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence)',
+        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence)',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -218,6 +232,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     notice_rounds: RoundRow[];
     notice_house_types: HouseTypeRow[];
     notice_files: FileRow[];
+    notice_units: UnitRow[] | null;
     notice_eligibility: NoticeEligibility[] | null;
   };
   return {
@@ -232,6 +247,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
       (a, b) => (a.exclusive_area ?? 0) - (b.exclusive_area ?? 0) || a.house_type_name.localeCompare(b.house_type_name),
     ),
     files: f.notice_files,
+    units: f.notice_units ?? [],
     eligibility: (f.notice_eligibility ?? []).map((e) => ({
       ...e,
       asset_limit: e.asset_limit === null ? null : Number(e.asset_limit),

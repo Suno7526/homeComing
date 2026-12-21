@@ -83,6 +83,8 @@ export interface TimelineInput {
   label: string;
   startsAt: string | null;
   endsAt: string | null;
+  /** 날짜가 없을 때 보여 줄 말 (기본 "일정 미정") */
+  note?: string | null;
 }
 
 export interface TimelineStep extends TimelineInput {

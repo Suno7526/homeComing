@@ -6,7 +6,7 @@ import { AppText } from './text';
 import { useTokens } from './tokens';
 
 function when(step: TimelineStep): string {
-  if (!step.startsAt && !step.endsAt) return '일정 미정';
+  if (!step.startsAt && !step.endsAt) return step.note ?? '일정 미정';
   if (step.startsAt && step.endsAt) return `${formatKstDateTime(step.startsAt)}부터
 ${formatKstDateTime(step.endsAt)}까지`;
   return formatKstDateTime((step.startsAt ?? step.endsAt) as string);

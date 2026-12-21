@@ -115,8 +115,10 @@ function fileKind(name: string | null, label: string | null): FileKind {
   return 'other';
 }
 
+/** 첨부: 공고 공통(dsAhflInfo) + 단지별(dsSbdAhfl, 단지 이름 LCC_NT_NM). 단지가 하나뿐이면 단지 이름을 붙이지 않는다 */
 function toFiles(blocks: LhBlocks): FilePayload[] {
   const rows = [...(blocks.dsAhflInfo ?? []), ...(blocks.dsSbdAhfl ?? [])];
+  const complexes = new Set((blocks.dsSbdAhfl ?? []).map((r) => cleanText(r.LCC_NT_NM)).filter(Boolean));
   const seen = new Set<string>();
   const files: FilePayload[] = [];
   for (const row of rows) {
@@ -124,7 +126,13 @@ function toFiles(blocks: LhBlocks): FilePayload[] {
     if (!url || !/^https?:\/\//.test(url) || seen.has(url)) continue;
     seen.add(url);
     const name = cleanText(row.CMN_AHFL_NM);
-    files.push({ kind: fileKind(name, cleanText(row.SL_PAN_AHFL_DS_CD_NM) ?? cleanText(row.LS_SPL_INF_UPL_FL_DS_CD_NM)), name, url });
+    const group = complexes.size > 1 ? cleanText(row.LCC_NT_NM) : null;
+    files.push({
+      kind: fileKind(name, cleanText(row.SL_PAN_AHFL_DS_CD_NM) ?? cleanText(row.LS_SPL_INF_UPL_FL_DS_CD_NM)),
+      name,
+      url,
+      ...(group ? { group_label: group } : {}),
+    });
   }
   return files;
 }

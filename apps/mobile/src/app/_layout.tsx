@@ -4,9 +4,10 @@
 // Pretendard를 불러올 때까지 스플래시를 유지한다. 불러오기에 실패하면 시스템 글꼴로 그린다.
 import { fontFamily } from '@homecoming/shared';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { BackHandler, Platform, ToastAndroid } from 'react-native';
 
 import { setupNotifications, useNotificationRouting } from '@/data/push';
 import { setPretendardReady, useStackOptions, useTokens } from '@/ui';
@@ -21,6 +22,25 @@ const FONTS = {
   [fontFamily.bold]: require('../../assets/fonts/Pretendard-Bold.otf'),
   [fontFamily.extrabold]: require('../../assets/fonts/Pretendard-ExtraBold.otf'),
 };
+
+/** Android: 더 돌아갈 화면이 없을 때 뒤로 가기를 한 번 더 눌러야 앱이 닫힌다 (이 시간 안에) */
+const EXIT_WINDOW_MS = 2000;
+
+function useBackToExit() {
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let last = 0;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) return false;
+      const now = Date.now();
+      if (now - last < EXIT_WINDOW_MS) return false;
+      last = now;
+      ToastAndroid.show('한 번 더 누르면 앱이 닫혀요', ToastAndroid.SHORT);
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
+}
 
 /** 알림 시점·권한 안내 시트: 내용 높이만큼, 손잡이 표시 (iOS 네이티브 시트) */
 const SHEET = {
@@ -46,6 +66,7 @@ function Root() {
   const { scheme, c } = useTokens();
   const stack = useStackOptions();
   useNotificationRouting();
+  useBackToExit();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,

@@ -1,15 +1,17 @@
 // 공고 카드 (DESIGN.md 4절): 상태 점 + D-day / 공고명 2줄 / 지역·유형 / 숫자 2개를 크게. 표·테두리 없이.
 // hero: 홈 맨 위 주인공 카드. D-day를 큰 숫자(상태 색)로 보여 준다.
+// highlight: 정말 잘 맞는 공고. 액센트 연한 바탕 + 액센트 테두리 + '나와 잘 맞아요' 배지로 먼저 눈에 띄게.
 // tags: 추천 이유 ("조건이 맞아 보여요", "관악구"). 자격 상태 태그만 액센트 칩, 나머지는 조용하게.
-import { ddayInfo, radius, spacing } from '@homecoming/shared';
+import { ddayInfo, radius, size, spacing } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
+import { SymbolView } from 'expo-symbols';
 import { ActionSheetIOS, Alert, Platform, StyleSheet, View } from 'react-native';
 
 import { DdayBadge } from './dday-badge';
 import { Money, type Price } from './money';
 import { PressableScale } from './pressable-scale';
 import { AppText } from './text';
-import { cardShadow, phaseColor, useTokens } from './tokens';
+import { cardShadow, phaseColor, textStyle, useTokens } from './tokens';
 
 export interface NoticeCardData {
   title: string;
@@ -33,6 +35,8 @@ export interface NoticeCardProps {
   notice: NoticeCardData;
   now: Date;
   hero?: boolean;
+  /** 정말 잘 맞는 공고: 색을 달리해 눈에 띄게 */
+  highlight?: boolean;
   tags?: readonly { label: string; kind: 'status' | 'fit' }[];
   onPress?: () => void;
   /** 있으면 길게 눌러 "관심 없어요"(추천에서 숨기기). 스크린리더에는 사용자 지정 동작으로 */
@@ -59,7 +63,7 @@ function askDismiss(title: string, onDismiss: () => void) {
   }
 }
 
-export function NoticeCard({ notice, now, hero = false, tags, onPress, onDismiss }: NoticeCardProps) {
+export function NoticeCard({ notice, now, hero = false, highlight = false, tags, onPress, onDismiss }: NoticeCardProps) {
   const { c, scheme } = useTokens();
   const info = ddayInfo({ startsAt: notice.startsAt, endsAt: notice.endsAt }, now);
   const meta = [notice.region, notice.houseType].filter(Boolean).join(' · ');
@@ -78,10 +82,26 @@ export function NoticeCard({ notice, now, hero = false, tags, onPress, onDismiss
       onAccessibilityAction={onDismiss ? (e) => e.nativeEvent.actionName === 'dismiss' && onDismiss() : undefined}
       // E2E(.maestro)에서 첫 카드를 고를 때 쓴다
       testID="notice-card"
-      accessibilityLabel={[notice.title, info.label, info.hint, meta, ...(tags ?? []).map((t) => t.label)].filter(Boolean).join(', ')}
-      style={[styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }, hero && styles.hero]}>
+      accessibilityLabel={[highlight ? '나와 잘 맞는 공고' : null, notice.title, info.label, info.hint, meta, ...(tags ?? []).map((t) => t.label)].filter(Boolean).join(', ')}
+      style={[
+        styles.card,
+        highlight
+          ? { backgroundColor: c.accentSoft, boxShadow: [`0 0 0 ${size.rail}px ${c.accent}`, cardShadow(scheme)].filter(Boolean).join(', ') }
+          : { backgroundColor: c.surface, boxShadow: cardShadow(scheme) },
+        hero && styles.hero,
+      ]}>
       <View style={styles.top}>
-        <DdayBadge info={info} />
+        <View style={styles.topLeft}>
+          <DdayBadge info={info} />
+          {highlight ? (
+            <View style={[styles.match, { backgroundColor: c.accent }]}>
+              <SymbolView name="sparkles" size={textStyle('caption').fontSize} tintColor={c.onAccent} fallback={null} />
+              <AppText variant="caption" tone="onAccent">
+                나와 잘 맞아요
+              </AppText>
+            </View>
+          ) : null}
+        </View>
         <View style={[styles.agency, { backgroundColor: c.bg }]}>
           <AppText variant="caption" tone="textSecondary">
             {notice.agency}
@@ -146,7 +166,17 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   hero: { padding: spacing['2xl'], gap: spacing.xl, borderRadius: radius.xl },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  topLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+  match: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs / 2,
+    borderRadius: radius.pill,
+    borderCurve: 'continuous',
+  },
   agency: {
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs / 2,

@@ -178,7 +178,13 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [ ] 사용자: 처리방침 자리표시 채우기(시행일·운영자·보호책임자 이름·이메일·Supabase 리전) → 웹에 게시해 URL 확보. 출시 전 법률 검토 권장
   - [ ] 사용자: `eas init`(Expo 계정), `eas env`에 운영 Supabase 주소·anon 키, Apple Developer·Google Play 계정
   - [ ] 실기기: Maestro 4개 흐름 통과, VoiceOver·TalkBack으로 홈→상세→알림 켜기, 큰 글씨(최대)에서 잘림 없음, 모션 줄이기에서 이동 애니메이션 없음, 다크 모드
-  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`1100`·`20261221000100`·`20261221000200`, Edge Function 5개: ingest·ingest-pdf·send-due-pushes·geocode·delete-account) — 승인 필요
+  - [x] 실기기 1차 피드백 반영 (2026-12-21, 안드로이드 Expo Go):
+    - 상세 일정: 접수 일정은 있는데 당첨자 발표가 없으면 "당첨자 발표 · 공고문에서 확인해 주세요" 단계를 넣는다 (지금 없는 출처: 청년안심주택 17·엘리스 7·지방공사 3·LH 4건)
+    - 여러 단지 공고(예: LH 부천시 행복주택 5개 단지): "단지 n곳" 칩으로 단지를 고르면 그 단지의 금액·주택형·일정·자료만 보인다. 공통 공고문은 위, 단지 자료는 아래. LH 단지별 첨부(`dsSbdAhfl.LCC_NT_NM`)를 `notice_files.group_label`에 저장(`20261222000100_notice_file_groups.sql`, 기존 공고는 raw에서 채움)
+    - Android 뒤로 가기: 더 돌아갈 화면이 없으면 "한 번 더 누르면 앱이 닫혀요" 토스트, 2초 안에 다시 누르면 닫힘
+    - 홈 추천: 자격이 맞아 보이고 점수 70 이상(`isStrongMatch`)인 공고는 액센트 바탕·테두리 + "나와 잘 맞아요" 배지
+  - [ ] 엘리스 OCR: 계약신청 표의 "당첨자 발표" 칸도 읽기 (지금은 신청기간만)
+  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`1100`·`20261221000100`·`20261221000200`·`20261222000100`, Edge Function 5개: ingest·ingest-pdf·send-due-pushes·geocode·delete-account) — 승인 필요
 
 ### 마일스톤별 완료 기준 (요약)
 - **M2**: 로컬에서 `ingest-*`를 실행하면 실제 공고가 notices에 들어가고, 같은 실행을 반복해도 중복이 생기지 않는다(멱등). 정정공고가 이전 공고와 연결된다.

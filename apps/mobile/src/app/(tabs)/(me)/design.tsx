@@ -106,7 +106,7 @@ export default function PreviewScreen() {
       </AppText>
 
       <Section title="공고 카드">
-        <NoticeCard notice={notices[0]!} now={now} hero />
+        <NoticeCard notice={notices[0]!} now={now} hero highlight tags={[{ label: '조건이 맞아 보여요', kind: 'status' }, { label: '관악구', kind: 'fit' }]} />
         {notices.slice(1).map((n) => (
           <NoticeCard key={n.title} notice={n} now={now} />
         ))}

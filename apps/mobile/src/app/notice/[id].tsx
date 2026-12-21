@@ -1,7 +1,7 @@
 // 공고 상세 (M5b·M6·M7·M8): 헤더 하트(관심) · D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 첨부·문의 → 원문 보기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
 import { evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER } from '@homecoming/reco';
-import { ddayInfo, layout, offsetSummary, radius, roundLabel, spacing, type TimelineInput } from '@homecoming/shared';
+import { ddayInfo, groupNotice, layout, offsetSummary, radius, roundLabel, spacing, type NoticeGroup, type TimelineInput } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -11,7 +11,7 @@ import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from 
 
 import { logEvent } from '@/data/behavior';
 import { COMPARE_MAX, dismissNotice, recordView, toggleBookmark, toggleCompare, undoDismiss, useCollections } from '@/data/collections';
-import { toCard, useNoticeDetail, type HouseTypeRow, type NoticeDetail } from '@/data/notices';
+import { toCard, useNoticeDetail, type FileRow, type HouseTypeRow, type NoticeDetail, type RoundRow } from '@/data/notices';
 import { useProfile } from '@/data/profile';
 import { effectiveOffsets, enableAlerts, getPermission, PUSH_SUPPORTED, usePush } from '@/data/push';
 import { toRecoProfile } from '@/data/recommend';
@@ -47,7 +47,20 @@ function typeLabel(h: HouseTypeRow, i: number): string {
   return areaLabel(h) ?? `주택형 ${i + 1}`;
 }
 
-function prices(d: NoticeDetail, type: HouseTypeRow | null): Price[] {
+/** 주택형 여러 개의 금액 범위 (여러 단지 공고에서 단지를 골랐을 때) */
+function rangeOf(types: readonly HouseTypeRow[]): Price[] {
+  const span = (label: string, vals: (number | null)[]): Price | null => {
+    const v = vals.filter((x): x is number => x !== null);
+    return v.length ? { label, min: Math.min(...v), max: Math.max(...v) } : null;
+  };
+  return [
+    span('보증금', types.map((t) => t.deposit)),
+    span('월세', types.map((t) => t.monthly_rent)),
+    span('분양가', types.map((t) => t.sale_price)),
+  ].filter((p): p is Price => p !== null);
+}
+
+function prices(d: NoticeDetail, type: HouseTypeRow | null, group: Group | null): Price[] {
   if (type) {
     const list: (Price | null)[] = [
       type.deposit !== null ? { label: '보증금', min: type.deposit, max: null } : null,
@@ -56,6 +69,7 @@ function prices(d: NoticeDetail, type: HouseTypeRow | null): Price[] {
     ];
     return list.filter((p): p is Price => p !== null);
   }
+  if (group) return rangeOf(group.houseTypes);
   const c = d.card;
   const list: (Price | null)[] = [
     c.deposit_min !== null ? { label: '보증금', min: c.deposit_min, max: c.deposit_max } : null,
@@ -65,11 +79,28 @@ function prices(d: NoticeDetail, type: HouseTypeRow | null): Price[] {
   return list.filter((p): p is Price => p !== null);
 }
 
-function steps(d: NoticeDetail): TimelineInput[] {
-  const rounds = [...d.rounds]
+type Group = NoticeGroup<RoundRow, HouseTypeRow, FileRow>;
+
+/**
+ * 일정 단계: 모집 공고 → 회차들. 단지를 고른 화면에서는 회차 이름에 단지 이름을 붙이지 않는다.
+ * 접수 일정은 있는데 당첨자 발표가 없으면 "공고문에서 확인" 단계를 넣어 빠진 게 아님을 보여 준다.
+ */
+function steps(d: NoticeDetail, rounds: readonly RoundRow[], grouped: boolean): TimelineInput[] {
+  const list: TimelineInput[] = [...rounds]
     .sort((a, b) => a.sort_order - b.sort_order)
-    .map((r) => ({ label: roundLabel(r.kind, r.label), startsAt: r.starts_at, endsAt: r.ends_at }));
-  return d.announceDate ? [{ label: '모집 공고', startsAt: `${d.announceDate}T00:00:00+09:00`, endsAt: null }, ...rounds] : rounds;
+    .map((r) => ({ label: roundLabel(r.kind, grouped ? null : r.label), startsAt: r.starts_at, endsAt: r.ends_at }));
+  if (rounds.some((r) => r.kind === 'subscription') && !rounds.some((r) => r.kind === 'winner')) {
+    list.push({ label: roundLabel('winner'), startsAt: null, endsAt: null, note: '공고문에서 확인해 주세요' });
+  }
+  return d.announceDate ? [{ label: '모집 공고', startsAt: `${d.announceDate}T00:00:00+09:00`, endsAt: null }, ...list] : list;
+}
+
+/** 여러 단지 공고면 단지별로 나눈다. 단지 순서는 회차 순서(sort_order)를 따른다 */
+function groupsOf(d: NoticeDetail): { groups: Group[]; commonRounds: RoundRow[]; commonFiles: FileRow[] } | null {
+  const g = groupNotice({ units: d.units, rounds: d.rounds, houseTypes: d.houseTypes, files: d.files });
+  if (!g) return null;
+  const first = (x: Group) => Math.min(Number.MAX_SAFE_INTEGER, ...x.rounds.map((r) => r.sort_order));
+  return { ...g, groups: [...g.groups].sort((a, b) => first(a) - first(b)) };
 }
 
 export default function NoticeDetailScreen() {
@@ -124,10 +155,17 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   const inCompare = compare.includes(d.card.id);
   useEffect(() => recordView(d.card.id), [d.card.id]);
   const [typeId, setTypeId] = useState<string | null>(null);
+  const [groupIdx, setGroupIdx] = useState(0);
   const card = toCard(d.card);
   const info = ddayInfo({ startsAt: card.startsAt, endsAt: card.endsAt }, now);
-  const type = d.houseTypes.find((h) => h.id === typeId) ?? null;
-  const shown = prices(d, type);
+  const split = groupsOf(d);
+  const group = split ? (split.groups[groupIdx] ?? split.groups[0] ?? null) : null;
+  const houseTypes = group ? group.houseTypes : d.houseTypes;
+  const rounds = split && group ? [...split.commonRounds, ...group.rounds] : d.rounds;
+  const commonFiles = split ? split.commonFiles : d.files;
+  const type = houseTypes.find((h) => h.id === typeId) ?? null;
+  const shown = prices(d, type, group);
+  const timeline = steps(d, rounds, !!split);
   const meta = [card.region, card.houseType, d.supplyCount ? `${d.supplyCount.toLocaleString('ko-KR')}세대` : null]
     .filter(Boolean)
     .join(' · ');
@@ -175,9 +213,35 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
 
       {info.phase === 'closed' ? null : <Alerts id={d.card.id} />}
 
+      {split && group ? (
+        <View style={styles.section}>
+          <AppText variant="title3" accessibilityRole="header">
+            {`단지 ${split.groups.length}곳`}
+          </AppText>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chips}>
+            {split.groups.map((g, i) => (
+              <Chip
+                key={g.unit.id}
+                label={g.name}
+                selected={g === group}
+                onPress={() => {
+                  setGroupIdx(i);
+                  setTypeId(null);
+                }}
+              />
+            ))}
+          </ScrollView>
+          <AppText variant="subhead" tone="textSecondary">
+            {[group.unit.region_sigungu, group.unit.supply_count ? `${group.unit.supply_count.toLocaleString('ko-KR')}세대 공급` : null]
+              .filter(Boolean)
+              .join(' · ') || '단지마다 일정·금액·자료가 달라요'}
+          </AppText>
+        </View>
+      ) : null}
+
       <View style={styles.section}>
         <AppText variant="title3" accessibilityRole="header">
-          {type ? `${typeLabel(type, d.houseTypes.indexOf(type))} 금액` : '금액'}
+          {type ? `${typeLabel(type, houseTypes.indexOf(type))} 금액` : '금액'}
         </AppText>
         <View style={surface}>
           {shown.length ? (
@@ -191,7 +255,7 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
               {type?.amount_note ? `${type.amount_note}` : '금액은 공고문에서 확인해 주세요'}
             </AppText>
           )}
-          {!type && d.houseTypes.length > 1 && shown.some((p) => p.max != null && p.max > p.min) ? (
+          {!type && houseTypes.length > 1 && shown.some((p) => p.max != null && p.max > p.min) ? (
             <AppText variant="footnote" tone="textTertiary">
               주택형마다 달라요. 아래에서 주택형을 고르면 그 금액을 보여 드려요
             </AppText>
@@ -199,13 +263,13 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
         </View>
       </View>
 
-      {d.houseTypes.length ? (
+      {houseTypes.length ? (
         <View style={styles.section}>
           <AppText variant="title3" accessibilityRole="header">
             주택형
           </AppText>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chips}>
-            {d.houseTypes.map((h, i) => (
+            {houseTypes.map((h, i) => (
               <Chip key={h.id} label={typeLabel(h, i)} selected={h.id === typeId} onPress={() => setTypeId(h.id === typeId ? null : h.id)} />
             ))}
           </ScrollView>
@@ -224,8 +288,8 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
           일정
         </AppText>
         <View style={surface}>
-          {steps(d).length ? (
-            <Timeline rounds={steps(d)} now={now} />
+          {timeline.length ? (
+            <Timeline rounds={timeline} now={now} />
           ) : (
             <AppText variant="subhead" tone="textTertiary">
               일정이 나오면 알려 드릴게요
@@ -242,22 +306,11 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
             공고문·문의
           </AppText>
           <View style={[surface, styles.list]}>
-            {d.files.map((f, i) => (
-              <PressableScale
-                key={f.id}
-                onPress={() => open(f.url)}
-                accessibilityRole="link"
-                accessibilityLabel={`${f.name ?? '첨부 파일'} 열기`}
-                style={[styles.fileRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
-                <SymbolView name="doc.text" size={textStyle('body').fontSize} tintColor={c.accentText} fallback={null} />
-                <AppText variant="body" numberOfLines={2} style={styles.grow}>
-                  {f.name ?? '첨부 파일'}
-                </AppText>
-                <SymbolView name="arrow.up.right" size={textStyle('footnote').fontSize} tintColor={c.textTertiary} fallback={null} />
-              </PressableScale>
+            {commonFiles.map((f, i) => (
+              <FileLink key={f.id} f={f} first={i === 0} />
             ))}
             {d.contact ? (
-              <View style={[styles.fileRow, d.files.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
+              <View style={[styles.fileRow, commonFiles.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
                 <SymbolView name="phone" size={textStyle('body').fontSize} tintColor={c.textSecondary} fallback={null} />
                 <AppText variant="body" tone="textSecondary" selectable style={styles.grow}>
                   {d.contact}
@@ -265,6 +318,18 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
               </View>
             ) : null}
           </View>
+          {group && group.files.length ? (
+            <>
+              <AppText variant="footnote" tone="textSecondary" style={styles.subhead}>
+                {`${group.name} 자료`}
+              </AppText>
+              <View style={[surface, styles.list]}>
+                {group.files.map((f, i) => (
+                  <FileLink key={f.id} f={f} first={i === 0} />
+                ))}
+              </View>
+            </>
+          ) : null}
         </View>
       ) : null}
 
@@ -311,6 +376,24 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
         정확한 자격·금액·일정은 기관 공고문이 기준이에요
       </AppText>
     </ScrollView>
+  );
+}
+
+/** 첨부 한 줄: 누르면 브라우저로 연다. 사진은 사진 아이콘 */
+function FileLink({ f, first }: { f: FileRow; first: boolean }) {
+  const { c } = useTokens();
+  return (
+    <PressableScale
+      onPress={() => open(f.url)}
+      accessibilityRole="link"
+      accessibilityLabel={`${f.name ?? '첨부 파일'} 열기`}
+      style={[styles.fileRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
+      <SymbolView name={f.kind === 'image' ? 'photo' : 'doc.text'} size={textStyle('body').fontSize} tintColor={c.accentText} fallback={null} />
+      <AppText variant="body" numberOfLines={2} style={styles.grow}>
+        {f.name ?? '첨부 파일'}
+      </AppText>
+      <SymbolView name="arrow.up.right" size={textStyle('footnote').fontSize} tintColor={c.textTertiary} fallback={null} />
+    </PressableScale>
   );
 }
 
@@ -408,6 +491,7 @@ const styles = StyleSheet.create({
   list: { paddingVertical: 0, gap: 0 },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: layout.minTouch, paddingVertical: spacing.md },
   grow: { flex: 1 },
+  subhead: { marginTop: spacing.xs },
   state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: layout.screenPadding },
   center: { textAlign: 'center' },
 });

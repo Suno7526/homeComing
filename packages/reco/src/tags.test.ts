@@ -1,4 +1,4 @@
-import { activityTags, reasonTags } from './tags';
+import { activityTags, isStrongMatch, reasonTags, STRONG_MATCH_SCORE } from './tags';
 import type { EligibilityResult } from './types';
 
 const el = (status: EligibilityResult['status'], group: EligibilityResult['group'] = null): EligibilityResult => ({ status, group, reasons: [] });
@@ -30,5 +30,13 @@ describe('activityTags', () => {
   });
   it('활동 사유가 없으면 빈 배열', () => {
     expect(activityTags({ explanations: ['희망 지역(관악구)', '예산 안'] })).toEqual([]);
+  });
+});
+
+describe('isStrongMatch', () => {
+  it('자격이 맞아 보이고 점수가 기준 이상일 때만', () => {
+    expect(isStrongMatch({ eligibility: el('eligible'), score: STRONG_MATCH_SCORE })).toBe(true);
+    expect(isStrongMatch({ eligibility: el('eligible'), score: STRONG_MATCH_SCORE - 1 })).toBe(false);
+    expect(isStrongMatch({ eligibility: el('maybe'), score: 95 })).toBe(false);
   });
 });

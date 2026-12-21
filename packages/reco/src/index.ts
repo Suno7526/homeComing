@@ -11,4 +11,4 @@ export { recoConfig, type RecoConfig } from './reco.config';
 export { matchRegion, normalizeSido, parseRegion } from './region';
 export { isClosed, scoreNotice } from './score';
 export type * from './types';
-export { activityTags, reasonTags, type ReasonTag } from './tags';
+export { activityTags, isStrongMatch, reasonTags, STRONG_MATCH_SCORE, type ReasonTag } from './tags';
