@@ -1,6 +1,7 @@
 // GH 공고문 PDF → 자격 조건, 지방공사(울산·대전) 공고문 PDF → 접수 기간·자격 조건. pg_cron이 매시 40분에 POST로 부른다 (migrations/20261219000800_eligibility_groups.sql).
 // PDF 글자 추출은 CPU를 많이 써서 수집 함수(ingest)와 나눴다. 한 번에 1건, 앞 16쪽만 읽는다.
 // 인증: Authorization: Bearer <service_role 키>. 요청 body(선택): limit(GH 1~3), locorp_limit(지방공사 0~3, 기본 1)
+// 마지막으로 위치(시군구)가 없는 공고의 주택목록 엑셀·공고문 PDF에서 단지 시군구를 읽는다(body area_limit 0~5, 기본 1).
 // 그다음 금액이 없는 청년안심주택·GH·지방공사 공고문 PDF에서 공급 금액표를 읽는다(body amount_limit 0~5, 기본 1 — CPU 한도).
 // 맨 먼저 접수가 끝난 청약홈 공고의 경쟁률을 받는다(청약홈 경쟁률 API, body competition_limit 0~40, 기본 20, DATA_GO_KR_KEY 없으면 건너뜀) — 당첨 가능성 계산용.
 // PDF 파일과 글자는 저장하지 않는다. 받는 호스트는 client.ts BYTE_HOSTS(GH CDN·울산·대전·인천 공사·청년안심주택)만, 15MB 상한.
@@ -12,10 +13,13 @@ import {
   err,
   ok,
   runAmountPdf,
+  runAreaFile,
+  xlsxCells,
   runCompetition,
   runGhPdf,
   runLocorpPdf,
   type AmountPdfCandidate,
+  type AreaFileCandidate,
   type CompetitionCandidate,
   type CompetitionStats,
   type IngestStore,
@@ -84,6 +88,14 @@ Deno.serve(async (req) => {
       const r = await db.rpc('ingest_set_pdf_amounts', { p: input });
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
     },
+    async areaFileCandidates(limit) {
+      const r = await db.rpc('ingest_area_file_candidates', { p_limit: limit });
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok((r.data ?? []) as AreaFileCandidate[]);
+    },
+    async setFileAreas(input) {
+      const r = await db.rpc('ingest_set_file_areas', { p: input });
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
+    },
     async setLocorpPeriod(input) {
       const r = await db.rpc('ingest_set_locorp_period', { p: input });
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
@@ -129,7 +141,9 @@ Deno.serve(async (req) => {
     log({ level: locorp.errors.length ? 'warn' : 'info', event: 'locorp_pdf_done', ...locorp, errors: locorp.errors.length });
     const amounts = await runAmountPdf(board, store, log, { pdfText, limit: intIn(body.amount_limit, 0, 5, 1), deadline });
     log({ level: amounts.errors.length ? 'warn' : 'info', event: 'amount_pdf_done', ...amounts, errors: amounts.errors.length });
-    return json(200, { ...stats, locorp, amounts, competition });
+    const areas = await runAreaFile(board, store, log, { pdfText, xlsxCells, limit: intIn(body.area_limit, 0, 5, 1), deadline });
+    log({ level: areas.errors.length ? 'warn' : 'info', event: 'area_file_done', ...areas, errors: areas.errors.length });
+    return json(200, { ...stats, locorp, amounts, areas, competition });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log({ level: 'error', event: 'pdf_crashed', message });

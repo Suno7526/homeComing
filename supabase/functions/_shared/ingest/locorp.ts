@@ -55,6 +55,11 @@ export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
     isRent: (row) => /^\S+\s+임대\s/.test(row),
     viewUrl: (id) => `https://www.dudc.or.kr/ko/page.do?mnu_uid=101&appId=sale&board_idx=${encodeURIComponent(id)}&cmd=2`,
     detail: { endpoint: 'locorp_daegu_detail', params: (id) => ({ mnu_uid: '101', appId: 'sale', board_idx: id, cmd: '2' }) },
+    // <a title="이름.pdf 파일 다운로드" href="/dudc/boardDownload/13171.do"> (robots.txt: /upload만 금지, 2026-12-21 확인)
+    files: (html) =>
+      [...html.matchAll(/title="([^"]+?)\s*파일 다운로드"\s+href="(\/dudc\/boardDownload\/\d+\.do)"/g)].map((m) =>
+        fileOf(htmlText(m[1]!), `https://www.dudc.or.kr${m[2]}`),
+      ),
   },
   ulsan: {
     agency: '울산도시공사',

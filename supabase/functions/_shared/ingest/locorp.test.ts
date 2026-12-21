@@ -226,7 +226,13 @@ describe('parseLocorpDetail / parseLocorpPeriod', () => {
       name: '공고문_2026년 하반기 청년매입임대주택 입주대기자 모집공고_20261217.pdf',
       url: 'https://www.dcco.kr/web/board/download.do?mId=43&brdIdx=24819&fidx=1&itId=file',
     });
-    expect(parseLocorpDetail(loadTextFixture('locorp-daegu-detail.html'), 'daegu').files).toEqual([]);
+    const daegu = parseLocorpDetail(loadTextFixture('locorp-daegu-detail.html'), 'daegu').files;
+    expect(daegu[0]).toEqual({
+      kind: 'pdf',
+      name: '0. 인동촌·상인3동 청아람 더 영 통합공공임대주택 예비입주자모집 공고문.pdf',
+      url: 'https://www.dudc.or.kr/dudc/boardDownload/13171.do',
+    });
+    expect(daegu.length).toBeGreaterThan(3);
   });
 
   it('읽은 상세로 접수 회차·첨부를 만들고, 기간이 없어도 읽었다고 표시한다', () => {

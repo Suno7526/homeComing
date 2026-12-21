@@ -24,6 +24,7 @@ import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
 import { normalizeElyes, parseElyesList, type ElyesItem } from './elyes.ts';
 import { LOCORP_BOARDS, LOCORP_IDS, locorpKey, normalizeLocorpAll, parseLocorpDetail, parseLocorpPeriod, parseLocorpHtml, parseLocorpJson, pickLocorpForDetail, type LocorpDetail, type LocorpItem } from './locorp.ts';
 import { parsePdfAmounts, type PdfAmountRow } from './pdf-amounts.ts';
+import { areasFromListCells, areasFromNoticeText } from './pdf-areas.ts';
 import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
 export interface IngestStore {
@@ -48,6 +49,28 @@ export interface IngestStore {
   amountPdfCandidates?(limit: number): Promise<Result<AmountPdfCandidate[]>>;
   /** 공고문 PDF에서 읽은 금액 저장 (ingest_set_pdf_amounts). ok=false면 시도만 기록 */
   setPdfAmounts?(input: PdfAmountsWrite): Promise<Result<string>>;
+  /** 위치(시군구)가 없고 공고문 PDF·주택목록 엑셀이 있는 공고의 파일들 (ingest_area_file_candidates) */
+  areaFileCandidates?(limit: number): Promise<Result<AreaFileCandidate[]>>;
+  /** 파일에서 읽은 시군구 저장 (ingest_set_file_areas). ok=false면 시도만 기록 */
+  setFileAreas?(input: FileAreasWrite): Promise<Result<string>>;
+}
+
+/** 후보 파일 한 줄 (공고 하나에 공고문 PDF·주택목록 엑셀 최대 2줄) */
+export interface AreaFileCandidate {
+  source: NoticePayload['source'];
+  source_notice_id: string;
+  region_sido: string | null;
+  file_kind: 'pdf' | 'xlsx';
+  file_name: string;
+  file_url: string;
+}
+
+export interface FileAreasWrite {
+  source: NoticePayload['source'];
+  source_notice_id: string;
+  file_url: string;
+  ok: boolean;
+  areas?: string[];
 }
 
 export interface AmountPdfCandidate extends PdfCandidate {
@@ -819,6 +842,80 @@ export async function runAmountPdf(board: ApiClient, store: IngestStore, log: Lo
       stats.failed += 1;
       fail({ ...r.error, message: `amount-pdf ${c.source_notice_id}: ${r.error.message}` });
     } else if (rows.length > 0) stats.read += 1;
+  }
+  return stats;
+}
+
+/**
+ * 위치가 없는 공고(지방공사·GH 등)의 주택목록 엑셀·공고문 PDF → 단지 시군구 (pdf-areas.ts). ingest-pdf가 금액 다음에 부른다.
+ * 엑셀(가볍다)을 먼저 보고 못 찾으면 PDF. 받기 전에 시도로 먼저 적어 두고(7일 동안 다시 받지 않음), 파일과 글자는 저장하지 않는다.
+ * stats.read: 시군구를 찾은 공고 수
+ */
+export async function runAreaFile(
+  board: ApiClient,
+  store: IngestStore,
+  log: Logger,
+  opts: PdfOptions & { xlsxCells: (bytes: Uint8Array) => Promise<string[]> },
+): Promise<PdfStats> {
+  const stats: PdfStats = { candidates: 0, read: 0, failed: 0, errors: [] };
+  const fail = (e: IngestError) => {
+    if (stats.errors.length < MAX_ERRORS) stats.errors.push(e);
+    log({ level: 'warn', event: 'ingest_error', code: e.code, source: e.source, message: e.message });
+  };
+  if (!store.areaFileCandidates || !store.setFileAreas) return stats;
+  const clock = opts.clock ?? Date.now;
+  const cands = await store.areaFileCandidates(opts.limit ?? 1);
+  if (!cands.ok) {
+    fail(cands.error);
+    return stats;
+  }
+  const byNotice = new Map<string, AreaFileCandidate[]>();
+  for (const c of cands.value) {
+    const k = `${c.source}:${c.source_notice_id}`;
+    byNotice.set(k, [...(byNotice.get(k) ?? []), c]);
+  }
+  stats.candidates = byNotice.size;
+  for (const files of byNotice.values()) {
+    if (opts.deadline !== undefined && clock() > opts.deadline) break;
+    files.sort((a, b) => (a.file_kind === 'xlsx' ? 0 : 1) - (b.file_kind === 'xlsx' ? 0 : 1));
+    const first = files[0]!;
+    const key = { source: first.source, source_notice_id: first.source_notice_id };
+    const mark = await store.setFileAreas({ ...key, file_url: first.file_url, ok: false });
+    if (!mark.ok) {
+      fail({ ...mark.error, message: `area-file ${key.source_notice_id}: ${mark.error.message}` });
+      continue;
+    }
+    let areas: string[] = [];
+    let used = first.file_url;
+    let readAny = false;
+    for (const f of files) {
+      const bytes = await board.getBytes(f.file_url);
+      if (!bytes.ok) {
+        fail({ ...bytes.error, message: `area-file ${key.source_notice_id}: ${bytes.error.message}` });
+        continue;
+      }
+      try {
+        areas =
+          f.file_kind === 'xlsx'
+            ? areasFromListCells(await opts.xlsxCells(bytes.value), f.region_sido)
+            : areasFromNoticeText(await opts.pdfText(bytes.value), f.region_sido);
+        readAny = true;
+      } catch (e) {
+        log({ level: 'warn', event: 'area_file_parse_failed', notice: key.source_notice_id, message: e instanceof Error ? e.message : String(e) });
+      }
+      used = f.file_url;
+      if (areas.length > 0) break;
+    }
+    if (!readAny) {
+      stats.failed += 1;
+      continue;
+    }
+    // 읽기는 끝났다(ok). 위치를 못 찾았어도 같은 파일을 다시 받지 않는다
+    const r = await store.setFileAreas({ ...key, file_url: used, ok: true, areas });
+    if (!r.ok) {
+      stats.failed += 1;
+      fail({ ...r.error, message: `area-file ${key.source_notice_id}: ${r.error.message}` });
+    } else if (areas.length > 0) stats.read += 1;
   }
   return stats;
 }

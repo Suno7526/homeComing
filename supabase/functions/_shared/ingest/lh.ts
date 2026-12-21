@@ -320,7 +320,8 @@ const SIDO_FULL: Array<[RegExp, string]> = [
   [/^제주/, '제주특별자치도'],
 ];
 
-function sidoFull(text: unknown): string | null {
+/** "경남"·"경상남도"·"광주전남" → DB에 들어 있는 시도 정식 이름 */
+export function sidoFull(text: unknown): string | null {
   const s = cleanText(text);
   return s ? (SIDO_FULL.find(([re]) => re.test(s))?.[1] ?? null) : null;
 }

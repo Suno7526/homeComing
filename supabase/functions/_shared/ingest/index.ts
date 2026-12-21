@@ -12,3 +12,4 @@ export * from './hash.ts';
 export * from './pipeline.ts';
 export * from './auth.ts';
 export * from './competition.ts';
+export * from './pdf-areas.ts';

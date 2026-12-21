@@ -128,9 +128,10 @@ export interface ApiClient {
 /**
  * 첨부를 받아도 되는 호스트. 저장된 주소를 그대로 따라가지 않도록 목록으로 막는다.
  * robots.txt 확인(2026-12-20): GH 첨부 CDN Allow: /*, 울산도시공사 Allow: /, 대전도시공사 robots.txt 없음, 인천도시공사 `*` Allow: / (2026-12-21)
+ * 대구도시개발공사 www.dudc.or.kr `*` Allow: / (Disallow /upload 등, 첨부는 /dudc/boardDownload) (2026-12-21)
  * 서울 청년안심주택 soco.seoul.go.kr robots.txt 없음 (2026-12-19 검토, board-review.md) — 공고문 첨부에서 금액을 읽는다 (2026-12-21)
  */
-export const BYTE_HOSTS: ReadonlySet<string> = new Set(['apply-cdn.gh.or.kr', 'www.umca.co.kr', 'www.dcco.kr', 'www.ih.co.kr', 'soco.seoul.go.kr']);
+export const BYTE_HOSTS: ReadonlySet<string> = new Set(['apply-cdn.gh.or.kr', 'www.umca.co.kr', 'www.dcco.kr', 'www.ih.co.kr', 'soco.seoul.go.kr', 'www.dudc.or.kr']);
 export const MAX_FILE_BYTES = 15_000_000;
 
 /** 키 오류 등은 XML로 온다: <returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg> */
