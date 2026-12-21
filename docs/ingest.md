@@ -190,3 +190,11 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 - 청약홈 주택형(`…Mdl` 오퍼레이션)의 전용면적은 아직 받지 않는다.
 - 2026-12-20 로컬 실행 중 SH 사이트가 모든 요청을 `/error/infomation.html`로 돌려 목록 파싱 오류가 한 번 났다(점검으로 보임). 다음 회차에는 정상이었다.
 - 앱 목록은 정정된 원공고(다른 공고의 `previous_notice_id`로 참조되는 공고)를 숨겨야 한다 → M5b 목록 쿼리.
+
+## 공고문 PDF 금액표 (2026-12-21)
+
+- `ingest-pdf`가 GH·지방공사 일정 읽기 다음에 금액이 없는 청년안심주택·GH·지방공사 공고의 공고문 PDF를 받아 금액표를 읽는다(`runAmountPdf`, body `amount_limit` 0~5, 기본 1 — PDF 여러 개를 한 번에 읽으면 로컬 CPU 한도에 걸렸다).
+- 대상·저장: `ingest_amount_pdf_candidates` → `ingest_set_pdf_amounts` (`20261222000200_pdf_amounts.sql`). 숫자만 `notice_pdf_amounts`에 둔다. 받기 전에 `ingest_amount_attempts`에 실패로 표시하고, 읽으면 성공으로 바꾼다 → 표를 못 찾은 PDF도 다시 받지 않는다.
+- 청년안심주택 공고문 주소: `https://soco.seoul.go.kr/coHouse/cmmn/file/fileDown.do?atchFileId=<raw.soco.atchFileId>&fileSn=1` (첫 첨부). `soco.seoul.go.kr`는 바이트 받기 허용 호스트.
+- `ingest_upsert_notice`가 주택형·금액을 통째로 바꿔 쓰므로 PDF 금액은 별도 표에 두고, `notice_cards`가 주택형 금액이 없을 때만 PDF 금액으로 범위를 채운다. 상세 화면은 주택형이 없을 때 "공고문 PDF에서 읽은 기준 금액" 줄을 보여 준다.
+- 표 꼴 두 가지: (1) 청년안심주택 "(단위 : 만 원|천원|원)" 다음 줄들 끝에 보증금·임대료 쌍(비율별 여러 쌍), (2) GH·지방공사 "임대조건" 아래 "임대보증금(원)" 머리 — 계약금·잔금 칸이 있으면 첫 큰 수가 보증금, 마지막이 월세.

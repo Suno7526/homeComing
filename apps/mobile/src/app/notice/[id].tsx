@@ -1,7 +1,7 @@
 // 공고 상세 (M5b·M6·M7·M8): 헤더 하트(관심) · D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 첨부·문의 → 원문 보기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
 import { evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER } from '@homecoming/reco';
-import { ddayInfo, groupNotice, layout, offsetSummary, radius, roundLabel, spacing, type NoticeGroup, type TimelineInput } from '@homecoming/shared';
+import { ddayInfo, formatWon, groupNotice, layout, offsetSummary, radius, roundLabel, spacing, type NoticeGroup, type TimelineInput } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -11,7 +11,7 @@ import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from 
 
 import { logEvent } from '@/data/behavior';
 import { COMPARE_MAX, dismissNotice, recordView, toggleBookmark, toggleCompare, undoDismiss, useCollections } from '@/data/collections';
-import { toCard, useNoticeDetail, type FileRow, type HouseTypeRow, type NoticeDetail, type RoundRow } from '@/data/notices';
+import { toCard, useNoticeDetail, type FileRow, type HouseTypeRow, type NoticeDetail, type PdfAmountRow, type RoundRow } from '@/data/notices';
 import { useProfile } from '@/data/profile';
 import { effectiveOffsets, enableAlerts, getPermission, PUSH_SUPPORTED, usePush } from '@/data/push';
 import { toRecoProfile } from '@/data/recommend';
@@ -80,6 +80,37 @@ function prices(d: NoticeDetail, type: HouseTypeRow | null, group: Group | null)
 }
 
 type Group = NoticeGroup<RoundRow, HouseTypeRow, FileRow>;
+
+/** 공고문 PDF 금액표에서 읽은 주택형별 금액. 보증금 비율별 전환 조건은 줄마다 하나 */
+function PdfAmounts({ rows }: { rows: readonly PdfAmountRow[] }) {
+  const { c } = useTokens();
+  return (
+    <View style={styles.pdfRows}>
+      {rows.map((r, i) => {
+        const type = r.house_type_name && /^\d+$/.test(r.house_type_name) ? `${r.house_type_name}형` : r.house_type_name;
+        const name = [type, r.exclusive_area !== null && `${Math.round(r.exclusive_area * 10) / 10}㎡`].filter(Boolean).join(' · ') || `주택형 ${i + 1}`;
+        const money = [`보증금 ${formatWon(r.deposit)}`, r.monthly_rent !== null && `월 ${formatWon(r.monthly_rent)}`].filter(Boolean).join(' · ');
+        return (
+          <View
+            key={`${r.sort_order}-${r.deposit}`}
+            style={[styles.pdfRow, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}
+            accessible
+            accessibilityLabel={`${name}, ${money}`}>
+            <AppText variant="subhead" tone="textSecondary">
+              {name}
+            </AppText>
+            <AppText variant="subhead" numeric style={styles.pdfMoney}>
+              {money}
+            </AppText>
+          </View>
+        );
+      })}
+      <AppText variant="footnote" tone="textTertiary">
+        공고문 PDF에서 읽은 기준 금액이에요. 호실마다 조금 다를 수 있어요
+      </AppText>
+    </View>
+  );
+}
 
 /**
  * 일정 단계: 모집 공고 → 회차들. 단지를 고른 화면에서는 회차 이름에 단지 이름을 붙이지 않는다.
@@ -260,6 +291,7 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
               주택형마다 달라요. 아래에서 주택형을 고르면 그 금액을 보여 드려요
             </AppText>
           ) : null}
+          {!type && houseTypes.length === 0 && d.pdfAmounts.length ? <PdfAmounts rows={d.pdfAmounts} /> : null}
         </View>
       </View>
 
@@ -492,6 +524,9 @@ const styles = StyleSheet.create({
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: layout.minTouch, paddingVertical: spacing.md },
   grow: { flex: 1 },
   subhead: { marginTop: spacing.xs },
+  pdfRows: { marginTop: spacing.md, gap: spacing.xs },
+  pdfRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm },
+  pdfMoney: { flexShrink: 1, textAlign: 'right' },
   state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: layout.screenPadding },
   center: { textAlign: 'center' },
 });

@@ -23,6 +23,7 @@ import { isShRecruit, normalizeSh, parseShDetail, parseShList, pickShForDetail, 
 import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
 import { normalizeElyes, parseElyesList, type ElyesItem } from './elyes.ts';
 import { LOCORP_BOARDS, LOCORP_IDS, locorpKey, normalizeLocorpAll, parseLocorpDetail, parseLocorpPeriod, parseLocorpHtml, parseLocorpJson, pickLocorpForDetail, type LocorpDetail, type LocorpItem } from './locorp.ts';
+import { parsePdfAmounts, type PdfAmountRow } from './pdf-amounts.ts';
 import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
 
 export interface IngestStore {
@@ -43,6 +44,22 @@ export interface IngestStore {
   locorpPdfCandidates?(limit: number): Promise<Result<PdfCandidate[]>>;
   /** 공고문 PDF에서 읽은 접수 기간 저장 (ingest_set_locorp_period). 이후 목록만 읽은 회차가 덮지 않도록 providers에 locorp_pdf를 붙인다 */
   setLocorpPeriod?(input: { source_notice_id: string; starts_at: string; ends_at: string | null }): Promise<Result<string>>;
+  /** 금액이 하나도 없고 공고문 PDF가 있는 청년안심주택·GH·지방공사 공고 (ingest_amount_pdf_candidates) */
+  amountPdfCandidates?(limit: number): Promise<Result<AmountPdfCandidate[]>>;
+  /** 공고문 PDF에서 읽은 금액 저장 (ingest_set_pdf_amounts). ok=false면 시도만 기록 */
+  setPdfAmounts?(input: PdfAmountsWrite): Promise<Result<string>>;
+}
+
+export interface AmountPdfCandidate extends PdfCandidate {
+  source: NoticePayload['source'];
+}
+
+export interface PdfAmountsWrite {
+  source: NoticePayload['source'];
+  source_notice_id: string;
+  file_url: string;
+  ok: boolean;
+  rows?: PdfAmountRow[];
 }
 
 export interface EligibilityWrite {
@@ -748,6 +765,60 @@ export async function runLocorpPdf(board: ApiClient, store: IngestStore, log: Lo
       stats.failed += 1;
       fail({ ...r.error, message: `locorp-pdf ${id}: ${r.error.message}` });
     }
+  }
+  return stats;
+}
+
+/**
+ * 금액이 없는 청년안심주택·GH·지방공사 공고의 공고문 PDF → 공급 금액표 (pdf-amounts.ts). ingest-pdf가 지방공사 다음에 부른다.
+ * 받기 전에 실패로 먼저 적어 두고(7일 동안 다시 받지 않음), PDF와 글자는 저장하지 않는다(보증금·월세 숫자만).
+ * stats.read: 금액을 찾은 공고 수
+ */
+export async function runAmountPdf(board: ApiClient, store: IngestStore, log: Logger, opts: PdfOptions): Promise<PdfStats> {
+  const stats: PdfStats = { candidates: 0, read: 0, failed: 0, errors: [] };
+  const fail = (e: IngestError) => {
+    if (stats.errors.length < MAX_ERRORS) stats.errors.push(e);
+    log({ level: 'warn', event: 'ingest_error', code: e.code, source: e.source, message: e.message });
+  };
+  if (!store.amountPdfCandidates || !store.setPdfAmounts) return stats;
+  const clock = opts.clock ?? Date.now;
+  const cands = await store.amountPdfCandidates(opts.limit ?? 1);
+  if (!cands.ok) {
+    fail(cands.error);
+    return stats;
+  }
+  stats.candidates = cands.value.length;
+  for (const c of cands.value) {
+    if (opts.deadline !== undefined && clock() > opts.deadline) break;
+    const key = { source: c.source, source_notice_id: c.source_notice_id, file_url: c.file_url };
+    const mark = await store.setPdfAmounts({ ...key, ok: false });
+    if (!mark.ok) {
+      fail({ ...mark.error, message: `amount-pdf ${c.source_notice_id}: ${mark.error.message}` });
+      continue;
+    }
+    const bytes = await board.getBytes(c.file_url);
+    if (!bytes.ok) {
+      stats.failed += 1;
+      fail({ ...bytes.error, message: `amount-pdf ${c.source_notice_id}: ${bytes.error.message}` });
+      continue;
+    }
+    let text = '';
+    try {
+      text = await opts.pdfText(bytes.value);
+    } catch (e) {
+      log({ level: 'warn', event: 'pdf_parse_failed', notice: c.source_notice_id, message: e instanceof Error ? e.message : String(e) });
+    }
+    if (text.replace(/\s/g, '').length < MIN_PDF_TEXT) {
+      stats.failed += 1;
+      continue;
+    }
+    const rows = parsePdfAmounts(text);
+    // 읽기는 끝났다(ok). 금액표가 이미지라 못 찾았어도 같은 파일을 다시 받지 않는다 (정정 공고는 새 공고로 들어온다)
+    const r = await store.setPdfAmounts({ ...key, ok: true, rows });
+    if (!r.ok) {
+      stats.failed += 1;
+      fail({ ...r.error, message: `amount-pdf ${c.source_notice_id}: ${r.error.message}` });
+    } else if (rows.length > 0) stats.read += 1;
   }
   return stats;
 }

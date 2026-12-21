@@ -1,5 +1,18 @@
 import type { ApiClient, EndpointName } from './client.ts';
-import { lhWindow, myhomeWindow, pickForDetail, runGhPdf, runIngest, runLocorpPdf, type EligibilityWrite, type IngestStore, type PdfCandidate } from './pipeline.ts';
+import {
+  lhWindow,
+  myhomeWindow,
+  pickForDetail,
+  runAmountPdf,
+  runGhPdf,
+  runIngest,
+  runLocorpPdf,
+  type AmountPdfCandidate,
+  type EligibilityWrite,
+  type IngestStore,
+  type PdfAmountsWrite,
+  type PdfCandidate,
+} from './pipeline.ts';
 import type { LhListItem } from './lh.ts';
 import { loadFixture, loadTextFixture } from './testing.ts';
 import { err, ok, type LogEvent, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
@@ -478,6 +491,41 @@ describe('자격 조건', () => {
     const store = { ...eligibilityStore(), ghPdfCandidates: async () => err({ code: 'api' as const, source: 'db', message: 'down' }) };
     const stats = await runGhPdf(fakeClient(), store, () => {}, { pdfText: async () => pdfText });
     expect(stats.errors[0]?.message).toBe('down');
+  });
+
+  it('금액 PDF: 표를 찾으면 금액을 저장하고, 못 찾아도 읽은 것으로 남긴다. 받기 실패는 실패로', async () => {
+    const writes: PdfAmountsWrite[] = [];
+    const cands: AmountPdfCandidate[] = [
+      { ...cand('6942', 'https://soco.seoul.go.kr/table'), source: 'seoul_youth' },
+      { ...cand('6944', 'https://soco.seoul.go.kr/image'), source: 'seoul_youth' },
+      { ...cand('sr7155-9', 'https://apply-cdn.gh.or.kr/broken'), source: 'gh' },
+    ];
+    const store = {
+      ...fakeStore(),
+      async amountPdfCandidates(limit: number): Promise<Result<AmountPdfCandidate[]>> {
+        return ok(cands.slice(0, limit));
+      },
+      async setPdfAmounts(w: PdfAmountsWrite): Promise<Result<string>> {
+        writes.push(w);
+        return ok(w.ok && w.rows?.length ? 'set' : 'marked');
+      },
+    };
+    const table = ['[공급현황] (단위 : 원)', '(타입) 호수 보증금액(기준) 임대료', '17.05㎡', '(26A)', '1509호 73,561,000 320,000'].join('\n');
+    const stats = await runAmountPdf(fakeClient(), store, () => {}, {
+      limit: 3,
+      pdfText: async (bytes) => `${pdfText}\n${new TextDecoder().decode(bytes).endsWith('table') ? table : ''}`,
+    });
+    expect(stats).toMatchObject({ candidates: 3, read: 1, failed: 1 });
+    expect(writes.map((w) => [w.source_notice_id, w.ok, w.rows?.length ?? null])).toEqual([
+      ['6942', false, null],
+      ['6942', true, 1],
+      ['6944', false, null],
+      ['6944', true, 0],
+      ['sr7155-9', false, null],
+    ]);
+    expect(writes[1]?.rows?.[0]).toEqual({ name: '26A', area: 17.05, deposit: 73_561_000, rent: 320_000, households: null });
+    const none = await runAmountPdf(fakeClient(), fakeStore(), () => {}, { pdfText: async () => pdfText });
+    expect(none.candidates).toBe(0);
   });
 
   it('수집 회차는 PDF를 받지 않는다', async () => {

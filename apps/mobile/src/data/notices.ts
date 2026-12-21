@@ -207,6 +207,16 @@ export interface NoticeDetail {
   units: UnitRow[];
   /** 계층별 자격 조건 (없으면 빈 배열) */
   eligibility: NoticeEligibility[];
+  /** 공고문 PDF 금액표에서 읽은 금액 (주택형 금액이 없을 때 쓴다) */
+  pdfAmounts: PdfAmountRow[];
+}
+
+export interface PdfAmountRow {
+  house_type_name: string | null;
+  exclusive_area: number | null;
+  deposit: number;
+  monthly_rent: number | null;
+  sort_order: number;
 }
 
 async function fetchDetail(id: string): Promise<NoticeDetail | null> {
@@ -215,7 +225,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     supabase
       .from('notices')
       .select(
-        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence)',
+        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence), notice_pdf_amounts(house_type_name, exclusive_area, deposit, monthly_rent, sort_order)',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -234,6 +244,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     notice_files: FileRow[];
     notice_units: UnitRow[] | null;
     notice_eligibility: NoticeEligibility[] | null;
+    notice_pdf_amounts: PdfAmountRow[] | null;
   };
   return {
     card: card.data as NoticeCardRow,
@@ -254,6 +265,15 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
       car_asset_limit: e.car_asset_limit === null ? null : Number(e.car_asset_limit),
       parse_confidence: e.parse_confidence === null ? null : Number(e.parse_confidence),
     })),
+    // bigint·numeric은 문자열로 올 수 있다
+    pdfAmounts: [...(f.notice_pdf_amounts ?? [])]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((r) => ({
+        ...r,
+        deposit: Number(r.deposit),
+        monthly_rent: r.monthly_rent === null ? null : Number(r.monthly_rent),
+        exclusive_area: r.exclusive_area === null ? null : Number(r.exclusive_area),
+      })),
   };
 }
 

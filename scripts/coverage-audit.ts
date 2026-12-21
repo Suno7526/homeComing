@@ -1,9 +1,10 @@
 // 수집 누락 점검 (읽기 전용). 기관 게시판·청약홈 원본 목록을 다시 읽어 우리 DB(notices)와 대조한다.
-// 실행: node --env-file=.env scripts/coverage-audit.ts [--days 28] [--skip-boards]
-//  - DB는 apps/mobile/.env.local의 Supabase 주소·anon 키로 읽는다 (공고는 공개 읽기)
+// 실행: node --env-file=.env scripts/coverage-audit.ts [--days 28] [--skip-boards] [--fail-on-missing]
+//  - DB는 환경 변수 SUPABASE_URL·SUPABASE_ANON_KEY, 없으면 apps/mobile/.env.local의 Supabase 주소·anon 키로 읽는다 (공고는 공개 읽기)
+//  - 매일 점검: .github/workflows/coverage-audit.yml (결과는 Actions 요약 화면, 빠짐이 있으면 실패로 끝나 알림)
 //  - 게시판은 수집과 같은 User-Agent, 요청 간격 2초, 기간 안의 쪽만 읽는다. 저장·재게시하지 않는다
 //  - 결과: 출처별 "원본 n건 / DB에 있음 m건 / 빠짐" + 빠진 공고 목록, 수집 범위 밖(민간 분양 등) 요약
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 import { parseApplyhomeResponse, type ApplyhomeItem } from '../supabase/functions/_shared/ingest/applyhome.ts';
 import { GH_BASE, GH_BOARDS, ghKey, parseGhList, type GhBoard, type GhListItem } from '../supabase/functions/_shared/ingest/gh.ts';
@@ -48,6 +49,8 @@ interface DbNotice {
   agency_name: string;
 }
 function mobileEnv(): { url: string; key: string } {
+  // GitHub Actions(매일 점검)는 환경 변수로 받는다
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) return { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_ANON_KEY };
   const s = readFileSync(new URL('../apps/mobile/.env.local', import.meta.url), 'utf8');
   const g = (k: string) => new RegExp(`^${k}=(.*)$`, 'm').exec(s)?.[1]?.trim() ?? '';
   return { url: g('EXPO_PUBLIC_SUPABASE_URL'), key: g('EXPO_PUBLIC_SUPABASE_ANON_KEY') };
@@ -302,4 +305,24 @@ for (const [name, run] of tasks) {
   }
 }
 const total = sections.filter((s) => !s.name.includes('범위 밖'));
-console.log(`\n# 요약: 범위 안 원본 ${total.reduce((a, s) => a + s.total, 0)}건 중 빠짐 ${total.reduce((a, s) => a + s.missing.length, 0)}건`);
+const missingCount = total.reduce((a, s) => a + s.missing.length, 0);
+const summary = `범위 안 원본 ${total.reduce((a, s) => a + s.total, 0)}건 중 빠짐 ${missingCount}건`;
+console.log(`\n# 요약: ${summary}`);
+
+// GitHub Actions 요약 화면: 출처별 표 + 빠진 공고(그대로 다음 수집·새 출처 검토 목록이 된다)
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const lines = [
+    `# 수집 누락 점검 — 최근 ${DAYS}일 (${since} ~ ${today})`,
+    '',
+    `**${summary}**`,
+    '',
+    '| 출처 | 원본 | DB | 빠짐 |',
+    '| --- | ---: | ---: | ---: |',
+    ...sections.map((s) => `| ${s.name} | ${s.total} | ${s.found} | ${s.missing.length} |`),
+    '',
+    ...total.filter((s) => s.missing.length).flatMap((s) => [`### ${s.name}`, ...s.missing.slice(0, 40).map((m) => `- ${m}`), '']),
+  ];
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+}
+// 매일 점검은 빠진 게 있으면 실패로 끝나 저장소 주인에게 알림이 간다
+if (args.includes('--fail-on-missing') && missingCount > 0) process.exitCode = 1;
