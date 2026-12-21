@@ -112,3 +112,22 @@ export function timelineSteps(rounds: readonly TimelineInput[], now: Date): Time
     return { ...r, state };
   });
 }
+
+/** 일정 미정(원문 확인) 공고는 게시 후 이 일수가 지나면 목록·추천·지도에서 숨긴다 */
+export const TBD_HIDE_DAYS = 60;
+
+/**
+ * 아직 볼 만한 공고만 남기는 PostgREST `or` 필터 (notice_cards 기준).
+ * - 마감이 지나지 않은 공고
+ * - 마감을 모르는 공고 중: 상시·공고 시까지 모집(tbd 아님), 게시 후 TBD_HIDE_DAYS일 안, 게시일이 없으면 처음 본 지 그 안
+ */
+export function openNoticesFilter(now: Date): string {
+  const nowIso = now.toISOString();
+  const cutoffMs = now.getTime() - TBD_HIDE_DAYS * DAY;
+  const cutoffDate = new Date(cutoffMs + KST_OFFSET).toISOString().slice(0, 10);
+  const cutoffIso = new Date(cutoffMs).toISOString();
+  return (
+    `subscription_ends_at.gte.${nowIso},` +
+    `and(subscription_ends_at.is.null,or(schedule_kind.neq.tbd,announce_date.gte.${cutoffDate},and(announce_date.is.null,first_seen_at.gte.${cutoffIso})))`
+  );
+}

@@ -186,8 +186,8 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/client.ts": {
-    "mtime": 1797778112.5255756,
-    "seen": 1797813878.9268918,
+    "mtime": 1797813895.5914938,
+    "seen": 1797817121.472848,
     "ast_hash": "39e2f398a98450ca525091aa68b0602c",
     "semantic_hash": ""
   },
@@ -252,14 +252,14 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/pipeline.test.ts": {
-    "mtime": 1797813720.352744,
-    "seen": 1797813878.929656,
+    "mtime": 1797813895.597823,
+    "seen": 1797817121.4763114,
     "ast_hash": "af30c26f3a60ce938ca9e38860ac3c2a",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/pipeline.ts": {
-    "mtime": 1797813704.856346,
-    "seen": 1797813878.9296594,
+    "mtime": 1797813895.598831,
+    "seen": 1797817121.4763174,
     "ast_hash": "784b29e1e0900460cae2df9e20c40c8a",
     "semantic_hash": ""
   },
@@ -270,8 +270,8 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/types.ts": {
-    "mtime": 1797778112.527084,
-    "seen": 1797813878.931114,
+    "mtime": 1797813895.600839,
+    "seen": 1797817121.4791293,
     "ast_hash": "e2ea41d581cbc6f4e8d5c3dca8151138",
     "semantic_hash": ""
   },
@@ -354,15 +354,15 @@
     "semantic_hash": ""
   },
   "docs/ingest.md": {
-    "mtime": 1797813837.09002,
-    "seen": 1797813878.9371715,
-    "ast_hash": "3ea0aa6b6b15dd0232a284c0d9588da6",
+    "mtime": 1797817108.1519747,
+    "seen": 1797817121.4838996,
+    "ast_hash": "756dacd6958159dfe9f988f003022b3b",
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1797813844.2319827,
-    "seen": 1797813878.9371748,
-    "ast_hash": "a4990f97509b7100ca662f8c21d8e658",
+    "mtime": 1797817108.1507037,
+    "seen": 1797817121.4839058,
+    "ast_hash": "023bfbf7c6e8884464d568fe28b670c1",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -918,9 +918,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/ingest-pdf/index.ts": {
-    "mtime": 1797778200.4219506,
-    "seen": 1797813878.9334366,
-    "ast_hash": "bf060356bb4836c1aee37979f23723f6",
+    "mtime": 1797813895.6019177,
+    "seen": 1797817121.4800098,
+    "ast_hash": "34ee3f4224f9c09e97b4c203561ce8bb",
     "semantic_hash": ""
   },
   ".claude/launch.json": {
@@ -996,15 +996,15 @@
     "semantic_hash": ""
   },
   "packages/shared/src/notice.test.ts": {
-    "mtime": 1797697851.3143857,
-    "seen": 1797698892.1754434,
-    "ast_hash": "c429360dc317674a9312dbb90dfce380",
+    "mtime": 1797817018.1657465,
+    "seen": 1797817121.4673758,
+    "ast_hash": "600ece900e8702d969c8e2e686760beb",
     "semantic_hash": ""
   },
   "packages/shared/src/notice.ts": {
-    "mtime": 1797694735.7181811,
-    "seen": 1797695568.954886,
-    "ast_hash": "011a74f3bada3b67a045b30f67357388",
+    "mtime": 1797817009.2417538,
+    "seen": 1797817121.4673784,
+    "ast_hash": "a1a5eaa01174ef85bf0b5d16a4d88915",
     "semantic_hash": ""
   },
   "apps/mobile/assets/fonts/LICENSE-Pretendard.md": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/notices.ts": {
-    "mtime": 1797727268.5205083,
-    "seen": 1797727813.6811984,
-    "ast_hash": "c72b50c3f1bf47e1ac06a75567d1b79c",
+    "mtime": 1797817017.8989398,
+    "seen": 1797817121.4533231,
+    "ast_hash": "c52308caf46470739725e01f01d9c4cb",
     "semantic_hash": ""
   },
   "apps/mobile/src/data/supabase.ts": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/recommend.ts": {
-    "mtime": 1797755840.5461917,
-    "seen": 1797756153.2753243,
-    "ast_hash": "5a2eeaf2cfd5f126bc596d4b3b31be7d",
+    "mtime": 1797817042.5395966,
+    "seen": 1797817121.453632,
+    "ast_hash": "ea658566eddcaedfad5f63cda3949380",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/choice.tsx": {
@@ -1368,9 +1368,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/map.ts": {
-    "mtime": 1797748707.9191382,
-    "seen": 1797748912.5384595,
-    "ast_hash": "7fe76035a0a937de26b10298d07abffa",
+    "mtime": 1797817042.6401641,
+    "seen": 1797817121.4533172,
+    "ast_hash": "6eb1fd794b72a98d189b35afa8c49513",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/map-canvas.tsx": {
@@ -1572,14 +1572,14 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/locorp.test.ts": {
-    "mtime": 1797813704.8573465,
-    "seen": 1797813878.9287007,
+    "mtime": 1797813895.5947764,
+    "seen": 1797817121.4741874,
     "ast_hash": "b40b54bb35c1fae622acc5f0f7dac8a5",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/locorp.ts": {
-    "mtime": 1797813704.855345,
-    "seen": 1797813878.9287057,
+    "mtime": 1797813895.5962975,
+    "seen": 1797817121.4741905,
     "ast_hash": "a6892919cc48fff8c5fe10453a5198bb",
     "semantic_hash": ""
   },
@@ -1626,15 +1626,15 @@
     "semantic_hash": ""
   },
   "fixtures/locorp-daejeon-detail.html": {
-    "mtime": 1797778134.4703085,
-    "seen": 1797813878.943983,
-    "ast_hash": "da1cc2eda3716c28e9207e47f7d87054",
+    "mtime": 1797813895.569918,
+    "seen": 1797817121.488414,
+    "ast_hash": "7294b9dedd5454b60e87d7bcc4ea3688",
     "semantic_hash": ""
   },
   "fixtures/locorp-ulsan-detail.html": {
-    "mtime": 1797778128.7181573,
-    "seen": 1797813878.9441934,
-    "ast_hash": "483c3ee5ca15789e184e2bb13bfba50b",
+    "mtime": 1797813895.569918,
+    "seen": 1797817121.4889143,
+    "ast_hash": "abc5332404e92a5c95e8ed1a6e34dfcf",
     "semantic_hash": ""
   },
   "package-lock.json": {

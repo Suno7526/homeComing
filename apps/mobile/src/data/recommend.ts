@@ -9,7 +9,7 @@ import {
   type RecoNotice,
   type RecoProfile,
 } from '@homecoming/reco';
-import type { ProfileAnswers } from '@homecoming/shared';
+import { openNoticesFilter, type ProfileAnswers } from '@homecoming/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { toCard, type ListItem, type NoticeCardRow } from './notices';
@@ -63,11 +63,10 @@ export function toRecoProfile(a: ProfileAnswers | null): RecoProfile {
 }
 
 async function fetchCandidates(now: Date): Promise<RecoItem[]> {
-  const nowIso = now.toISOString();
   const { data, error } = await supabase
     .from('notice_cards')
     .select('*')
-    .or(`subscription_ends_at.gte.${nowIso},subscription_ends_at.is.null`)
+    .or(openNoticesFilter(now))
     .order('subscription_ends_at', { ascending: true, nullsFirst: false })
     .order('id')
     .limit(CANDIDATES);

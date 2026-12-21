@@ -1,5 +1,5 @@
 import { formatKstDateTime, formatWon, splitWon, splitWonRange } from './format';
-import { ddayInfo, kstDay, timelineSteps } from './notice';
+import { ddayInfo, kstDay, openNoticesFilter, timelineSteps } from './notice';
 
 // 2026-12-20(일) 12:00 KST
 const NOW = new Date('2026-12-20T03:00:00Z');
@@ -100,5 +100,14 @@ describe('splitWonRange', () => {
   });
   it('단위가 다르면 앞 단위를 숫자에 붙인다', () => {
     expect(splitWonRange(98_000_000, 120_000_000)).toEqual({ value: '9,800만~1.2', unit: '억 원' });
+  });
+});
+
+describe('openNoticesFilter', () => {
+  it('마감 안 지난 공고, 상시 모집, 게시 60일 안의 일정 미정만 남긴다 (KST 날짜 기준)', () => {
+    expect(openNoticesFilter(NOW)).toBe(
+      'subscription_ends_at.gte.2026-12-20T03:00:00.000Z,' +
+        'and(subscription_ends_at.is.null,or(schedule_kind.neq.tbd,announce_date.gte.2026-10-21,and(announce_date.is.null,first_seen_at.gte.2026-10-21T03:00:00.000Z)))',
+    );
   });
 });

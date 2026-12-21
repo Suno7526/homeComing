@@ -1,6 +1,6 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
 import type { NoticeEligibility } from '@homecoming/reco';
-import { agencyShort, regionLabel, sidoNames, type RoundKind } from '@homecoming/shared';
+import { agencyShort, openNoticesFilter, regionLabel, sidoNames, type RoundKind } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NoticeCardData } from '@/ui';
@@ -69,8 +69,8 @@ export function toCard(r: NoticeCardRow): ListItem {
 async function fetchPage(q: NoticeQuery, page: number, now: Date) {
   const nowIso = now.toISOString();
   let req = supabase.from('notice_cards').select('*', { count: page === 0 ? 'exact' : undefined });
-  // 마감된 공고는 목록에서 뺀다 (일정 미정은 남긴다)
-  req = req.or(`subscription_ends_at.gte.${nowIso},subscription_ends_at.is.null`);
+  // 마감된 공고와 게시 후 60일 지난 일정 미정 공고는 목록에서 뺀다
+  req = req.or(openNoticesFilter(now));
   if (q.status === 'open') req = req.lte('subscription_starts_at', nowIso).gte('subscription_ends_at', nowIso);
   if (q.status === 'upcoming') req = req.gt('subscription_starts_at', nowIso);
   if (q.category) req = req.eq('category', q.category);
