@@ -154,6 +154,8 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [x] 서버: `_shared/geo` (주소 → 검색어 정리, UTM-K(GRS80) → 위경도, 주소정보누리집 클라이언트, 회차 실행기), Edge Function `geocode` (키 없으면 건너뜀), 마이그레이션 `20261220000500_geo_points` (geo_points 캐시·대기열 RPC·notice_map_points 뷰·pg_cron 수집 20분 뒤)
   - [x] 앱: 공고 탭 오른쪽 위 지도 버튼 → `/map`. 격자 클러스터(`@homecoming/shared` clusterPoints), 정확한 단지(채운 원) / 같은 시군구 단지 평균 자리(점선 원, "대략") / 위치 미정 수 요약, 한 자리를 누르면 아래 패널에 공고 카드. 웹은 안내 화면
   - [ ] 사용자: 주소정보누리집에서 검색·좌표제공 검색 API 승인키 신청 → `.env`의 `JUSO_SEARCH_KEY`, `JUSO_COORD_KEY` (운영은 `supabase secrets set`, 승인 필요)
+    - [x] 검색 키 (2026-12-21): `.env` `JUSO_SEARCH_KEY`. 검색 API 정상, 응답에 admCd·rnMgtSn·udrtYn·buldMnnm·buldSlno 모두 있음 (실측). 같은 키로 좌표 API는 E0001 → 좌표 키는 따로 받아야 한다
+    - [ ] 좌표제공 검색 API 키 → `.env` `JUSO_COORD_KEY`
   - [ ] 키 받은 뒤: 로컬에서 geocode 한 번 실행, 첫 좌표를 실제 지도와 대조(좌표계 확인), 검색 API 응답 필드(admCd·rnMgtSn·udrtYn·buldMnnm·buldSlno) 실측 확인
   - [ ] 실기기: iOS Apple 지도·Android Google 지도 확인. Android는 Google Maps API 키(app.json `android.config.googleMaps.apiKey`)가 필요 — 발급은 사용자 승인
   - 건물번호가 없는 주소("…일원", "…블록", "외 n필지")는 묻지 않고 skipped로 저장, 결과 없음과 함께 30일 뒤 다시 묻는다
