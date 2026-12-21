@@ -36,6 +36,12 @@ describe('scoreNotice', () => {
     it('희망 시도 전체("서울")면 서울 어느 구든 만점', () => {
       expect(scoreNotice(profile({ preferred_regions: ['서울'] }), notice({ region_sigungu: '노원구' }), NOW).parts.region).toBe(W.region);
     });
+    it('여러 단지 공고: 공고 시군구가 비면 단지 시군구 중 하나라도 맞으면 만점', () => {
+      const multi = notice({ region_sido: '경기도', region_sigungu: null, region_areas: ['부천시 소사구', '부천시 원미구'] });
+      const hit = scoreNotice(profile({ preferred_regions: ['경기도 부천시'] }), multi, NOW);
+      expect(hit.parts.region).toBe(W.region);
+      expect(scoreNotice(profile({ preferred_regions: ['경기도 수원시'] }), multi, NOW).parts.region).toBeCloseTo(W.region * recoConfig.score.regionSidoOnly);
+    });
     it('희망 지역이 없거나 공고 지역이 없으면 중립', () => {
       expect(scoreNotice(profile(), notice(), NOW).parts.region).toBe(W.region * 0.5);
       expect(scoreNotice(p, notice({ region_sido: null, region_sigungu: null }), NOW).parts.region).toBe(W.region * 0.5);

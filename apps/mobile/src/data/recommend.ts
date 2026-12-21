@@ -110,6 +110,7 @@ async function withEligibility(rows: Row[]): Promise<RecoItem[]> {
     house_type: r.supply_type ?? r.house_type,
     region_sido: r.region_sido,
     region_sigungu: r.region_sigungu,
+    region_areas: r.region_areas ?? null,
     price_deposit_min: num(r.deposit_min),
     price_rent_min: num(r.rent_min),
     price_sale_min: num(r.sale_min),

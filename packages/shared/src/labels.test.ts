@@ -1,4 +1,4 @@
-import { agencyShort, regionLabel, roundLabel, sidoNames, sidoShort } from './labels';
+import { agencyShort, areasLabel, regionLabel, roundLabel, sidoNames, sidoShort } from './labels';
 
 describe('labels', () => {
   it('기관 이름을 줄인다', () => {
@@ -25,6 +25,14 @@ describe('labels', () => {
     expect(sidoNames('전국')).toEqual(['전국']);
     expect(regionLabel('경기도', '수원시')).toBe('경기 수원시');
     expect(regionLabel(null, null)).toBeNull();
+  });
+  it('여러 단지 위치: 같은 시는 시 이름, 둘은 가운뎃점, 셋 이상은 외 n곳', () => {
+    expect(areasLabel(['부천시 소사구', '부천시 오정구', '부천시 원미구'])).toBe('부천시');
+    expect(areasLabel(['광산구', '영광군'])).toBe('광산구·영광군');
+    expect(areasLabel(['구미시', '김천시', '의성군'])).toBe('구미시 외 2곳');
+    expect(areasLabel(['강서구'])).toBe('강서구');
+    expect(areasLabel(null)).toBeNull();
+    expect(regionLabel('경기도', areasLabel(['부천시 소사구', '부천시 원미구']))).toBe('경기 부천시');
   });
   it('회차 이름', () => {
     expect(roundLabel('subscription')).toBe('청약 접수');

@@ -16,8 +16,11 @@ function kstDay(d: Date): number {
 function regionFit(profile: RecoProfile, n: RecoNotice, c: Config): { fit: number; label: string | null } {
   const wants = profile.preferred_regions.map(parseRegion).filter((r) => r !== null);
   if (wants.length === 0 || !n.region_sido) return { fit: c.neutral, label: null };
-  const matches = wants.map((w) => matchRegion(w, { sido: n.region_sido, sigungu: n.region_sigungu }));
-  if (matches.includes('sigungu')) return { fit: 1, label: n.region_sigungu ?? n.region_sido };
+  // 공고 시군구가 비어 있으면 단지 시군구들 중 하나라도 맞으면 된다
+  const places = n.region_sigungu ? [n.region_sigungu] : n.region_areas?.length ? [...n.region_areas] : [null];
+  const pairs = wants.flatMap((w) => places.map((p) => ({ p, m: matchRegion(w, { sido: n.region_sido, sigungu: p }) })));
+  const matches = pairs.map((x) => x.m);
+  if (matches.includes('sigungu')) return { fit: 1, label: pairs.find((x) => x.m === 'sigungu')?.p ?? n.region_sido };
   if (matches.includes('sido') || matches.includes('unknown')) return { fit: c.regionSidoOnly, label: null };
   return { fit: 0, label: null };
 }

@@ -67,6 +67,8 @@ export interface RecoNotice {
   house_type: string | null;
   region_sido: string | null;
   region_sigungu: string | null;
+  /** 여러 단지 공고의 단지 시군구들. region_sigungu가 비어 있을 때 대신 비교한다 */
+  region_areas?: readonly string[] | null;
   /** 원 */
   price_deposit_min: number | null;
   price_rent_min: number | null;

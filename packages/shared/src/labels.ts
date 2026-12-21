@@ -82,6 +82,20 @@ export function regionLabel(sido: string | null, sigungu: string | null): string
   return [s, sigungu].filter(Boolean).join(' ') || null;
 }
 
+/**
+ * 여러 단지 공고의 단지 시군구들 → 짧은 위치 이름.
+ * 모두 같은 시("부천시 소사구"·"부천시 원미구") → "부천시", 둘이면 "광산구·영광군", 셋 이상이면 "구미시 외 2곳"
+ */
+export function areasLabel(areas: readonly string[] | null | undefined): string | null {
+  const list = [...new Set((areas ?? []).map((a) => a.trim()).filter(Boolean))];
+  if (list.length === 0) return null;
+  if (list.length === 1) return list[0]!;
+  const heads = new Set(list.map((a) => a.split(/\s+/)[0]));
+  if (heads.size === 1 && list.every((a) => a.includes(' '))) return [...heads][0]!;
+  if (list.length === 2) return list.join('·');
+  return `${list[0]} 외 ${list.length - 1}곳`;
+}
+
 export type RoundKind = 'subscription' | 'document_target_announce' | 'documents' | 'winner' | 'contract' | 'other';
 
 const ROUND_LABEL: Record<RoundKind, string> = {

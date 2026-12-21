@@ -1,6 +1,6 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
 import type { ChanceRow, NoticeEligibility } from '@homecoming/reco';
-import { agencyShort, openNoticesFilter, regionLabel, sidoNames, type RoundKind } from '@homecoming/shared';
+import { agencyShort, areasLabel, openNoticesFilter, regionLabel, sidoNames, type RoundKind } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NoticeCardData } from '@/ui';
@@ -42,6 +42,8 @@ export interface NoticeCardRow {
   sale_max: number | null;
   subscription_starts_at: string | null;
   subscription_ends_at: string | null;
+  /** 여러 단지 공고의 단지 시군구들 (공고 시군구가 비어 있을 때 위치 표시·지역 비교에 쓴다) */
+  region_areas?: string[] | null;
 }
 
 export interface ListItem extends NoticeCardData {
@@ -53,7 +55,7 @@ export function toCard(r: NoticeCardRow): ListItem {
     id: r.id,
     title: r.title,
     agency: agencyShort(r.source, r.agency_name),
-    region: regionLabel(r.region_sido, r.region_sigungu),
+    region: regionLabel(r.region_sido, r.region_sigungu ?? areasLabel(r.region_areas)),
     houseType: r.supply_type ?? r.house_type,
     deposit: r.deposit_min,
     depositMax: r.deposit_max,
