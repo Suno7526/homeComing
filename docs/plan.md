@@ -89,7 +89,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [x] 서울 청년안심주택 soco 목록 JSON
   - [x] GH 청약·임대센터 (apply.gh.or.kr sr7150·sr7155, 상세 공급일정·주택형·접수처)
   - [x] SH 모집공고 (i-sh.co.kr m_247 목록 2쪽 + 상세 회차당 8건: 접수·서류·발표·계약 일정, 공급 호수, 문의처, 첨부 링크)
-  - [ ] iH 공지사항 임대 모집 (ih.co.kr 일반임대, 일정은 첨부 PDF에만 → PDF 글자 추출 필요, **사용자 승인 후**)
+  - [x] iH 공지사항 임대 모집 (2026-12-21 사용자 승인 "ih 수집 진행해"): 일반임대 목록 50건 → 모집 글, 상세에서 첨부 링크, 공고문 PDF는 ingest-pdf가 접수 기간·자격 조건을 읽는다. 로컬에서 모집 7건 수집(실패 0), PDF 1건 읽어 11.09~11.13 확인
   - [ ] 롯데 엘리스 민간임대 (이미지 공고 → OCR 필요, Edge Function 밖 실행 방법 결정 필요)
   - [x] 청약홈 ↔ 청년안심주택 중복 확인 → 2026-12-19 실측(청년안심주택 150건, 07-30~12-19)에서 겹침 0건 → 합치기 불필요, 점검 쿼리만 [ingest.md](ingest.md)에 둠
 - [ ] M2b-6 기관별 수집률 4주 측정 → 보고
@@ -177,7 +177,7 @@ packages/reco (순수 TS) ── 앱과 Edge Function이 공유
   - [ ] 사용자: 처리방침 자리표시 채우기(시행일·운영자·보호책임자 이름·이메일·Supabase 리전) → 웹에 게시해 URL 확보. 출시 전 법률 검토 권장
   - [ ] 사용자: `eas init`(Expo 계정), `eas env`에 운영 Supabase 주소·anon 키, Apple Developer·Google Play 계정
   - [ ] 실기기: Maestro 4개 흐름 통과, VoiceOver·TalkBack으로 홈→상세→알림 켜기, 큰 글씨(최대)에서 잘림 없음, 모션 줄이기에서 이동 애니메이션 없음, 다크 모드
-  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`1100`, Edge Function 5개: ingest·ingest-pdf·send-due-pushes·geocode·delete-account) — 승인 필요
+  - [ ] 스크린샷 촬영(6.9형 iPhone·Play 휴대전화), 운영 배포(`db push` 마이그레이션 `0100`~`1100`·`20261221000100`, Edge Function 5개: ingest·ingest-pdf·send-due-pushes·geocode·delete-account) — 승인 필요
 
 ### 마일스톤별 완료 기준 (요약)
 - **M2**: 로컬에서 `ingest-*`를 실행하면 실제 공고가 notices에 들어가고, 같은 실행을 반복해도 중복이 생기지 않는다(멱등). 정정공고가 이전 공고와 연결된다.

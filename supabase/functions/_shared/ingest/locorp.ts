@@ -1,8 +1,8 @@
-// 광역 지방공사 임대 공고 게시판 어댑터 (대구·울산·대전·경북·경남·충남). 근거: docs/coverage-audit.md "지방공사 임대 공고 점검".
+// 광역 지방공사 임대 공고 게시판 어댑터 (대구·울산·대전·경북·경남·충남·인천). 근거: docs/coverage-audit.md "지방공사 임대 공고 점검".
 // 목록 1~몇 쪽의 제목·게시일·원문 링크를 읽는다. 상세 페이지를 회차당 몇 건씩 읽어 본문의 접수 기간(대구·경북·경남)이나
-// 첨부 공고문 링크(울산·대전)를 얻는다. 울산·대전 공고문 PDF는 ingest-pdf가 한 건씩 받아 접수 기간을 읽는다 (runLocorpPdf).
+// 첨부 공고문 링크(울산·대전·인천)를 얻는다. 이 공고문 PDF는 ingest-pdf가 한 건씩 받아 접수 기간을 읽는다 (runLocorpPdf).
 // 본문·PDF 글자는 저장하지 않는다. 충남은 첨부 링크가 세션에 묶여 있어(직접 요청 시 '잘못된 접근') 일정은 원문 확인(tbd).
-// robots.txt (2026-12-20 확인): 대구·울산 Allow: /, 대전·경북·경남·충남은 robots.txt 없음. 게시판 경로를 막는 곳은 넣지 않았다.
+// robots.txt (2026-12-20 확인): 대구·울산 Allow: /, 인천(iH) `*` Allow: /(Googlebot만 게시판 금지, 2026-12-21), 대전·경북·경남·충남은 robots.txt 없음. 게시판 경로를 막는 곳은 넣지 않았다.
 // 부산도시공사는 robots.txt는 허용이지만 식별 User-Agent에 403을 돌려줘서 넣지 않았다 (우회하지 않는다).
 import { cleanText, inferSchedule, kstEnd, kstStart, parseDate } from './parse.ts';
 import { htmlText, parseSocoRange, type SocoRange } from './soco.ts';
@@ -10,7 +10,7 @@ import type { EndpointName } from './client.ts';
 import { fileKind } from './gh.ts';
 import type { FilePayload, NoticePayload } from './types.ts';
 
-export type LocorpId = 'daegu' | 'ulsan' | 'daejeon' | 'gyeongbuk' | 'gyeongnam' | 'chungnam';
+export type LocorpId = 'daegu' | 'ulsan' | 'daejeon' | 'gyeongbuk' | 'gyeongnam' | 'chungnam' | 'incheon';
 
 interface LocorpBoard {
   agency: string;
@@ -24,6 +24,8 @@ interface LocorpBoard {
   pages: number;
   /** HTML 행에서 글 id */
   rowId?: RegExp;
+  /** 표(<tr>)가 아닌 게시판의 행 나누기 */
+  rows?: (html: string) => string[];
   /** 이 게시판의 임대 분류인지 (HTML 행 글자 또는 JSON 분류 값) */
   isRent: (category: string) => boolean;
   viewUrl: (id: string) => string;
@@ -127,6 +129,26 @@ export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
     viewUrl: (id) => `https://www.cndc.kr/bbs/view.do?key=2404080002&pstSn=${encodeURIComponent(id)}`,
     sigungu: ['천안시', '공주시', '보령시', '아산시', '서산시', '논산시', '계룡시', '당진시', '금산군', '부여군', '서천군', '청양군', '홍성군', '예산군', '태안군'],
   },
+  incheon: {
+    agency: '인천도시공사',
+    sido: '인천광역시',
+    endpoint: 'locorp_incheon_list',
+    format: 'html',
+    // 공지사항의 '일반임대' 분류. 결과 발표·입주 안내가 대부분이라 한 쪽 50건(약 5개월)을 읽는다
+    params: (page) => ({ cate1: 'general', bcd: 'notice', pgdiv: 'general', pgno: String(page), listsz: '50' }),
+    pages: 1,
+    rowId: /msg_seq=(\d+)/,
+    rows: (html) => html.split(/(?=<li>\s*<p class="title")/).slice(1),
+    isRent: (row) => /일반임대/.test(row),
+    viewUrl: (id) => `https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?msg_seq=${encodeURIComponent(id)}&bcd=notice`,
+    // 본문은 '붙임 참고'뿐. 첨부가 여러 개면 목록에는 압축 받기만 있어 상세에서 파일별 링크를 얻는다
+    detail: { endpoint: 'locorp_incheon_detail', params: (id) => ({ msg_seq: id, bcd: 'notice' }) },
+    // <a href="/main/bbs/bbsMsgFileDown.do?bcd=notice&msg_seq=4468&fileno=1"><img … alt="pdf" /> 이름.pdf</a>
+    files: (html) =>
+      [...html.matchAll(/href="(\/main\/bbs\/bbsMsgFileDown\.do\?[^"]*fileno=\d+[^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) =>
+        fileOf(htmlText(m[2]!.replace(/<img[^>]*>/g, '')), `https://www.ih.co.kr${m[1]!.replace(/&amp;/g, '&')}`),
+      ),
+  },
 };
 
 export const LOCORP_IDS = Object.keys(LOCORP_BOARDS) as LocorpId[];
@@ -148,8 +170,9 @@ const DATE = /(20\d\d)[.-](\d\d)[.-](\d\d)/;
 export function parseLocorpHtml(html: string, board: LocorpId): LocorpItem[] {
   const cfg = LOCORP_BOARDS[board];
   const out: LocorpItem[] = [];
-  for (const m of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
-    const row = m[1]!.replace(/<!--[\s\S]*?-->/g, '');
+  const rows = cfg.rows ? cfg.rows(html) : [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => m[1]!);
+  for (const raw of rows) {
+    const row = raw.replace(/<!--[\s\S]*?-->/g, '');
     const id = cfg.rowId?.exec(row)?.[1];
     if (!id) continue;
     // 제목: id가 들어 있는 링크의 글자 (분류 꼬리표 span은 뺀다)

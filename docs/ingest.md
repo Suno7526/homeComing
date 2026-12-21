@@ -118,6 +118,7 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 | 경상북도개발공사 | `gbdc.co.kr/getBbsArticleList.do` (COLM1_CD=notice_02) | JSON | 1 | COLM1_VAL "임대공고" |
 | 경남개발공사 | `gndc.co.kr/getBbsArticleList.do` | JSON | 1 | COLM1_VAL "임대" |
 | 충청남도개발공사 | `cndc.kr/bbs/list.do?key=2404080002` (공지사항) | HTML | 3 | 제목 조건만 |
+| 인천도시공사(iH) | `ih.co.kr/main/bbs/bbsMsgList.do?cate1=general&bcd=notice&pgdiv=general&listsz=50` (공지사항, 2026-12-21 추가) | HTML(`<li>` 목록) | 1 (50건, 약 5개월) | 분류 "일반임대" |
 
 - 목록의 제목·게시일·원문 링크를 쓴다. 경북·경남 JSON의 담당자 이름(`CPDS_NAME`)은 읽지 않는다. 금액·세대수는 비운다.
 - **접수 기간(상세 본문)**: 본문에 기간을 적는 대구·경북·경남만 상세를 읽는다(회차당 6건, 아직 안 읽은 최근 모집 글부터, body `locorp_detail_budget` 최대 30). 라벨(인터넷·현장·방문·우편·신청접수, 접수·신청·모집기간, 접수일시) 뒤 400자 안의 첫 "시작 ~ 끝" 날짜 쌍을 `parseSocoRange`로 읽어 접수 회차를 만든다. 경남 일정표처럼 끝이 없는 날짜(공고 게시일)는 건너뛴다. 본문은 저장하지 않는다.
@@ -127,12 +128,14 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
   - 저장(`ingest_set_locorp_period`, 마이그레이션 `20261220001100_locorp_pdf.sql`): 접수 회차를 넣고 `schedule_kind = fixed`, providers에 `locorp_pdf`를 붙여 이후 목록 회차가 덮지 않게 한다. PDF와 글자는 저장하지 않는다.
   - 날짜 쌍 거르기: 120일이 넘거나 기준일(상세는 게시일, PDF는 오늘)에서 200일 넘게 떨어지면 접수 기간이 아니다(예: 청년 나이 기준 "1987.12.04 ~ 2007.12.03 출생자"). "09(수). ~"처럼 요일 뒤 점은 뗀다.
   - 받는 호스트: `BYTE_HOSTS`에 `www.umca.co.kr`(robots Allow: /)·`www.dcco.kr`(robots 없음)를 더했다.
+- **인천(iH)**: robots.txt `*` Allow: /(Googlebot만 게시판 금지). 본문은 "붙임 참고"뿐이고, 첨부가 여러 개면 목록에는 압축 받기만 있어 상세에서 파일별 링크(`bbsMsgFileDown.do?bcd=notice&msg_seq&fileno`)를 얻는다. 공고문 PDF는 울산·대전과 같이 ingest-pdf가 읽는다. 단지마다 공고문 PDF가 따로 있어도 일정이 같아 첫 파일만 읽는다. 공고문이 hwp뿐인 글은 `tbd`.
+  - 마이그레이션 `20261221000100_locorp_pdf_ih.sql`: iH 공고문 이름이 "붙임1._…모집공고문.pdf"라, 후보에서 거르는 말을 "붙임"에서 "붙임서류"로 좁혔다.
 - 충남은 첨부 링크가 세션에 묶여 직접 요청하면 "잘못된 접근"이라 받지 않는다 → `tbd`.
 - 끝내 기간을 못 찾은 `tbd` 공고는 게시 후 60일이 지나면 앱(목록·추천·지도)에서 보이지 않는다 (`packages/shared` `openNoticesFilter`). DB에서는 지우지 않는다.
 - 모집 글만: 제목에 "모집"과 주택 낱말이 있고, 결과·발표·당첨·명단·선정·추첨·상가·임차인·입찰·사업자·용지·종료·마감·공지·외국인이 없는 글. 집을 사들이는 "기존주택 매입 공고"는 "모집"이 없어 빠진다.
 - 지역: 시·도는 기관으로, 도 단위 공사는 제목(경남은 지역 칸도)에서 시·군을 찾는다. 광역시 공사의 구는 비운다.
 - id는 `<기관>-<글 번호>` (예: `daegu-9089`). 처음 채울 때 body `{"locorp_pages": 3}` (최대 10).
-- 기관 하나가 실패해도 나머지는 읽고 회차는 `partial`. 출처 enum `locorp` (마이그레이션 `20261220000900_locorp_source.sql`). 앱 배지는 기관 줄임 이름(대구도개공·울산도시공사·대전도시공사·경북개발공사·경남개발공사·충남개발공사).
+- 기관 하나가 실패해도 나머지는 읽고 회차는 `partial`. 출처 enum `locorp` (마이그레이션 `20261220000900_locorp_source.sql`). 앱 배지는 기관 줄임 이름(대구도개공·울산도시공사·대전도시공사·경북개발공사·경남개발공사·충남개발공사·iH).
 - **넣지 않은 곳**: 부산도시공사(식별 User-Agent에 403 — 우회하지 않는다), 광주도시공사(robots가 게시판을 막는 취지), 전남개발공사(접속 차단), 충북개발공사(검색엔진에 게시판 경로 금지), 강원개발공사(응답 없음).
 
 ## 청약홈 공공분양 (2026-12-20)

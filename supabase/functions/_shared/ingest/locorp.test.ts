@@ -30,6 +30,20 @@ describe('parseLocorpHtml', () => {
     ]);
   });
 
+  it('인천(iH): <li> 목록에서 일반임대 글을 읽고, 동호수 추첨결과·상가 모집은 뺀다', () => {
+    const rows = html('incheon');
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toMatchObject({ board: 'incheon', id: '4536', posted: '2026-12-15', rent: true });
+    expect(recruitTitles(rows)).toEqual([
+      '영구임대주택(선학, 연수, 더샵부평) 예비입주자 추가모집 공고',
+      '우리집 영구임대주택(만석·만석2·만석3, 인현·인현2, 괭이부리마을, 남촌, 덕적, 옥련) 예비입주자 모집 공고',
+      '장기전세주택 예비입주자 모집공고 (청학아파트)',
+    ]);
+    const n = normalizeLocorpAll(rows).find((x) => x.source_notice_id === 'incheon-4468')!;
+    expect(n).toMatchObject({ agency_name: '인천도시공사', region_sido: '인천광역시', supply_type: '영구임대', schedule_kind: 'tbd' });
+    expect(n.detail_url).toBe('https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?msg_seq=4468&bcd=notice');
+  });
+
   it('대구: 임대 분류만, 결과 발표·외국인 전용·상가는 뺀다', () => {
     const rows = html('daegu');
     expect(rows.find((r) => /금호워터폴리스/.test(r.title))?.rent).toBe(false);
@@ -172,6 +186,25 @@ describe('parseLocorpDetail / parseLocorpPeriod', () => {
     });
     expect(parseLocorpPeriod('■ 신청자격 접수일 기준 (1987. 12. 04. ~ 2007. 12. 03. 출생자) 청년', '2026-12-04')).toBeNull();
     expect(parseLocorpPeriod('신청기간 2026. 12. 01. ~ 2027. 11. 30. 상시')).toBeNull();
+  });
+
+  it('인천 PDF: "신청기간 … 접수 2026. 11. 9.(월)~11. 13.(금)"', () => {
+    expect(parseLocorpPeriod('신청기간 예비입주자 발표 접수 2026. 11. 9.(월)~11. 13.(금) (10:00~17:00) 2027. 2. 26.(금) 예정', '2026-10-21')).toEqual({
+      start: { date: '2026-11-09', time: null },
+      end: { date: '2026-11-13', time: null },
+    });
+  });
+
+  it('인천 상세: 파일별 받기 링크만 (전체 압축 받기는 뺀다)', () => {
+    const files = parseLocorpDetail(loadTextFixture('locorp-incheon-detail.html'), 'incheon').files;
+    expect(files).toHaveLength(7);
+    expect(files[0]).toEqual({
+      kind: 'pdf',
+      name: '괭이부리마을_영구임대주택_예비입주자_모집공고문_제물포구_261021.pdf',
+      url: 'https://www.ih.co.kr/main/bbs/bbsMsgFileDown.do?bcd=notice&msg_seq=4468&fileno=1',
+    });
+    expect(files[6]).toMatchObject({ kind: 'hwp', name: '(양식)신청자_제출서식.hwp' });
+    expect(files.some((f) => /Compress/.test(f.url))).toBe(false);
   });
 
   it('기간이 첨부에만 있으면 null, 라벨에서 멀리 떨어진 날짜 쌍은 쓰지 않는다', () => {

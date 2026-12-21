@@ -186,9 +186,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/client.ts": {
-    "mtime": 1797813895.5914938,
-    "seen": 1797817121.472848,
-    "ast_hash": "39e2f398a98450ca525091aa68b0602c",
+    "mtime": 1797820337.252641,
+    "seen": 1797820592.110329,
+    "ast_hash": "e61b411fb3895fb9fcdbc6e4ac8f6ec3",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/hash.ts": {
@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/pipeline.test.ts": {
-    "mtime": 1797813895.597823,
-    "seen": 1797817121.4763114,
-    "ast_hash": "af30c26f3a60ce938ca9e38860ac3c2a",
+    "mtime": 1797820394.274265,
+    "seen": 1797820592.1118767,
+    "ast_hash": "dc1a38eb016d184414117f8d98b8e068",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/pipeline.ts": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "docs/data-offer-requests.md": {
-    "mtime": 1797653136.6346686,
-    "seen": 1797658773.2311466,
-    "ast_hash": "9cae8343eaf14fa46bdca69aeee5bfbd",
+    "mtime": 1797819779.869649,
+    "seen": 1797820592.1166875,
+    "ast_hash": "6476c43b611a8538fcb1ae77e0d34b01",
     "semantic_hash": ""
   },
   "docs/data-sources.md": {
@@ -354,15 +354,15 @@
     "semantic_hash": ""
   },
   "docs/ingest.md": {
-    "mtime": 1797817108.1519747,
-    "seen": 1797817121.4838996,
-    "ast_hash": "756dacd6958159dfe9f988f003022b3b",
+    "mtime": 1797820560.6173623,
+    "seen": 1797820592.1169887,
+    "ast_hash": "135bc513806b3f00d14510c695f2957d",
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1797817108.1507037,
-    "seen": 1797817121.4839058,
-    "ast_hash": "023bfbf7c6e8884464d568fe28b670c1",
+    "mtime": 1797820560.6173623,
+    "seen": 1797820592.116991,
+    "ast_hash": "0645ccb74c4bae7659564c3da2d1f896",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -996,15 +996,15 @@
     "semantic_hash": ""
   },
   "packages/shared/src/notice.test.ts": {
-    "mtime": 1797817018.1657465,
-    "seen": 1797817121.4673758,
-    "ast_hash": "600ece900e8702d969c8e2e686760beb",
+    "mtime": 1797817127.2193375,
+    "seen": 1797820592.10517,
+    "ast_hash": "8af279b23828831692b7e02c6b56bd61",
     "semantic_hash": ""
   },
   "packages/shared/src/notice.ts": {
-    "mtime": 1797817009.2417538,
-    "seen": 1797817121.4673784,
-    "ast_hash": "a1a5eaa01174ef85bf0b5d16a4d88915",
+    "mtime": 1797817127.220844,
+    "seen": 1797820592.1051743,
+    "ast_hash": "20a5d34ead0980301e6f7e6658678760",
     "semantic_hash": ""
   },
   "apps/mobile/assets/fonts/LICENSE-Pretendard.md": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/notices.ts": {
-    "mtime": 1797817017.8989398,
-    "seen": 1797817121.4533231,
-    "ast_hash": "c52308caf46470739725e01f01d9c4cb",
+    "mtime": 1797817127.189814,
+    "seen": 1797820592.0876083,
+    "ast_hash": "3db13a4ce41646db027d1b86d6c47245",
     "semantic_hash": ""
   },
   "apps/mobile/src/data/supabase.ts": {
@@ -1080,9 +1080,9 @@
     "semantic_hash": ""
   },
   "docs/coverage-audit.md": {
-    "mtime": 1797774923.0617633,
-    "seen": 1797777535.3846846,
-    "ast_hash": "c3aeb7098c70bb02db1a9ac8871e7db9",
+    "mtime": 1797819779.8667507,
+    "seen": 1797820592.1166854,
+    "ast_hash": "34881b873dd03811e9d1d9d6b7edf90f",
     "semantic_hash": ""
   },
   "fixtures/applyhome-apt-mdl.json": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/recommend.ts": {
-    "mtime": 1797817042.5395966,
-    "seen": 1797817121.453632,
-    "ast_hash": "ea658566eddcaedfad5f63cda3949380",
+    "mtime": 1797817127.1908195,
+    "seen": 1797820592.0878127,
+    "ast_hash": "e9bf4e748c9795c0141d2d78bb19be85",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/choice.tsx": {
@@ -1368,9 +1368,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/map.ts": {
-    "mtime": 1797817042.6401641,
-    "seen": 1797817121.4533172,
-    "ast_hash": "6eb1fd794b72a98d189b35afa8c49513",
+    "mtime": 1797817127.188308,
+    "seen": 1797820592.0876055,
+    "ast_hash": "4507d8a6a68ce4a53ee055159fa81e5a",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/map-canvas.tsx": {
@@ -1572,15 +1572,15 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/locorp.test.ts": {
-    "mtime": 1797813895.5947764,
-    "seen": 1797817121.4741874,
-    "ast_hash": "b40b54bb35c1fae622acc5f0f7dac8a5",
+    "mtime": 1797820378.4563408,
+    "seen": 1797820592.1111636,
+    "ast_hash": "5ede6bd94c7653bef09e149bbdf7e970",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/locorp.ts": {
-    "mtime": 1797813895.5962975,
-    "seen": 1797817121.4741905,
-    "ast_hash": "a6892919cc48fff8c5fe10453a5198bb",
+    "mtime": 1797820337.2516415,
+    "seen": 1797820592.1111653,
+    "ast_hash": "814bde5398fcdfac6f6246d1c9e97b8e",
     "semantic_hash": ""
   },
   "fixtures/locorp-chungnam.html": {
@@ -1635,6 +1635,18 @@
     "mtime": 1797813895.569918,
     "seen": 1797817121.4889143,
     "ast_hash": "abc5332404e92a5c95e8ed1a6e34dfcf",
+    "semantic_hash": ""
+  },
+  "fixtures/locorp-incheon-detail.html": {
+    "mtime": 1797820315.004859,
+    "seen": 1797820592.122966,
+    "ast_hash": "5b7dae5519b4049eea523ed36f6d1b27",
+    "semantic_hash": ""
+  },
+  "fixtures/locorp-incheon.html": {
+    "mtime": 1797820315.002859,
+    "seen": 1797820592.1229706,
+    "ast_hash": "424d043ae8393fe3233b74db65fdaffe",
     "semantic_hash": ""
   },
   "package-lock.json": {
