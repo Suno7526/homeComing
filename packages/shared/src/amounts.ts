@@ -75,3 +75,81 @@ export function priceView(type: TypeAmount | null, pdf: readonly PdfAmount[], ov
   const all = lines(overall);
   return { lines: all, basis: all.length ? 'overall' : 'none' };
 }
+
+/** 마이홈포털 상세 화면에서 읽은 주택형 금액 (notice_web_amounts) */
+export interface WebAmount {
+  house_sn: number;
+  complex_name: string | null;
+  house_type_name: string | null;
+  exclusive_area: number | null;
+  households: number | null;
+  deposit: number | null;
+  monthly_rent: number | null;
+  sale_price: number | null;
+}
+
+/** 괄호 설명·계층 이름을 뗀 주택형: "55AS(주거약자)" → "55AS", "36A 청년" → "36A" */
+const webKey = (s: string) => typeKey(s.replace(/\(.*$/, '').trim().split(/\s+/)[0] ?? '');
+/** 같은 주택형을 계층으로 나눈 공고를 가른다 */
+const GROUP_WORDS = ['청년', '대학생', '신혼', '한부모', '고령', '주거급여', '주거약자', '창업'];
+const groupWords = (s: string) => GROUP_WORDS.filter((w) => s.includes(w));
+
+type WebType = Pick<TypeAmount, 'house_type_name' | 'exclusive_area'> & { supply_households: number | null };
+
+/** 조건에 맞는 줄이 있을 때만 좁힌다 */
+function narrow<R>(rows: readonly R[], keep: (r: R) => boolean): readonly R[] {
+  const hit = rows.filter(keep);
+  return hit.length ? hit : rows;
+}
+
+const areaNear = (a: number | null, b: number | null, limit: number) => a !== null && b !== null && Math.abs(a - b) < limit;
+
+/** 두 글자씩 잘라 겹치는 비율 (0~1). 기관마다 단지 이름이 조금씩 다르다: "양산사송 A-2BL" / "양산사송 A-2블록(…)" */
+function nameScore(a: string, b: string): number {
+  const grams = (s: string) => {
+    const t = s.replace(/[\s()·,-]/g, '');
+    return new Set(Array.from({ length: Math.max(0, t.length - 1) }, (_, i) => t.slice(i, i + 2)));
+  };
+  const x = grams(a);
+  const y = grams(b);
+  return x.size + y.size === 0 ? 0 : (2 * [...x].filter((g) => y.has(g)).length) / (x.size + y.size);
+}
+
+/**
+ * 여러 단지 공고에서 이 단지의 줄만. 면적·세대수가 함께 맞는 주택형 비율 + 이름이 닮은 정도로 고르고, 가릴 수 없으면 빈 배열.
+ */
+export function webRowsForUnit(complexName: string | null, types: readonly WebType[], rows: readonly WebAmount[]): readonly WebAmount[] {
+  const sns = [...new Set(rows.map((r) => r.house_sn))];
+  if (sns.length <= 1) return rows;
+  const scored = sns
+    .map((sn) => {
+      const own = rows.filter((r) => r.house_sn === sn);
+      const matched = types.filter((t) => own.some((r) => areaNear(r.exclusive_area, t.exclusive_area, 0.05) && r.households === t.supply_households)).length;
+      return { own, score: (types.length ? matched / types.length : 0) + nameScore(complexName ?? '', own[0]?.complex_name ?? '') };
+    })
+    .sort((a, b) => b.score - a.score);
+  const [best, next] = scored;
+  return best && next && best.score > 0.2 && best.score - next.score > 0.1 ? best.own : [];
+}
+
+/**
+ * 이 주택형의 마이홈 금액 (rows는 webRowsForUnit으로 단지를 고른 줄). 전용면적이 맞는 줄에서 이름 → 계층 → 세대수 순서로 좁힌다.
+ * 그래도 금액이 여럿이면 틀린 금액을 보이지 않도록 null.
+ */
+export function webAmountFor(type: WebType, rows: readonly WebAmount[]): WebAmount | null {
+  const area = type.exclusive_area;
+  const key = webKey(type.house_type_name);
+  const byName = (r: WebAmount) => r.house_type_name !== null && webKey(r.house_type_name) === key;
+  let hit: readonly WebAmount[] = area === null ? rows.filter(byName) : rows.filter((r) => areaNear(r.exclusive_area, area, 0.05));
+  // 기관끼리 면적을 조금 다르게 적은 주택형 (21.12 / 21.6): 세대수까지 같을 때만
+  if (!hit.length && type.supply_households !== null) hit = rows.filter((r) => areaNear(r.exclusive_area, area, 0.5) && r.households === type.supply_households);
+  hit = narrow(hit, byName);
+  const words = groupWords(type.house_type_name);
+  const shared = (r: WebAmount) => groupWords(r.house_type_name ?? '').filter((w) => words.includes(w)).length;
+  const most = Math.max(0, ...hit.map(shared));
+  if (most > 0) hit = hit.filter((r) => shared(r) === most);
+  hit = narrow(hit, (r) => r.households === type.supply_households);
+  const [first] = hit;
+  const same = (r: WebAmount) => r.deposit === first?.deposit && r.monthly_rent === first?.monthly_rent && r.sale_price === first?.sale_price;
+  return first && hit.every(same) ? first : null;
+}

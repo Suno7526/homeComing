@@ -1,6 +1,6 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
 import type { ChanceRow, NoticeEligibility } from '@homecoming/reco';
-import { agencyShort, areasLabel, openNoticesFilter, regionLabel, sidoNames, withPdfWinner, type RoundKind } from '@homecoming/shared';
+import { agencyShort, areasLabel, openNoticesFilter, regionLabel, sidoNames, webAmountFor, webRowsForUnit, withPdfWinner, type RoundKind, type WebAmount } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NoticeCardData } from '@/ui';
@@ -222,6 +222,8 @@ export interface NoticeDetail {
   eligibility: NoticeEligibility[];
   /** 공고문 PDF 금액표에서 읽은 금액 (주택형 금액이 없을 때 쓴다) */
   pdfAmounts: PdfAmountRow[];
+  /** 주택형 금액을 마이홈포털에서 채웠는지 (출처를 적는다) */
+  webAmounts: boolean;
   /** 당첨 가능성 계산 재료 (notice_chance: 이 공고의 실제 경쟁률 또는 같은 지역 비슷한 지난 공고). 자료가 없으면 빈 배열 */
   chance: ChanceRow[];
 }
@@ -234,13 +236,40 @@ export interface PdfAmountRow {
   sort_order: number;
 }
 
+const num = (v: number | string | null) => (v === null ? null : Number(v));
+
+function fillWebAmounts(types: readonly HouseTypeRow[], units: readonly UnitRow[], web: readonly (WebAmount & { id: number })[]): readonly HouseTypeRow[] {
+  if (web.length === 0) return types;
+  if (types.length === 0) {
+    // 단지가 둘 이상이면 주택형 이름이 겹친다("59타입" 둘) → 단지 이름을 붙인다
+    const many = new Set(web.map((w) => w.house_sn)).size > 1;
+    return web.map((w) => ({
+      id: `web-${w.id}`,
+      unit_id: units.find((u) => u.source_unit_key === String(w.house_sn))?.id ?? null,
+      house_type_name: [many && w.complex_name, w.house_type_name].filter(Boolean).join(' ') || '주택형 미상',
+      exclusive_area: w.exclusive_area,
+      supply_households: w.households,
+      deposit: w.deposit,
+      monthly_rent: w.monthly_rent,
+      sale_price: w.sale_price,
+      amount_note: null,
+    }));
+  }
+  const rowsOf = new Map([null, ...units].map((u) => [u?.id ?? null, webRowsForUnit(u?.complex_name ?? null, types.filter((t) => t.unit_id === (u?.id ?? null)), web)]));
+  return types.map((h) => {
+    if (h.deposit !== null || h.monthly_rent !== null || h.sale_price !== null) return h;
+    const w = webAmountFor(h, rowsOf.get(h.unit_id) ?? []);
+    return w ? { ...h, deposit: w.deposit, monthly_rent: w.monthly_rent, sale_price: w.sale_price } : h;
+  });
+}
+
 async function fetchDetail(id: string): Promise<NoticeDetail | null> {
   const [card, full, chance] = await Promise.all([
     supabase.from('notice_cards').select('*').eq('id', id).maybeSingle(),
     supabase
       .from('notices')
       .select(
-        'announce_date, contact, mobile_url, early_close_possible, notice_rounds(id, kind, label, starts_at, ends_at, sort_order, raw_text), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count, min_deposit, min_monthly_rent, min_sale_price), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence), notice_pdf_amounts(house_type_name, exclusive_area, deposit, monthly_rent, sort_order), notice_pdf_schedule(winner_at)',
+        'announce_date, contact, mobile_url, early_close_possible, notice_rounds(id, kind, label, starts_at, ends_at, sort_order, raw_text), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count, min_deposit, min_monthly_rent, min_sale_price), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence), notice_pdf_amounts(house_type_name, exclusive_area, deposit, monthly_rent, sort_order), notice_web_amounts(id, house_sn, complex_name, house_type_name, exclusive_area, households, deposit, monthly_rent, sale_price, sort_order), notice_pdf_schedule(winner_at)',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -260,10 +289,16 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     notice_units: UnitRow[] | null;
     notice_eligibility: NoticeEligibility[] | null;
     notice_pdf_amounts: PdfAmountRow[] | null;
+    notice_web_amounts: (WebAmount & { id: number; sort_order: number })[] | null;
     /** 기본키가 notice_id라 PostgREST가 객체 하나(또는 null)로 준다 */
     notice_pdf_schedule: { winner_at: string } | { winner_at: string }[] | null;
   };
   const pdfSchedule = Array.isArray(f.notice_pdf_schedule) ? f.notice_pdf_schedule[0] : f.notice_pdf_schedule;
+  // 주택형 금액이 비어 있으면 마이홈포털에서 읽은 금액을 넣는다. 주택형을 아예 모르는 공고는 그 목록을 주택형으로 쓴다
+  const web = [...(f.notice_web_amounts ?? [])]
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((r) => ({ ...r, deposit: num(r.deposit), monthly_rent: num(r.monthly_rent), sale_price: num(r.sale_price), exclusive_area: num(r.exclusive_area) }));
+  const houseTypes = fillWebAmounts(f.notice_house_types, f.notice_units ?? [], web);
   return {
     card: card.data as NoticeCardRow,
     announceDate: f.announce_date,
@@ -274,10 +309,11 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     supplyCount: (card.data as NoticeCardRow).supply_count_total,
     // 당첨자 발표가 없으면 공고문 PDF에서 읽은 일시를 붙인다
     rounds: withPdfWinner(f.notice_rounds, pdfSchedule?.winner_at),
-    houseTypes: [...f.notice_house_types].sort(
+    houseTypes: [...houseTypes].sort(
       (a, b) => (a.exclusive_area ?? 0) - (b.exclusive_area ?? 0) || a.house_type_name.localeCompare(b.house_type_name),
     ),
     files: f.notice_files,
+    webAmounts: web.length > 0 && houseTypes.some((h, i) => h !== f.notice_house_types[i]),
     units: f.notice_units ?? [],
     eligibility: (f.notice_eligibility ?? []).map((e) => ({
       ...e,

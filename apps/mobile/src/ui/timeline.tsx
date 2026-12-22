@@ -13,6 +13,9 @@ ${at(step.endsAt)}까지`;
   return step.startsAt ? at(step.startsAt) : `${at(step.endsAt as string)}까지`;
 }
 
+/** 강조된 단계가 이미 시작했는지. 아직이면 "지금"이 아니라 "다음"이다 */
+const started = (s: TimelineStep, now: Date) => s.startsAt !== null && new Date(s.startsAt).getTime() <= now.getTime();
+
 export function Timeline({ rounds, now }: { rounds: readonly TimelineInput[]; now: Date }) {
   const { c } = useTokens();
   const steps = timelineSteps(rounds, now);
@@ -28,7 +31,7 @@ export function Timeline({ rounds, now }: { rounds: readonly TimelineInput[]; no
             key={`${s.label}-${i}`}
             style={styles.row}
             accessible
-            accessibilityLabel={`${s.label}, ${when(s, now)}${current ? ', 지금 단계' : done ? ', 지남' : ''}`}>
+            accessibilityLabel={`${s.label}, ${when(s, now)}${current ? (started(s, now) ? ', 지금 단계' : ', 다음 단계') : done ? ', 지남' : ''}`}>
             <View style={styles.rail}>
               <View
                 style={[
@@ -50,7 +53,7 @@ export function Timeline({ rounds, now }: { rounds: readonly TimelineInput[]; no
                 {current ? (
                   <View style={[styles.now, { backgroundColor: c.accentSoft }]}>
                     <AppText variant="caption" tone="accentText">
-                      지금
+                      {started(s, now) ? '지금' : '다음'}
                     </AppText>
                   </View>
                 ) : null}

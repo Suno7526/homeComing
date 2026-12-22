@@ -4,6 +4,9 @@ import { err, ok, type Logger, type Result } from './types.ts';
 export const ENDPOINTS = {
   myhome_rent: 'https://apis.data.go.kr/1613000/HWSPR02/rsdtRcritNtcList',
   myhome_sale: 'https://apis.data.go.kr/1613000/HWSPR02/ltRsdtRcritNtcList',
+  /** 마이홈포털 공고 상세 화면 (인증키 없음, robots.txt 허용). 주택형별 금액만 읽는다 (myhome-web.ts) */
+  myhome_rent_page: 'https://www.myhome.go.kr/hws/portal/sch/selectRsdtRcritNtcDetailView.do',
+  myhome_sale_page: 'https://www.myhome.go.kr/hws/portal/sch/selectLttotHouseDetailView.do',
   lh_list: 'https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1',
   lh_detail: 'https://apis.data.go.kr/B552555/lhLeaseNoticeDtlInfo1/getLeaseNoticeDtlInfo1',
   lh_supply: 'https://apis.data.go.kr/B552555/lhLeaseNoticeSplInfo1/getLeaseNoticeSplInfo1',
@@ -56,6 +59,8 @@ export type EndpointName = keyof typeof ENDPOINTS;
 const KEY_PARAM: Record<EndpointName, string | null> = {
   myhome_rent: 'serviceKey',
   myhome_sale: 'serviceKey',
+  myhome_rent_page: null,
+  myhome_sale_page: null,
   lh_list: 'ServiceKey',
   lh_detail: 'serviceKey',
   lh_supply: 'serviceKey',

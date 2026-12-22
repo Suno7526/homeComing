@@ -5,6 +5,7 @@
 // 마지막으로 위치(시군구)가 없는 공고의 주택목록 엑셀·공고문 PDF에서 단지 시군구를 읽는다(body area_limit 0~5, 기본 1).
 // 그다음 금액이 없는 청년안심주택·GH·지방공사 공고문 PDF에서 공급 금액표를 읽는다(body amount_limit 0~5, 기본 1 — CPU 한도).
 // 맨 먼저 접수가 끝난 청약홈 공고의 경쟁률을 받는다(청약홈 경쟁률 API, body competition_limit 0~40, 기본 20, DATA_GO_KR_KEY 없으면 건너뜀) — 당첨 가능성 계산용.
+// 경쟁률 다음에 마이홈포털 상세 화면에서 주택형별 금액을 읽는다(body myhome_limit 0~10, 기본 3, 화면 사이 2초).
 // PDF 파일과 글자는 저장하지 않는다. 받는 호스트는 client.ts BYTE_HOSTS(GH CDN·울산·대전·인천 공사·청년안심주택)만, 15MB 상한.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { extractText, getDocumentProxy } from 'npm:unpdf@3.1.0';
@@ -19,6 +20,7 @@ import {
   xlsxCells,
   xlsxRows,
   runCompetition,
+  runMyhomeAmounts,
   runGhPdf,
   runLocorpPdf,
   type AmountPdfCandidate,
@@ -27,6 +29,7 @@ import {
   type CompetitionStats,
   type IngestStore,
   type LogEvent,
+  type MyhomeAmountCandidate,
   type PdfCandidate,
 } from '../_shared/ingest/index.ts';
 
@@ -148,6 +151,22 @@ Deno.serve(async (req) => {
       );
       log({ level: competition.errors.length ? 'warn' : 'info', event: 'competition_done', ...competition, errors: competition.errors.length });
     }
+    const myhome = await runMyhomeAmounts(
+      board,
+      {
+        async myhomeAmountCandidates(limit) {
+          const r = await db.rpc('ingest_myhome_amount_candidates', { p_limit: limit });
+          return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok((r.data ?? []) as MyhomeAmountCandidate[]);
+        },
+        async setMyhomeAmounts(input) {
+          const r = await db.rpc('ingest_set_myhome_amounts', { p: input });
+          return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(String(r.data));
+        },
+      },
+      log,
+      { limit: intIn(body.myhome_limit, 0, 10, 3), deadline: startedAt + 60_000 },
+    );
+    log({ level: myhome.errors.length ? 'warn' : 'info', event: 'myhome_web_done', ...myhome, errors: myhome.errors.length });
     const stats = await runGhPdf(board, store, log, { pdfText, limit: intIn(body.limit, 1, 3, 1), deadline });
     log({ level: stats.errors.length ? 'warn' : 'info', event: 'pdf_done', ...stats, errors: stats.errors.length });
     const locorp = await runLocorpPdf(board, store, log, { pdfText, limit: intIn(body.locorp_limit, 0, 3, 1), deadline });
@@ -158,7 +177,7 @@ Deno.serve(async (req) => {
     log({ level: areas.errors.length ? 'warn' : 'info', event: 'area_file_done', ...areas, errors: areas.errors.length });
     const winner = await runWinnerPdf(board, store, log, { pdfText: (b) => pdfText(b, MAX_WINNER_PDF_PAGES), limit: intIn(body.winner_limit, 0, 5, 1), deadline });
     log({ level: winner.errors.length ? 'warn' : 'info', event: 'winner_pdf_done', ...winner, errors: winner.errors.length });
-    return json(200, { ...stats, locorp, amounts, areas, winner, competition });
+    return json(200, { ...stats, locorp, amounts, areas, winner, competition, myhome });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log({ level: 'error', event: 'pdf_crashed', message });

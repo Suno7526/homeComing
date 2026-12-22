@@ -3,6 +3,7 @@ export * from './types.ts';
 export * from './parse.ts';
 export * from './client.ts';
 export * from './myhome.ts';
+export * from './myhome-web.ts';
 export * from './lh.ts';
 export * from './applyhome.ts';
 export * from './soco.ts';

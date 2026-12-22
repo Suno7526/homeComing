@@ -19,6 +19,7 @@ import { mergeNotices } from './merge.ts';
 import { kstEnd, kstStart, parseDate } from './parse.ts';
 import { GH_BOARDS, normalizeGh, parseGhDetail, parseGhList, pickGhForDetail, type GhBoard, type GhDetail, type GhListItem } from './gh.ts';
 import { normalizeMyhome, parseMyhomeResponse, type MyhomeItem } from './myhome.ts';
+import { parseMyhomeAmounts, type WebAmountRow } from './myhome-web.ts';
 import { isShRecruit, normalizeSh, parseShDetail, parseShList, pickShForDetail, SH_LIST_FORM, type ShDetail, type ShListItem } from './sh.ts';
 import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
 import { normalizeElyes, parseElyesList, type ElyesItem } from './elyes.ts';
@@ -1027,6 +1028,80 @@ export async function runWinnerPdf(board: ApiClient, store: IngestStore, log: Lo
       stats.failed += 1;
       fail({ ...r.error, message: `winner-pdf ${c.source_notice_id}: ${r.error.message}` });
     } else if (winner_at) stats.read += 1;
+  }
+  return stats;
+}
+
+export interface MyhomeAmountCandidate {
+  source: NoticePayload['source'];
+  source_notice_id: string;
+  pblanc_id: string;
+  house_sn: string;
+  kind: 'rent' | 'sale';
+}
+
+export interface MyhomeAmountsWrite {
+  source: NoticePayload['source'];
+  source_notice_id: string;
+  ok: boolean;
+  rows?: WebAmountRow[];
+}
+
+export interface MyhomeAmountStore {
+  /** 접수 전·접수 중인데 주택형 금액이 빈 공고 (ingest_myhome_amount_candidates) */
+  myhomeAmountCandidates(limit: number): Promise<Result<MyhomeAmountCandidate[]>>;
+  /** 읽은 금액 저장 (ingest_set_myhome_amounts). ok=false면 시도만 기록 */
+  setMyhomeAmounts(input: MyhomeAmountsWrite): Promise<Result<string>>;
+}
+
+/**
+ * 마이홈포털 상세 화면 → 주택형별 금액 (myhome-web.ts). 공고마다 화면 한 번(모든 단지가 들어 있다).
+ * 받기 전에 시도를 적어 두고, 한 번이라도 막히거나 화면 모양이 바뀌면 그 회차는 멈춘다. 화면은 저장하지 않는다.
+ * stats.read: 금액을 찾은 공고 수
+ */
+export async function runMyhomeAmounts(
+  web: Pick<ApiClient, 'getText'>,
+  store: MyhomeAmountStore,
+  log: Logger,
+  opts: Pick<PdfOptions, 'limit' | 'deadline' | 'clock'>,
+): Promise<PdfStats> {
+  const stats: PdfStats = { candidates: 0, read: 0, failed: 0, errors: [] };
+  const fail = (e: IngestError) => {
+    if (stats.errors.length < MAX_ERRORS) stats.errors.push(e);
+    log({ level: 'warn', event: 'ingest_error', code: e.code, source: e.source, message: e.message });
+  };
+  const clock = opts.clock ?? Date.now;
+  const cands = await store.myhomeAmountCandidates(opts.limit ?? 3);
+  if (!cands.ok) {
+    fail(cands.error);
+    return stats;
+  }
+  stats.candidates = cands.value.length;
+  for (const c of cands.value) {
+    if (opts.deadline !== undefined && clock() > opts.deadline) break;
+    const key = { source: c.source, source_notice_id: c.source_notice_id };
+    const mark = await store.setMyhomeAmounts({ ...key, ok: false });
+    if (!mark.ok) {
+      fail({ ...mark.error, message: `myhome-web ${c.source_notice_id}: ${mark.error.message}` });
+      continue;
+    }
+    const page = await web.getText(c.kind === 'sale' ? 'myhome_sale_page' : 'myhome_rent_page', { pblancId: c.pblanc_id, houseSn: c.house_sn });
+    if (!page.ok) {
+      stats.failed += 1;
+      fail({ ...page.error, message: `myhome-web ${c.source_notice_id}: ${page.error.message}` });
+      break;
+    }
+    if (!page.value.includes('suplyList')) {
+      stats.failed += 1;
+      fail({ code: 'api', source: 'myhome_web', message: `myhome-web ${c.source_notice_id}: 금액 자료가 없는 화면` });
+      break;
+    }
+    const rows = parseMyhomeAmounts(page.value, c.pblanc_id);
+    const r = await store.setMyhomeAmounts({ ...key, ok: true, rows });
+    if (!r.ok) {
+      stats.failed += 1;
+      fail({ ...r.error, message: `myhome-web ${c.source_notice_id}: ${r.error.message}` });
+    } else if (rows.length > 0) stats.read += 1;
   }
   return stats;
 }

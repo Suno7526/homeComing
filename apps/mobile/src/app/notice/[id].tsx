@@ -306,6 +306,11 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
               주택형마다 달라요. 아래에서 주택형을 고르면 그 금액을 보여 드려요
             </AppText>
           ) : null}
+          {d.webAmounts && price.lines.length ? (
+            <AppText variant="footnote" tone="textTertiary">
+              금액 출처: 마이홈포털
+            </AppText>
+          ) : null}
           {!type && houseTypes.length === 0 && d.pdfAmounts.length ? <PdfAmounts rows={d.pdfAmounts} /> : null}
         </View>
       </View>
