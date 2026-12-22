@@ -79,6 +79,8 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 
 ## 배포 (사용자 확인 후)
 
+**2026-12-22 첫 배포**: Supabase `jibalim`(서울)에 마이그레이션 37개와 함수 5개를 올렸다. CLI 3.7은 기본 대상이 로컬이라 `--remote`를 붙인다(`db push --remote`, `functions deploy --remote --use-api`). 아래 2·4번 키 등록은 사용자가 `node scripts/prod-secrets.mjs`로 한 번에 한다. 앱의 익명 로그인을 쓰려면 대시보드에서 Anonymous sign-ins를 켠다.
+
 1. `npx supabase link --project-ref <ref>` → `npx supabase db push`
 2. `npx supabase secrets set DATA_GO_KR_KEY=<인증키>` (Encoding·Decoding 키 모두 가능)
 3. `npx supabase functions deploy ingest` · `npx supabase functions deploy ingest-pdf`
