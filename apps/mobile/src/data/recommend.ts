@@ -12,6 +12,7 @@ import {
 import { openNoticesFilter, type ProfileAnswers } from '@homecoming/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { fetchChances } from './chance';
 import { toCard, type ListItem, type NoticeCardRow } from './notices';
 import { supabase, supabaseConfigured } from './supabase';
 
@@ -85,6 +86,7 @@ export async function fetchRecoItems(ids: readonly string[]): Promise<RecoItem[]
 }
 
 async function withEligibility(rows: Row[]): Promise<RecoItem[]> {
+  const pending = fetchChances(rows.map((r) => r.id));
   const byNotice = new Map<string, NoticeEligibility[]>();
   for (let i = 0; i < rows.length; i += ID_CHUNK) {
     const ids = rows.slice(i, i + ID_CHUNK).map((r) => r.id);
@@ -102,6 +104,7 @@ async function withEligibility(rows: Row[]): Promise<RecoItem[]> {
     }
   }
 
+  const chances = await pending;
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
@@ -120,7 +123,7 @@ async function withEligibility(rows: Row[]): Promise<RecoItem[]> {
     subscription_ends_at: r.subscription_ends_at,
     announce_date: r.announce_date,
     eligibility: byNotice.get(r.id) ?? null,
-    card: toCard(r),
+    card: { ...toCard(r), chance: chances.get(r.id) },
     supply_count: num(r.supply_count_total),
   }));
 }

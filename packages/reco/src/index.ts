@@ -4,7 +4,7 @@
  * 앱과 Supabase Edge Function이 같은 코드를 공유한다.
  */
 export { behaviorMultiplier, behaviorReason, buildPreferences, noticeFeatures, type FeatureSource } from './behavior';
-export { CHANCE_LABEL, chanceLevel, estimateChance, userKinds, type ChanceLevel, type ChanceResult, type ChanceRow } from './chance';
+export { CHANCE_LABEL, chanceLevel, chanceTag, estimateChance, userKinds, type ChanceLevel, type ChanceResult, type ChanceRow } from './chance';
 export { evaluateEligibility, possibleAges } from './eligibility';
 export { MEDIAN_INCOME, URBAN_WORKER_INCOME, medianIncome, monthlyManwon, urbanWorkerAmount, urbanWorkerIncome } from './income';
 export { GROUP_LABEL, RECO_DISCLAIMER, rankNotices, type RankOptions } from './rank';

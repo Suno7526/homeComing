@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { logEvent } from './behavior';
+import { withChances } from './chance';
 import { toCard, type ListItem, type NoticeCardRow } from './notices';
 import { ensureSession, supabase, supabaseConfigured } from './supabase';
 
@@ -188,7 +189,7 @@ async function fetchCards(ids: readonly string[]): Promise<ListItem[]> {
   if (ids.length === 0) return [];
   const { data, error } = await supabase.from('notice_cards').select('*').in('id', [...ids]);
   if (error) throw new Error(error.message);
-  const byId = new Map((data as NoticeCardRow[]).map((r) => [r.id, toCard(r)]));
+  const byId = new Map((await withChances((data as NoticeCardRow[]).map(toCard))).map((n) => [n.id, n]));
   // 정정되어 사라진 원공고는 빠진다. 순서는 ids 순서
   return ids.map((id) => byId.get(id)).filter((x): x is ListItem => !!x);
 }

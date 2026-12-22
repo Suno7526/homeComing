@@ -107,3 +107,10 @@ export function estimateChance(
       .map((r) => ({ kind: r.kind, rate: rateOf(r)! })),
   };
 }
+
+/** 카드에 붙일 짧은 말. 높을 때만 강조(status), 나머지는 조용하게. 지난 공고로 어림한 값이면 그렇게 밝힌다 */
+export function chanceTag(r: ChanceResult): { label: string; kind: 'status' | 'fit' } {
+  if (r.oneIn === null) return { label: `당첨 가능성 ${CHANCE_LABEL.high}`, kind: 'status' };
+  const odds = `${r.oneIn.toLocaleString('ko-KR')}명 중 1명 당첨`;
+  return { label: r.basis === 'self' ? `약 ${odds}` : `지난 공고 약 ${odds}`, kind: 'fit' };
+}

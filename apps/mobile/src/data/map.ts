@@ -4,6 +4,7 @@ import { openNoticesFilter, placeOnMap, sidoNames, type MapPlacement, type MapPo
 import { useCallback, useEffect, useState } from 'react';
 
 import { supabase, supabaseConfigured } from './supabase';
+import { withChances } from './chance';
 import { toCard, type ListItem, type NoticeCardRow } from './notices';
 
 export type { MapSpot } from '@homecoming/shared';
@@ -20,7 +21,7 @@ async function fetchMap(now: Date, regions: readonly string[]): Promise<MapData>
   ]);
   if (cards.error) throw new Error(cards.error.message);
   if (points.error) throw new Error(points.error.message);
-  const notices = new Map(((cards.data ?? []) as NoticeCardRow[]).map((r) => [r.id, toCard(r)] as const));
+  const notices = new Map((await withChances(((cards.data ?? []) as NoticeCardRow[]).map(toCard))).map((n) => [n.id, n] as const));
   const sido = regions.length ? new Set(regions.flatMap(sidoNames)) : null;
   return { ...placeOnMap((points.data ?? []) as MapPointRow[], new Set(notices.keys()), sido), notices };
 }

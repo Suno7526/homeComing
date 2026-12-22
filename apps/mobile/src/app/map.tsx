@@ -10,7 +10,9 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { chanceTags } from '@/data/chance';
 import { useMapData, type MapSpot } from '@/data/map';
+import { useProfile } from '@/data/profile';
 import { AppText, Button, cardShadow, MapCanvas, NoticeCard, useTokens, type MapCanvasHandle, type MapMarker } from '@/ui';
 
 const easeOut = Easing.bezier(...ease.out);
@@ -20,6 +22,8 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const [now] = useState(() => new Date());
   const { state, retry } = useMapData(now, []);
+  const profileState = useProfile();
+  const profile = profileState.status === 'ready' ? profileState.profile : null;
   const [region, setRegion] = useState<MapRegion>(KOREA_REGION);
   const [selected, setSelected] = useState<{ key: string; spots: MapSpot[] } | null>(null);
   const canvas = useRef<MapCanvasHandle>(null);
@@ -125,7 +129,7 @@ export default function MapScreen() {
             {selectedIds.map((id) => {
               const n = data?.notices.get(id);
               return n ? (
-                <NoticeCard key={id} notice={n} now={now} onPress={() => router.push({ pathname: '/notice/[id]', params: { id } })} />
+                <NoticeCard key={id} notice={n} now={now} tags={chanceTags(n, profile, now)} onPress={() => router.push({ pathname: '/notice/[id]', params: { id } })} />
               ) : null;
             })}
           </ScrollView>

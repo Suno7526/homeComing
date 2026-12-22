@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NoticeCardData } from '@/ui';
 
+import { toChanceRow, withChances } from './chance';
 import { supabase, supabaseConfigured } from './supabase';
 
 export const PAGE_SIZE = 30;
@@ -51,6 +52,8 @@ export interface NoticeCardRow {
 
 export interface ListItem extends NoticeCardData {
   id: string;
+  /** 당첨 가능성 계산 재료 (자료가 있는 공고만) */
+  chance?: ChanceRow[];
 }
 
 export function toCard(r: NoticeCardRow): ListItem {
@@ -90,7 +93,8 @@ async function fetchPage(q: NoticeQuery, page: number, now: Date) {
   const from = page * PAGE_SIZE;
   const { data, error, count } = await req.order('id').range(from, from + PAGE_SIZE - 1);
   if (error) throw new Error(error.message);
-  return { rows: (data ?? []) as NoticeCardRow[], count };
+  const rows = (data ?? []) as NoticeCardRow[];
+  return { cards: await withChances(rows.map(toCard)), count };
 }
 
 type Status = 'loading' | 'ready' | 'error';
@@ -119,13 +123,12 @@ export function useNoticeList(q: NoticeQuery, now: Date) {
         done.current = false;
       }
       try {
-        const { rows, count } = await fetchPage(JSON.parse(key) as NoticeQuery, page.current, now);
+        const { cards, count } = await fetchPage(JSON.parse(key) as NoticeQuery, page.current, now);
         if (my !== gen.current) return;
-        const cards = rows.map(toCard);
         setItems((prev) => (reset ? cards : [...prev, ...cards]));
         if (count != null) setTotal(count);
         page.current += 1;
-        done.current = rows.length < PAGE_SIZE;
+        done.current = cards.length < PAGE_SIZE;
         setStatus('ready');
         setError(null);
       } catch (e) {
@@ -325,12 +328,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     // 경쟁률은 덤: 실패해도 상세는 보인다. numeric은 문자열로 올 수 있다
     chance: chance.error
       ? []
-      : ((chance.data ?? []) as ChanceRow[]).map((r) => ({
-          ...r,
-          median_rate: r.median_rate === null ? null : Number(r.median_rate),
-          min_rate: r.min_rate === null ? null : Number(r.min_rate),
-          max_rate: r.max_rate === null ? null : Number(r.max_rate),
-        })),
+      : ((chance.data ?? []) as ChanceRow[]).map(toChanceRow),
     pdfAmounts: [...(f.notice_pdf_amounts ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((r) => ({

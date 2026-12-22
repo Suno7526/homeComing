@@ -5,7 +5,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
+import { chanceTags } from '@/data/chance';
 import { useNoticeList, type CategoryFilter, type NoticeQuery, type SortKey, type StatusFilter } from '@/data/notices';
+import { useProfile } from '@/data/profile';
 import { AppText, Button, Chip, NoticeCard, useTokens } from '@/ui';
 
 const STATUS: { key: Exclude<StatusFilter, null>; label: string }[] = [
@@ -24,6 +26,8 @@ export default function NoticeListScreen() {
   const [now] = useState(() => new Date());
   const [query, setQuery] = useState<NoticeQuery>({ status: null, category: null, regions: [], sort: 'deadline' });
   const list = useNoticeList(query, now);
+  const profileState = useProfile();
+  const profile = profileState.status === 'ready' ? profileState.profile : null;
 
   const toggleRegion = (r: string) =>
     setQuery((q) => ({ ...q, regions: q.regions.includes(r) ? q.regions.filter((x) => x !== r) : [...q.regions, r] }));
@@ -105,7 +109,7 @@ export default function NoticeListScreen() {
       contentInsetAdjustmentBehavior="automatic"
       data={list.status === 'ready' ? list.items : []}
       keyExtractor={(n) => n.id}
-      renderItem={({ item }) => <NoticeCard notice={item} now={now} onPress={() => router.push({ pathname: '/notice/[id]', params: { id: item.id } })} />}
+      renderItem={({ item }) => <NoticeCard notice={item} now={now} tags={chanceTags(item, profile, now)} onPress={() => router.push({ pathname: '/notice/[id]', params: { id: item.id } })} />}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
       ItemSeparatorComponent={Separator}

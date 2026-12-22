@@ -5,7 +5,9 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
+import { chanceTags } from '@/data/chance';
 import { clearRecent, COMPARE_MAX, useCards, useCollections } from '@/data/collections';
+import { useProfile } from '@/data/profile';
 import { AppText, Button, Chip, HeaderButton, NoticeCard, PressableScale, useTokens } from '@/ui';
 
 type Mode = 'bookmarks' | 'recent';
@@ -18,6 +20,8 @@ export default function SavedScreen() {
   const col = useCollections();
   const ids = mode === 'bookmarks' ? col.bookmarks : col.recent;
   const cards = useCards(ids);
+  const profileState = useProfile();
+  const profile = profileState.status === 'ready' ? profileState.profile : null;
   const { c } = useTokens();
 
   return (
@@ -74,7 +78,7 @@ export default function SavedScreen() {
       ) : (
         <View style={styles.list}>
           {cards.items.map((n) => (
-            <NoticeCard key={n.id} notice={n} now={now} onPress={() => openNotice(n.id)} />
+            <NoticeCard key={n.id} notice={n} now={now} tags={chanceTags(n, profile, now)} onPress={() => openNotice(n.id)} />
           ))}
           {mode === 'recent' ? <Button variant="plain" label="최근 본 기록 지우기" onPress={clearRecent} /> : null}
         </View>

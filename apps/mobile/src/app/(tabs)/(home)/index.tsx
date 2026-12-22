@@ -8,6 +8,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, useWindowDim
 import Animated, { Easing, LinearTransition } from 'react-native-reanimated';
 
 import { COLD_START_EVENTS, useBehavior } from '@/data/behavior';
+import { chanceTags } from '@/data/chance';
 import { dismissNotice, undoDismiss, useCollections } from '@/data/collections';
 import { useProfile } from '@/data/profile';
 import { useRecommendations, type RecoItem } from '@/data/recommend';
@@ -123,7 +124,7 @@ export default function Home() {
                     now={now}
                     hero
                     highlight={!!profile && isStrongMatch(r)}
-                    tags={profile ? reasonTags(r) : activityTags(r)}
+                    tags={[...(profile ? reasonTags(r) : activityTags(r)), ...chanceTags(r.notice.card, profile, now)]}
                     onPress={() => openNotice(r.notice.id)}
                     onDismiss={() => hide(r.notice.id)}
                   />
@@ -146,7 +147,7 @@ export default function Home() {
                       notice={r.notice.card}
                       now={now}
                       highlight={!!profile && isStrongMatch(r)}
-                      tags={profile ? reasonTags(r, 2) : activityTags(r)}
+                      tags={[...(profile ? reasonTags(r, 2) : activityTags(r)), ...chanceTags(r.notice.card, profile, now)]}
                       onPress={() => openNotice(r.notice.id)}
                       onDismiss={() => hide(r.notice.id)}
                     />

@@ -1,4 +1,4 @@
-import { chanceLevel, estimateChance, userKinds, type ChanceRow } from './chance';
+import { chanceLevel, chanceTag, estimateChance, userKinds, type ChanceRow } from './chance';
 
 const now = new Date('2026-12-21T00:00:00+09:00');
 const row = (kind: string, o: Partial<ChanceRow> = {}): ChanceRow => ({
@@ -39,6 +39,13 @@ describe('당첨 가능성', () => {
   it('이 공고의 실제 결과는 접수 건수 ÷ 세대 수, 미달이면 n명 중 1명이 없다', () => {
     const r = estimateChance([row('일반', { basis: 'self', notices: 1, supply: 40, requests: 18, median_rate: 0.45 })], null, now);
     expect(r).toMatchObject({ basis: 'self', rate: 0.45, oneIn: null, level: 'high', minRate: null });
+  });
+
+  it('카드 문구: 높을 때만 강조하고, 지난 공고로 어림했으면 밝힌다', () => {
+    const tag = (o: Partial<ChanceRow>) => chanceTag(estimateChance([row('일반', o)], null, now)!);
+    expect(tag({ median_rate: 0.33 })).toEqual({ label: '당첨 가능성 높아요', kind: 'status' });
+    expect(tag({ median_rate: 114.98 })).toEqual({ label: '지난 공고 약 115명 중 1명 당첨', kind: 'fit' });
+    expect(tag({ basis: 'self', supply: 10, requests: 90 })).toEqual({ label: '약 9명 중 1명 당첨', kind: 'fit' });
   });
 
   it('쓸 수 있는 줄이 없으면 null', () => {
