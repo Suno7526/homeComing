@@ -259,7 +259,7 @@ function fillWebAmounts(types: readonly HouseTypeRow[], units: readonly UnitRow[
   return types.map((h) => {
     if (h.deposit !== null || h.monthly_rent !== null || h.sale_price !== null) return h;
     const w = webAmountFor(h, rowsOf.get(h.unit_id) ?? []);
-    return w ? { ...h, deposit: w.deposit, monthly_rent: w.monthly_rent, sale_price: w.sale_price } : h;
+    return w ? { ...h, deposit: w.deposit, monthly_rent: w.monthly_rent, sale_price: w.sale_price, amount_note: null } : h;
   });
 }
 

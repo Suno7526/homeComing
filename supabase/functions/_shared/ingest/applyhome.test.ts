@@ -87,3 +87,27 @@ describe('normalizeApplyhome', () => {
     expect(n?.supply_count_total).toBeNull();
   });
 });
+
+describe('임대 주택형 (청약홈 주택형 조회)', () => {
+  const item = { HOUSE_MANAGE_NO: '2026850059', PBLANC_NO: '2026850059', HOUSE_NM: '부경경마공원역', HOUSE_DETAIL_SECD_NM: '공공지원민간임대', TOT_SUPLY_HSHLDCO: 75 };
+  const model = { HOUSE_MANAGE_NO: '2026850059', PBLANC_NO: '2026850059', TP: '59A-1', EXCLUSE_AR: '59.8947', SUPLY_AR: '82.8550', SUPLY_HSHLDCO: 30, SUPLY_AMOUNT: '19380' };
+
+  it('면적·세대수·보증금(만 원 → 원, 최고 금액)을 넣고 월세는 비워 둔다', () => {
+    const [n] = normalizeApplyhome([item], 'applyhome_public_support', [model, { ...model, HOUSE_MANAGE_NO: '1', PBLANC_NO: '1' }]);
+    expect(n?.house_types).toHaveLength(1);
+    expect(n?.house_types[0]).toMatchObject({ house_type_name: '59A-1', exclusive_area: 59.8947, supply_households: 30, deposit: 193_800_000, monthly_rent: null });
+    expect(n?.house_types[0]?.amount_note).toContain('최고 금액');
+    expect(n?.price_deposit_min).toBe(193_800_000);
+  });
+
+  it('넓은 집에 터무니없이 적은 금액(계약금)은 모름, 작은 월세형은 그대로', () => {
+    const [n] = normalizeApplyhome([item], 'applyhome_public_support', [{ ...model, SUPLY_AMOUNT: '500' }, { ...model, TP: '20B', EXCLUSE_AR: '20.01', SUPLY_AMOUNT: '500' }]);
+    expect(n?.house_types.map((h) => h.deposit)).toEqual([null, 5_000_000]);
+  });
+
+  it('금액이 비거나 0이면 모름', () => {
+    const [n] = normalizeApplyhome([item], 'applyhome_public_support', [{ ...model, SUPLY_AMOUNT: '0' }]);
+    expect(n?.house_types[0]).toMatchObject({ deposit: null, amount_note: null });
+    expect(n?.price_deposit_min).toBeNull();
+  });
+});

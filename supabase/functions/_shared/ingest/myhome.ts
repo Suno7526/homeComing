@@ -60,10 +60,10 @@ function knownAmount(v: unknown): number | null {
   return value === 0 ? null : value;
 }
 
-function toUnit(item: MyhomeItem, category: NoticeCategory): UnitPayload {
+function toUnit(item: MyhomeItem, category: NoticeCategory, key: string): UnitPayload {
   const sale = [item.enty, item.prtpay, item.surlus].map((v) => parseAmount(v).value);
   return {
-    source_unit_key: String(item.houseSn),
+    source_unit_key: key,
     complex_name: cleanText(item.hsmpNm),
     address: cleanText(item.fullAdres),
     region_sido: cleanText(item.brtcNm),
@@ -122,7 +122,12 @@ export function normalizeMyhome(items: MyhomeItem[], category: NoticeCategory): 
   return [...groups.entries()].map(([pblancId, group]) => {
     group.sort((a, b) => Number(a.houseSn) - Number(b.houseSn));
     const first = group[0] as MyhomeItem;
-    const units = group.map((it) => toUnit(it, category));
+    // 매입임대는 모든 줄의 houseSn이 0이다. 시군구를 붙여 서로 덮어쓰지 않게 한다
+    const sns = new Set(group.map((it) => String(it.houseSn)));
+    const units = group.map((it, i) =>
+      toUnit(it, category, sns.size === group.length ? String(it.houseSn) : `${it.houseSn}:${cleanText(it.signguNm) ?? ''}:${i}`),
+    );
+    const areas = [...new Set(units.map((u) => u.region_sigungu).filter((a): a is string => a !== null))];
     const rounds = toRounds(group);
     const panId = queryParam(first.url, 'panId');
     const title = cleanText(first.pblancNm) ?? '';
@@ -147,6 +152,7 @@ export function normalizeMyhome(items: MyhomeItem[], category: NoticeCategory): 
       early_close_possible: schedule.earlyClose,
       region_sido: common(unitRegion),
       region_sigungu: common(units.map((u) => u.region_sigungu)),
+      ...(areas.length > 1 ? { region_areas: areas } : {}),
       detail_url: cleanText(first.url) ?? cleanText(first.pcUrl),
       mobile_url: cleanText(first.mobileUrl),
       contact: cleanText(first.refrnc),

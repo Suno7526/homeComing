@@ -206,6 +206,8 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   // 고른 주택형의 금액을 모르면 공고 전체 금액을 그대로 두고, 제목도 전체 금액으로 둔다
   const typeUnknown = typeName !== null && price.basis !== 'type';
   const anyTypeAmount = d.pdfAmounts.length > 0 || houseTypes.some((h) => h.deposit !== null || h.sale_price !== null);
+  // 금액이 있을 때만 설명을 붙인다 (청약홈 임대: 최고 보증금)
+  const amountNote = (type ? [type] : houseTypes).find((h) => h.deposit !== null && h.amount_note !== null && !/^공고문 (확인|참조)$/.test(h.amount_note))?.amount_note ?? null;
   const timeline = steps(d, rounds, !!split);
   const meta = [card.region, card.houseType, d.supplyCount ? `${d.supplyCount.toLocaleString('ko-KR')}세대` : null]
     .filter(Boolean)
@@ -304,6 +306,11 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
           {!type && houseTypes.length > 1 && anyTypeAmount && price.lines.some((p) => p.max !== null && p.max > p.min) ? (
             <AppText variant="footnote" tone="textTertiary">
               주택형마다 달라요. 아래에서 주택형을 고르면 그 금액을 보여 드려요
+            </AppText>
+          ) : null}
+          {amountNote ? (
+            <AppText variant="footnote" tone="textTertiary">
+              {amountNote}
             </AppText>
           ) : null}
           {d.webAmounts && price.lines.length ? (

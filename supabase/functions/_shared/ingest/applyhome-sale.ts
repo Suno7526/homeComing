@@ -24,7 +24,7 @@ export interface ApplyhomeModel {
 export function parseApplyhomeModels(json: unknown): Result<{ items: ApplyhomeModel[]; totalCount: number }> {
   const j = json as { data?: unknown; totalCount?: unknown; msg?: unknown } | null;
   if (!j || typeof j !== 'object' || !Array.isArray(j.data)) {
-    return err({ code: 'api', source: 'applyhome_apt_mdl', message: cleanText(j?.msg) ?? '형식을 알 수 없는 응답' });
+    return err({ code: 'api', source: 'applyhome_mdl', message: cleanText(j?.msg) ?? '형식을 알 수 없는 응답' });
   }
   const items = j.data.filter((r): r is ApplyhomeModel => !!r && typeof r === 'object' && !!cleanText((r as ApplyhomeModel).HOUSE_MANAGE_NO));
   return ok({ items, totalCount: Number(j.totalCount ?? items.length) || items.length });

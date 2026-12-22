@@ -15,6 +15,11 @@ export const ENDPOINTS = {
   /** APT 분양 (공공분양만 골라 쓴다) */
   applyhome_apt: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail',
   applyhome_apt_mdl: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancMdl',
+  /** 주택형별 면적·세대수·금액 (같은 API의 주택형 조회) */
+  applyhome_public_support_mdl: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getPblPvtRentLttotPblancMdl',
+  applyhome_urbty_mdl: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getUrbtyOfctlLttotPblancMdl',
+  applyhome_remndr_mdl: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getRemndrLttotPblancMdl',
+  applyhome_opt_mdl: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getOPTLttotPblancMdl',
   /** 무순위·재공급 / 임의공급 (공공 사업주체만 쓴다) */
   applyhome_remndr: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getRemndrLttotPblancDetail',
   applyhome_opt: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getOPTLttotPblancDetail',
@@ -68,6 +73,10 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   applyhome_urbty: 'serviceKey',
   applyhome_apt: 'serviceKey',
   applyhome_apt_mdl: 'serviceKey',
+  applyhome_public_support_mdl: 'serviceKey',
+  applyhome_urbty_mdl: 'serviceKey',
+  applyhome_remndr_mdl: 'serviceKey',
+  applyhome_opt_mdl: 'serviceKey',
   applyhome_remndr: 'serviceKey',
   applyhome_opt: 'serviceKey',
   cmpet_apt: 'serviceKey',

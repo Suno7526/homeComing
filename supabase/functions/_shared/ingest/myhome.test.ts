@@ -113,3 +113,13 @@ describe('normalizeMyhome (분양)', () => {
     expect(n?.region_sigungu).toBe('수원시 권선구');
   });
 });
+
+describe('매입임대 공급 지역', () => {
+  const row = (signguNm: string, sumSuplyCo: number) => ({ pblancId: '21604', houseSn: 0, pblancNm: '일반 매입임대', suplyInsttNm: 'LH', brtcNm: '서울특별시', signguNm, sumSuplyCo });
+  it('houseSn이 모두 0이어도 자치구를 하나도 잃지 않는다', () => {
+    const [n] = normalizeMyhome([row('강동구', 20), row('성북구', 20), row('노원구', 10)], 'rent');
+    expect(new Set(n?.units.map((u) => u.source_unit_key)).size).toBe(3);
+    expect(n?.region_areas).toEqual(['강동구', '성북구', '노원구']);
+    expect(n?.supply_count_total).toBe(50);
+  });
+});

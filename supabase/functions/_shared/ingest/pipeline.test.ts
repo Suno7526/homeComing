@@ -70,7 +70,7 @@ function fakeClient(fail: Partial<Record<EndpointName, true>> = {}): ApiClient &
       if (fail[endpoint]) return err({ code: 'http', source: endpoint, status: 500, message: 'HTTP 500' });
       if (endpoint.startsWith('myhome')) return ok(params.pageNo === '1' ? fixtures[endpoint] : emptyMyhome);
       if (endpoint === 'lh_list') return ok(params.UPP_AIS_TP_CD === '06' && params.PAGE === '1' ? fixtures.lh_list : emptyLh);
-      if (endpoint.startsWith('applyhome')) return ok(params.page === '1' ? fixtures[endpoint] : { totalCount: 0, data: [] });
+      if (endpoint.startsWith('applyhome')) return ok(params.page === '1' && fixtures[endpoint] ? fixtures[endpoint] : { totalCount: 0, data: [] });
       return ok(fixtures[endpoint as keyof typeof fixtures]);
     },
     async post(endpoint, form): Promise<Result<unknown>> {
@@ -251,7 +251,7 @@ describe('청약홈·청년안심주택 단계', () => {
     const store = fakeStore();
     const { status, stats } = await runIngest(client, store, () => {}, { ...opts, applyhome: true, applyhomeSale: false, boardClient: board, socoPages: 2 });
     expect(status).toBe('ok');
-    expect(client.log.filter((c) => c.endpoint.startsWith('applyhome')).map((c) => c.params.page)).toEqual(['1', '2', '1', '2']); // 2쪽은 빈 응답
+    expect(client.log.filter((c) => /^applyhome_(public_support|urbty)$/.test(c.endpoint)).map((c) => c.params.page)).toEqual(['1', '2', '1', '2']); // 2쪽은 빈 응답
     expect(board.log.filter((c) => c.endpoint === 'soco_list').map((c) => c.params.pageIndex)).toEqual(['1', '2']);
     expect(stats.applyhome_items).toBeGreaterThan(0);
     expect(stats.soco_items).toBe(10); // 같은 쪽을 두 번 받아도 boardId로 한 번만

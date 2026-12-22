@@ -65,6 +65,7 @@ function enrich(lh: NoticePayload, my: NoticePayload): NoticePayload {
     early_close_possible: schedule.earlyClose || my.early_close_possible,
     region_sido: fill(lh.region_sido, my.region_sido),
     region_sigungu: fill(lh.region_sigungu, my.region_sigungu),
+    ...(!lh.region_areas && !lh.region_sigungu && my.region_areas ? { region_areas: my.region_areas } : {}),
     contact: fill(lh.contact, my.contact),
     price_deposit_min: fill(lh.price_deposit_min, my.price_deposit_min),
     price_rent_min: fill(lh.price_rent_min, my.price_rent_min),

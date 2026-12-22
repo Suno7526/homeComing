@@ -3,7 +3,7 @@
 // 소스 하나가 실패해도 나머지는 저장하고 partial로 끝낸다.
 import { extractEligibility } from '../eligibility/extract.ts';
 import type { EligibilityPayload } from '../eligibility/types.ts';
-import { normalizeApplyhome, parseApplyhomeResponse, type ApplyhomeItem } from './applyhome.ts';
+import { isApplyhomeRental, normalizeApplyhome, parseApplyhomeResponse, type ApplyhomeItem } from './applyhome.ts';
 import {
   dropCoveredByLh,
   isPublicSupply,
@@ -377,6 +377,24 @@ export async function runIngest(
     return { ...normalizeLh(item, e?.detail ?? null, e?.supply ?? null), previous_source_notice_id: previous ? `lh:${previous}` : null };
   });
 
+  // 주택형(면적·세대수·금액): 우리가 쓰는 공고의 가장 작은 주택관리번호부터 한 번에 받는다
+  const fetchModels = async (endpoint: `applyhome_${'public_support' | 'urbty' | 'apt' | 'remndr' | 'opt'}_mdl`, mine: readonly ApplyhomeItem[]): Promise<ApplyhomeModel[]> => {
+    const models: ApplyhomeModel[] = [];
+    if (!mine.length) return models;
+    const from = String(Math.min(...mine.map((it) => Number(it.HOUSE_MANAGE_NO))));
+    for (let page = 1; page <= 5; page += 1) {
+      const res = await client.get(endpoint, { page: String(page), perPage: '1000', returnType: 'JSON', 'cond[HOUSE_MANAGE_NO::GTE]': from });
+      const parsed = res.ok ? parseApplyhomeModels(res.value) : res;
+      if (!parsed.ok) {
+        fail(parsed.error);
+        break;
+      }
+      models.push(...parsed.value.items);
+      if (parsed.value.items.length === 0 || models.length >= parsed.value.totalCount) break;
+    }
+    return models;
+  };
+
   // 4. 청약홈: 공공지원민간임대 + 도시형·오피스텔 중 민간임대
   const applyhomeNotices: NoticePayload[] = [];
   if (opts.applyhome !== false) {
@@ -396,7 +414,8 @@ export async function runIngest(
         if (parsed.value.items.length === 0 || items.length >= parsed.value.totalCount) break;
       }
       if (!failed) sourcesOk += 1;
-      const normalized = normalizeApplyhome(items, op);
+      const rentals = items.filter((it) => isApplyhomeRental(it, op));
+      const normalized = normalizeApplyhome(items, op, await fetchModels(`${op}_mdl`, rentals));
       stats.applyhome_items += normalized.length;
       applyhomeNotices.push(...normalized);
     }
@@ -424,21 +443,7 @@ export async function runIngest(
         if (parsed.value.items.length === 0 || items.length >= parsed.value.totalCount) break;
       }
       const mine = items.filter((it) => isPublicSupply(it, op) && (parseDate(it.RCRIT_PBLANC_DE) ?? '') >= since);
-      // 주택형·분양가: 공공 APT 공고의 가장 작은 주택관리번호부터 한 번에 받는다
-      const models: ApplyhomeModel[] = [];
-      if (op === 'applyhome_apt' && mine.length) {
-        const from = String(Math.min(...mine.map((it) => Number(it.HOUSE_MANAGE_NO))));
-        for (let page = 1; page <= 5; page += 1) {
-          const res = await client.get('applyhome_apt_mdl', { page: String(page), perPage: '1000', returnType: 'JSON', 'cond[HOUSE_MANAGE_NO::GTE]': from });
-          const parsed = res.ok ? parseApplyhomeModels(res.value) : res;
-          if (!parsed.ok) {
-            fail(parsed.error);
-            break;
-          }
-          models.push(...parsed.value.items);
-          if (parsed.value.items.length === 0 || models.length >= parsed.value.totalCount) break;
-        }
-      }
+      const models = await fetchModels(`${op}_mdl`, mine);
       if (!failed) sourcesOk += 1;
       sale.push(...normalizeApplyhomeSale(mine, op, models));
     }

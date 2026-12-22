@@ -1,8 +1,8 @@
 // 청약홈 분양정보 API (한국부동산원, data.go.kr 15098547, api.odcloud.kr ApplyhomeInfoDetailSvc) 어댑터.
 // 임대만 받는다: 공공지원민간임대 전부 + 도시형·오피스텔 목록 중 "민간임대".
 // zip9home ApplyHomeCollector를 옮기면서 보완: 전국 범위, 당첨자 발표·계약 일정, 문의처·입주 예정월을 함께 저장한다.
-import { cleanText, inferSchedule, kstEnd, kstStart, parseDate, parseNumber, parseRegion } from './parse.ts';
-import { err, ok, type NoticePayload, type Result, type RoundPayload, type UnitPayload } from './types.ts';
+import { cleanText, inferSchedule, kstEnd, kstStart, minOf, parseDate, parseNumber, parseRegion } from './parse.ts';
+import { err, ok, type HouseTypePayload, type NoticePayload, type Result, type RoundPayload, type UnitPayload } from './types.ts';
 
 export type ApplyhomeOp = 'applyhome_public_support' | 'applyhome_urbty';
 
@@ -25,6 +25,19 @@ export interface ApplyhomeItem {
   CNTRCT_CNCLS_BGNDE?: string | null;
   CNTRCT_CNCLS_ENDDE?: string | null;
   TOT_SUPLY_HSHLDCO?: number | string | null;
+  [key: string]: unknown;
+}
+
+/** 임대 주택형 (getPblPvtRentLttotPblancMdl · getUrbtyOfctlLttotPblancMdl) */
+export interface ApplyhomeRentModel {
+  HOUSE_MANAGE_NO: string | number;
+  PBLANC_NO: string | number;
+  TP?: string | null;
+  EXCLUSE_AR?: string | number | null;
+  SUPLY_AR?: string | number | null;
+  SUPLY_HSHLDCO?: string | number | null;
+  /** 임대보증금 (만 원). 층마다 다르면 가장 높은 금액이다 (2026-12-22 회룡역파크뷰·부경경마공원역으로 확인) */
+  SUPLY_AMOUNT?: string | number | null;
   [key: string]: unknown;
 }
 
@@ -67,7 +80,12 @@ function toRounds(it: ApplyhomeItem): RoundPayload[] {
   return rounds.map((r, i) => ({ ...r, sort_order: i }));
 }
 
-export function normalizeApplyhome(items: ApplyhomeItem[], op: ApplyhomeOp): NoticePayload[] {
+export function normalizeApplyhome(items: ApplyhomeItem[], op: ApplyhomeOp, models: readonly ApplyhomeRentModel[] = []): NoticePayload[] {
+  const byNotice = new Map<string, ApplyhomeRentModel[]>();
+  for (const m of models) {
+    const key = `${String(m.HOUSE_MANAGE_NO).trim()}/${String(m.PBLANC_NO).trim()}`;
+    byNotice.set(key, [...(byNotice.get(key) ?? []), m]);
+  }
   const out = new Map<string, NoticePayload>();
   for (const it of items) {
     if (!isApplyhomeRental(it, op)) continue;
@@ -77,6 +95,25 @@ export function normalizeApplyhome(items: ApplyhomeItem[], op: ApplyhomeOp): Not
     const region = parseRegion(address);
     const supply = parseNumber(it.TOT_SUPLY_HSHLDCO);
     const rounds = toRounds(it);
+    const house_types: HouseTypePayload[] = (byNotice.get(id) ?? []).map((m) => {
+      const amount = parseNumber(m.SUPLY_AMOUNT);
+      const area = parseNumber(m.EXCLUSE_AR) || null;
+      // 40㎡ 이상인데 1㎡당 25만 원이 안 되면 보증금이 아니라 계약금을 적은 것으로 보고 비운다 (세종 리슈빌 디어반 59㎡ 500만 원)
+      const downPayment = area !== null && area >= 40 && amount !== null && amount / area < 25;
+      const deposit = amount !== null && amount > 0 && !downPayment ? Math.round(amount * 10_000) : null;
+      return {
+        unit_key: id,
+        house_type_name: cleanText(m.TP) ?? '주택형 미상',
+        exclusive_area: area,
+        supply_area: parseNumber(m.SUPLY_AR) || null,
+        households: null,
+        supply_households: parseNumber(m.SUPLY_HSHLDCO),
+        deposit,
+        monthly_rent: null,
+        sale_price: null,
+        amount_note: deposit === null ? null : '보증금은 최고 금액 기준이에요. 층마다 더 낮을 수 있고, 월세가 있는지는 공고문에서 확인해 주세요',
+      };
+    });
     const schedule = inferSchedule(title, rounds.some((r) => r.kind === 'subscription'));
     const houseType = cleanText(op === 'applyhome_urbty' ? it.HOUSE_DTL_SECD_NM : it.HOUSE_DETAIL_SECD_NM);
     const unit: UnitPayload = {
@@ -91,7 +128,7 @@ export function normalizeApplyhome(items: ApplyhomeItem[], op: ApplyhomeOp): Not
       supply_count: supply && supply > 0 ? supply : null,
       supply_unit: '세대',
       move_in_expected: yearMonth(it.MVN_PREARNGE_YM),
-      min_deposit: null,
+      min_deposit: minOf(house_types.map((h) => h.deposit)),
       min_monthly_rent: null,
       min_sale_price: null,
     };
@@ -115,14 +152,14 @@ export function normalizeApplyhome(items: ApplyhomeItem[], op: ApplyhomeOp): Not
       detail_url: cleanText(it.PBLANC_URL),
       mobile_url: null,
       contact: [phone, cleanText(it.HMPG_ADRES)].filter(Boolean).join(' · ') || null,
-      price_deposit_min: null,
+      price_deposit_min: unit.min_deposit,
       price_rent_min: null,
       price_sale_min: null,
       supply_count_total: unit.supply_count,
       providers: ['applyhome'],
       raw: { applyhome: it },
       units: [unit],
-      house_types: [],
+      house_types,
       rounds,
       files: [],
     });
