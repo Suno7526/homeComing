@@ -354,11 +354,73 @@ function common(values: Array<string | null>): string | null {
   return set.size === 1 ? (values[0] ?? null) : null;
 }
 
+/**
+ * 당첨자 발표일 칸(PZWR_ANC_DT)이 빈 공고의 안내 문구 → 앱에 보일 짧은 말. 날짜를 지어내지 않고 걸리는 기간만 옮긴다.
+ *   "당첨여부발표 : 접수일로부터 2개월 이내 개별 통보" / "예비자 발표일은 자격검증 등 소요일수(4개월 이상)에 따라 변동…"
+ *   "자격검증 및 예비자 순번발표일까지 약3개월 가량 소요"
+ */
+export function lhWinnerNote(detail: LhBlocks): string | null {
+  const text = [...(detail.dsCtrtPlc ?? []), ...(detail.dsEtcInfo ?? []), ...(detail.dsEtcList ?? [])]
+    .flatMap((r) => Object.values(r))
+    .filter((v): v is string => typeof v === 'string')
+    .join('\n');
+  const within = /발표\s*[:：]?\s*접수일로부터\s*(\d{1,2})\s*개월\s*이내/.exec(text);
+  if (within) return `접수하고 ${within[1]}개월 안에 따로 알려줘요`;
+  const check = /발표일은?\s*자격\s*검증[^\n(]{0,15}소요일수\s*\(\s*(\d{1,2})\s*개월\s*(이상)?\s*\)/.exec(text);
+  if (check) return `자격 확인에 ${check[2] ? '' : '약 '}${check[1]}개월${check[2] ? ' 이상' : ''} 걸리고, 선정되면 따로 알려줘요`;
+  const until = /자격\s*검증[^\n]{0,15}발표일?까지\s*약\s*(\d{1,2})\s*개월/.exec(text);
+  if (until) return `자격 확인에 약 ${until[1]}개월 걸려요`;
+  return null;
+}
+
+/**
+ * 정정공고 → 정정 전 공고(PAN_ID). 마이홈에 없는 공고(분양 추가 모집 등)는 이전 공고 번호가 없어 둘 다 보인다.
+ * 상태가 '정정공고중'인 공고와 제목이 같고([정정…] 표시 제외) 더 늦게 게시된 정정공고만 잇는다.
+ */
+export function lhCorrections(items: readonly LhListItem[]): Map<string, string> {
+  const key = (i: LhListItem) => `${i.AIS_TP_CD ?? ''}|${(i.PAN_NM ?? '').replace(/\[[^\]]*정정[^\]]*\]/g, '').replace(/\s/g, '')}`;
+  const date = (i: LhListItem) => parseDate(i.PAN_NT_ST_DT) ?? '';
+  const out = new Map<string, string>();
+  for (const old of items) {
+    if (old.PAN_SS !== '정정공고중') continue;
+    const next = items
+      .filter((i) => i.PAN_ID !== old.PAN_ID && /^\s*\[정정/.test(i.PAN_NM ?? '') && key(i) === key(old) && date(i) > date(old))
+      .sort((a, b) => date(a).localeCompare(date(b)))[0];
+    if (next) out.set(next.PAN_ID, old.PAN_ID);
+  }
+  return out;
+}
+
+/**
+ * 상세에 접수 일정이 없으면(선착순·추가 모집) 목록의 마감일(CLSG_DT)을 접수 마감으로 쓴다.
+ * 일정이 있는 공고 252건에서 두 날짜가 모두 같았다 (2026-12-22). 시작일은 모르니 비운다.
+ * 마감일보다 먼저 '접수마감'이 된 공고는 응답을 받은 날(RS_DTTM)에 끝난 것으로 본다.
+ */
+function closingRound(item: LhListItem, detail: LhBlocks): Omit<RoundPayload, 'sort_order'> | null {
+  let end = parseDate(item.CLSG_DT);
+  if (!end) return null;
+  const seen = /^(\d{4})(\d{2})(\d{2})/.exec(cleanText(detail.resHeader?.[0]?.RS_DTTM) ?? '');
+  const seenDate = seen ? `${seen[1]}-${seen[2]}-${seen[3]}` : null;
+  const early = item.PAN_SS === '접수마감' && seenDate !== null && seenDate <= end;
+  if (early) end = seenDate;
+  return { kind: 'subscription', label: null, starts_at: null, ends_at: early ? kstStart(end) : kstEnd(end), raw_text: '목록의 공고 마감일' };
+}
+
+/** 상세의 회차 + 빈 칸 보완 (접수 마감일, 발표 안내 문구) */
+function lhRounds(item: LhListItem, detail: LhBlocks): RoundPayload[] {
+  const rounds: Omit<RoundPayload, 'sort_order'>[] = scheduleRounds(detail.dsSplScdl ?? []);
+  const closing = rounds.some((r) => r.kind === 'subscription') ? null : closingRound(item, detail);
+  if (closing) rounds.unshift(closing);
+  const note = rounds.some((r) => r.kind === 'winner') ? null : lhWinnerNote(detail);
+  if (note) rounds.push({ kind: 'winner', label: null, starts_at: null, ends_at: null, raw_text: note });
+  return rounds.map((r, i) => ({ ...r, sort_order: i }));
+}
+
 export function normalizeLh(item: LhListItem, detail: LhBlocks | null, supply: LhBlocks | null): NoticePayload {
   const category = lhCategory(item);
   const houseTypes = toHouseTypes(supplyRows(supply), category);
   const units = detail ? toUnits(detail, houseTypes) : [];
-  const rounds = detail ? scheduleRounds(detail.dsSplScdl ?? []) : [];
+  const rounds = detail ? lhRounds(item, detail) : [];
   const title = cleanText(item.PAN_NM) ?? '';
   const schedule = inferSchedule(title, rounds.some((r) => r.kind === 'subscription'));
   const unitSigungu = units.length ? common(units.map((u) => u.region_sigungu)) : null;

@@ -1,5 +1,5 @@
 import { formatKstDateTime, formatWon, splitWon, splitWonRange } from './format';
-import { ddayInfo, kstDay, openNoticesFilter, timelineSteps, withPdfWinner } from './notice';
+import { ddayInfo, kstDay, openNoticesFilter, roundNote, timelineSteps, withPdfWinner } from './notice';
 
 // 2026-12-20(일) 12:00 KST
 const NOW = new Date('2026-12-20T03:00:00Z');
@@ -77,6 +77,13 @@ describe('withPdfWinner', () => {
     ]);
   });
 
+  it('날짜 없는 발표 회차만 안내 문구를 보여 준다', () => {
+    const note = { ...contract, kind: 'winner' as const, starts_at: null, raw_text: '접수하고 2개월 안에 따로 알려줘요' };
+    expect(roundNote(note)).toBe('접수하고 2개월 안에 따로 알려줘요');
+    expect(roundNote({ ...note, starts_at: '2027-01-04T00:00:00+09:00' })).toBeNull();
+    expect(roundNote({ ...sub, raw_text: '1순위' })).toBeNull();
+  });
+
   it('수집한 발표 회차가 있거나 PDF 값이 없으면 그대로', () => {
     const winner = { ...contract, id: 'c', kind: 'winner' as const };
     expect(withPdfWinner([sub, winner], '2026-12-24T17:00:00+09:00')).toEqual([sub, winner]);
@@ -105,6 +112,10 @@ describe('format', () => {
     expect(formatKstDateTime(kst('2026-12-22T14:30:00'))).toBe('12월 22일 (화) 오후 2시 30분');
     expect(formatKstDateTime(kst('2026-12-22T00:00:00'))).toBe('12월 22일 (화)');
     expect(formatKstDateTime(kst('2026-12-22T12:00:00'), false)).toBe('12월 22일 (화)');
+    // 먼 해의 날짜만 연도를 붙인다
+    const now = new Date(kst('2026-12-22T09:00:00'));
+    expect(formatKstDateTime(kst('2027-11-30T23:59:59'), false, now)).toBe('2027년 11월 30일 (화)');
+    expect(formatKstDateTime(kst('2027-01-05T00:00:00'), true, now)).toBe('1월 5일 (화)');
   });
 });
 

@@ -1,4 +1,4 @@
-// 롯데 엘리스 공고 이미지 OCR → 주택형별 보증금·월세·세대수, 신청기간을 DB에 넣는다.
+// 롯데 엘리스 공고 이미지 OCR → 주택형별 보증금·월세·세대수, 신청기간, 당첨자 발표를 DB에 넣는다.
 // GitHub Actions(.github/workflows/elyes-ocr.yml)가 6시간마다 돌린다. 로컬 실행: docs/ingest.md "롯데 엘리스 OCR".
 //
 // 환경 변수: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (필수), OCR_LIMIT(기본 5), TESSERACT(기본 tesseract), TESSDATA_PREFIX(선택)
@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseElyesOcr } from '../../supabase/functions/_shared/ingest/elyes-ocr.ts';
+import { parseElyesOcr, parseOcrTsv } from '../../supabase/functions/_shared/ingest/elyes-ocr.ts';
 import { prepareForOcr } from './image.mjs';
 
 const UA = 'jibalim-ingest/0.1 (public housing notice alerts; low frequency; honors robots.txt)';
@@ -60,9 +60,11 @@ function imageUrls(html) {
   return [...html.matchAll(/<img[^>]*src="(\/getFile\/[^"]+)"/g)].map((m) => `https://${HOST}${m[1].replace(/&amp;/g, '&')}`).slice(0, MAX_IMAGES);
 }
 
-function tesseract(png) {
+/** 줄 단위(psm 6) 글자, 또는 tsv면 흩어진 낱말(psm 11)의 좌표 */
+function tesseract(png, { tsv = false } = {}) {
+  const mode = tsv ? ['--psm', '11', '-c', 'tessedit_create_tsv=1'] : ['--psm', '6'];
   return new Promise((resolve, reject) => {
-    const p = spawn(process.env.TESSERACT || 'tesseract', [png, 'stdout', '-l', 'kor+eng', '--psm', '6'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.env.TESSERACT || 'tesseract', [png, 'stdout', '-l', 'kor+eng', ...mode], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let errText = '';
     p.stdout.on('data', (c) => (out += c));
@@ -72,22 +74,24 @@ function tesseract(png) {
   });
 }
 
-/** 이미지를 차례로 읽어 주택형 표와 신청기간을 모두 얻으면 멈춘다 (보통 첫 장) */
+/** 이미지를 차례로 읽어 주택형 표·신청기간·발표를 모두 얻으면 멈춘다 (보통 첫 장) */
 async function ocrNotice(cand, dir) {
   const urls = imageUrls(await getText(cand.detail_url));
   let units = [];
   let period = null;
+  let winnerAt = null;
   for (const [i, url] of urls.entries()) {
     await sleep(GAP_MS);
     const png = join(dir, `${i}.png`);
     await writeFile(png, await prepareForOcr(await getImage(url)));
-    const r = parseElyesOcr(await tesseract(png), cand.announce_date);
+    const r = parseElyesOcr(await tesseract(png), cand.announce_date, parseOcrTsv(await tesseract(png, { tsv: true })));
     await rm(png, { force: true });
     if (!units.length && r.units.length) units = r.units;
     if (!period && r.startsAt) period = { startsAt: r.startsAt, endsAt: r.endsAt };
-    if (units.length && period) break;
+    if (!winnerAt) winnerAt = r.winnerAt;
+    if (units.length && period && winnerAt) break;
   }
-  return { units, startsAt: period?.startsAt ?? null, endsAt: period?.endsAt ?? null };
+  return { units, startsAt: period?.startsAt ?? null, endsAt: period?.endsAt ?? null, winnerAt };
 }
 
 async function main() {
@@ -97,7 +101,7 @@ async function main() {
   }
   const limit = Math.min(20, Math.max(1, Number(process.env.OCR_LIMIT) || 5));
   const cands = await rpc('ingest_elyes_ocr_candidates', { p_limit: limit });
-  const stats = { candidates: cands.length, set: 0, empty: 0, failed: 0, units: 0, periods: 0 };
+  const stats = { candidates: cands.length, set: 0, empty: 0, failed: 0, units: 0, periods: 0, winners: 0 };
   const dir = await mkdtemp(join(tmpdir(), 'elyes-ocr-'));
   try {
     for (const cand of cands) {
@@ -111,6 +115,7 @@ async function main() {
             ok: true,
             starts_at: r.startsAt,
             ends_at: r.endsAt,
+            winner_at: r.winnerAt,
             units: r.units.map((u) => ({ name: u.name, deposit: u.deposit, rent_min: u.rentMin, rent_max: u.rentMax, households: u.households })),
           },
         });
@@ -118,7 +123,8 @@ async function main() {
         else stats.empty++;
         stats.units += r.units.length;
         if (r.startsAt) stats.periods++;
-        console.log(JSON.stringify({ event: 'elyes_ocr_notice', id: cand.source_notice_id, result: res, units: r.units.length, period: !!r.startsAt }));
+        if (r.winnerAt) stats.winners++;
+        console.log(JSON.stringify({ event: 'elyes_ocr_notice', id: cand.source_notice_id, result: res, units: r.units.length, period: !!r.startsAt, winner: !!r.winnerAt }));
       } catch (e) {
         stats.failed++;
         console.log(JSON.stringify({ event: 'elyes_ocr_failed', id: cand.source_notice_id, message: String(e?.message ?? e) }));

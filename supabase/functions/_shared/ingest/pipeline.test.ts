@@ -132,6 +132,10 @@ describe('pickForDetail', () => {
     const items = [item('a', '2026.12.01'), item('b', '2026.12.10'), item('c', '2026.12.05', '접수마감'), item('d', '2026.11.01')];
     expect(pickForDetail(items, new Set(['a', 'c']), 10).map((i) => i.PAN_ID)).toEqual(['b', 'd', 'a']);
     expect(pickForDetail(items, new Set(), 2).map((i) => i.PAN_ID)).toEqual(['b', 'c']);
+    // 방금 마감된 공고는 한 번 더 받아 마감을 반영한다
+    const closed = { ...item('e', '2026.12.02', '접수마감'), CLSG_DT: '2026.12.20' };
+    expect(pickForDetail([closed], new Set(['e']), 10, '2026.12.19')).toHaveLength(1);
+    expect(pickForDetail([closed], new Set(['e']), 10, '2026.12.21')).toHaveLength(0);
   });
 });
 

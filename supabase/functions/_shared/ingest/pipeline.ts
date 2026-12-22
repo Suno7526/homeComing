@@ -14,7 +14,7 @@ import {
 } from './applyhome-sale.ts';
 import type { ApiClient } from './client.ts';
 import { contentHash } from './hash.ts';
-import { lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhBlocks, type LhListItem } from './lh.ts';
+import { lhCorrections, lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhBlocks, type LhListItem } from './lh.ts';
 import { mergeNotices } from './merge.ts';
 import { kstEnd, kstStart, parseDate } from './parse.ts';
 import { GH_BOARDS, normalizeGh, parseGhDetail, parseGhList, pickGhForDetail, type GhBoard, type GhDetail, type GhListItem } from './gh.ts';
@@ -229,11 +229,15 @@ export function lhWindow(now: Date, daysBack: number): { PAN_NT_ST_DT: string; C
   return { PAN_NT_ST_DT: fmt(now.getTime() - daysBack * DAY), CLSG_DT: fmt(now.getTime() + 400 * DAY) };
 }
 
-/** 상세를 받을 공고 고르기: 아직 상세가 없는 공고 → 접수 마감 전 공고, 각각 최근 게시 순 */
-export function pickForDetail(items: LhListItem[], detailed: Set<string>, maxNotices: number): LhListItem[] {
+/**
+ * 상세를 받을 공고 고르기: 아직 상세가 없는 공고 → 접수 마감 전 공고, 각각 최근 게시 순.
+ * closedSince("2026.12.19")를 주면 마감일이 그날 이후인 '접수마감' 공고도 다시 받는다 (선착순이 일찍 끝난 것을 반영)
+ */
+export function pickForDetail(items: LhListItem[], detailed: Set<string>, maxNotices: number, closedSince?: string): LhListItem[] {
   const byRecent = (a: LhListItem, b: LhListItem) => (b.PAN_NT_ST_DT ?? '').localeCompare(a.PAN_NT_ST_DT ?? '');
   const missing = items.filter((i) => !detailed.has(i.PAN_ID)).sort(byRecent);
-  const open = items.filter((i) => detailed.has(i.PAN_ID) && i.PAN_SS !== '접수마감').sort(byRecent);
+  const live = (i: LhListItem) => i.PAN_SS !== '접수마감' || (closedSince !== undefined && (i.CLSG_DT ?? '') >= closedSince);
+  const open = items.filter((i) => detailed.has(i.PAN_ID) && live(i)).sort(byRecent);
   return [...missing, ...open].slice(0, Math.max(0, maxNotices));
 }
 
@@ -329,7 +333,7 @@ export async function runIngest(
   const detailedRes = await store.lhDetailedPanIds();
   if (!detailedRes.ok) fail(detailedRes.error);
   const detailed = detailedRes.ok ? detailedRes.value : new Set<string>();
-  const candidates = pickForDetail([...lhItems.values()], detailed, Number.MAX_SAFE_INTEGER);
+  const candidates = pickForDetail([...lhItems.values()], detailed, Number.MAX_SAFE_INTEGER, lhWindow(opts.now, 3).PAN_NT_ST_DT);
   const picked = candidates.slice(0, Math.floor((opts.detailBudget ?? 120) / 2));
   stats.detail_deferred = candidates.length - picked.length;
   const clock = opts.clock ?? Date.now;
@@ -354,9 +358,11 @@ export async function runIngest(
     if (detail) stats.lh_detailed += 1;
     enriched.set(item.PAN_ID, { detail, supply });
   });
+  const corrections = lhCorrections([...lhItems.values()]);
   const lhNotices = [...lhItems.values()].map((item) => {
     const e = enriched.get(item.PAN_ID);
-    return normalizeLh(item, e?.detail ?? null, e?.supply ?? null);
+    const previous = corrections.get(item.PAN_ID);
+    return { ...normalizeLh(item, e?.detail ?? null, e?.supply ?? null), previous_source_notice_id: previous ? `lh:${previous}` : null };
   });
 
   // 4. 청약홈: 공공지원민간임대 + 도시형·오피스텔 중 민간임대

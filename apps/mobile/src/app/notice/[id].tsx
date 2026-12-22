@@ -1,7 +1,7 @@
 // 공고 상세 (M5b·M6·M7·M8): 헤더 하트(관심) · D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 당첨 가능성 → 첨부·문의 → 원문 보기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
 import { CHANCE_LABEL, estimateChance, evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER, userKinds, type ChanceLevel, type ChanceResult } from '@homecoming/reco';
-import { ddayInfo, formatWon, groupNotice, layout, offsetSummary, radius, roundLabel, spacing, type NoticeGroup, type TimelineInput } from '@homecoming/shared';
+import { ddayInfo, formatWon, groupNotice, layout, offsetSummary, radius, roundLabel, roundNote, spacing, type NoticeGroup, type TimelineInput } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -119,7 +119,7 @@ function PdfAmounts({ rows }: { rows: readonly PdfAmountRow[] }) {
 function steps(d: NoticeDetail, rounds: readonly RoundRow[], grouped: boolean): TimelineInput[] {
   const list: TimelineInput[] = [...rounds]
     .sort((a, b) => a.sort_order - b.sort_order)
-    .map((r) => ({ label: roundLabel(r.kind, grouped ? null : r.label), startsAt: r.starts_at, endsAt: r.ends_at }));
+    .map((r) => ({ label: roundLabel(r.kind, grouped ? null : r.label), startsAt: r.starts_at, endsAt: r.ends_at, note: roundNote(r) }));
   if (rounds.some((r) => r.kind === 'subscription') && !rounds.some((r) => r.kind === 'winner')) {
     list.push({ label: roundLabel('winner'), startsAt: null, endsAt: null, note: '공고문에서 확인해 주세요' });
   }

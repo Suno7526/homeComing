@@ -19,6 +19,8 @@ export interface ElyesOcrResult {
   /** KST ISO. 못 읽으면 null */
   startsAt: string | null;
   endsAt: string | null;
+  /** 당첨자 발표. 시각을 못 읽으면 그날 0시, 날짜를 못 읽으면 null */
+  winnerAt: string | null;
 }
 
 /** 금액: "36,500,000", "1,000만", OCR이 쉼표를 점으로 읽은 "1.500만" */
@@ -180,7 +182,97 @@ export function parseElyesPeriod(text: string, near: string | null = null): { st
   return null;
 }
 
-export function parseElyesOcr(text: string, near: string | null = null): ElyesOcrResult {
-  const period = parseElyesPeriod(text, near);
-  return { units: parseElyesUnits(text), startsAt: period?.startsAt ?? null, endsAt: period?.endsAt ?? null };
+/** Tesseract TSV의 낱말 하나 (이미지 좌표) */
+export interface OcrWord {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+}
+
+/** Tesseract `tsv` 출력 → 낱말 (level 5만) */
+export function parseOcrTsv(tsv: string): OcrWord[] {
+  return tsv
+    .split(/\r?\n/)
+    .map((l) => l.split('\t'))
+    .filter((c) => c[0] === '5' && !!c[11]?.trim())
+    .map((c) => ({ x: Number(c[6]), y: Number(c[7]), w: Number(c[8]), h: Number(c[9]), text: c[11]!.trim() }));
+}
+
+/** 칸 안의 낱말을 줄로 묶어 붙인 글자 ("26.12.07(월)14시") */
+function cellLines(words: OcrWord[], tolerance: number): string[] {
+  const rows: { y: number; words: OcrWord[] }[] = [];
+  for (const w of [...words].sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2))) {
+    const mid = w.y + w.h / 2;
+    const row = rows.find((r) => Math.abs(r.y - mid) <= tolerance);
+    if (row) row.words.push(w);
+    else rows.push({ y: mid, words: [w] });
+  }
+  return rows.map((r) => r.words.sort((a, b) => a.x - b.x).map((w) => w.text).join(''));
+}
+
+/**
+ * "계약신청 안내" 표를 낱말 좌표로 칸별로 나눈다. 발표 칸이 두 줄 사이 가운데에 있으면 줄 단위 OCR은 날짜 줄을 통째로 놓친다.
+ * 머리줄(신청기간·신청방법·당첨자 발표·계약체결)이 없으면 null.
+ */
+export function elyesScheduleCells(words: OcrWord[]): { period: string[]; winner: string[] } | null {
+  for (const pub of words.filter((w) => /발표$/.test(w.text))) {
+    const row = words.filter((w) => Math.abs(w.y - pub.y) <= pub.h).sort((a, b) => a.x - b.x);
+    const winnerHead = row.filter((w) => w.x <= pub.x && w.x > pub.x - pub.w * 3 && /당첨/.test(w.text)).at(-1);
+    const periodEnd = row.find((w) => /간$/.test(w.text) && w.x < pub.x);
+    const contract = row.find((w) => w.x > pub.x + pub.w * 1.5 && /[계약체결]/.test(w.text));
+    if (!winnerHead || !periodEnd || !contract) continue;
+    const unit = pub.w; // "발표" 두 글자 너비 = 이 표의 글자 크기
+    const body = words.filter((w) => w.y > pub.y + unit * 0.55 && w.y < pub.y + unit * 2.6);
+    const headLeft = row[0]!.x;
+    const headRight = periodEnd.x + periodEnd.w;
+    const left = winnerHead.x - (pub.x + pub.w - winnerHead.x) * 0.35;
+    const right = pub.x + pub.w + (contract.x - pub.x - pub.w) * 0.4;
+    return {
+      period: cellLines(body.filter((w) => w.x < headRight + (headRight - headLeft) * 0.4), unit * 0.2),
+      winner: cellLines(body.filter((w) => w.x + w.w / 2 >= left && w.x + w.w / 2 < right), unit * 0.2),
+    };
+  }
+  return null;
+}
+
+/** 발표 칸: "26.12.07(월)14시", "2026.12.22(화)" + 다음 줄 "오전10시"·"[16시_개별통보]" */
+export function parseElyesWinner(cell: string[], periodEnd: string | null): string | null {
+  const i = cell.findIndex((l) => DATE.test(l));
+  if (i < 0) return null;
+  const m = DATE.exec(cell[i]!)!;
+  const day = isoDate(m);
+  const date = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) return null;
+  // 신청 마감보다 앞이거나 한 달 넘게 뒤면 잘못 읽은 것
+  if (!periodEnd) return null;
+  const gap = dayNum(day) - dayNum(periodEnd.slice(0, 10));
+  if (gap < 0 || gap > 31) return null;
+  const rest = [cell[i]!.slice(m.index + m[0].length).replace(/^\s*\([^)]*\)/, ''), cell[i + 1] ?? ''];
+  for (const s of rest) {
+    const t = /(오전|오후)?\s*(\d{1,2})(?::(\d{2})|\s*시)/.exec(s);
+    if (!t) continue;
+    const h = Number(t[2]) + (t[1] === '오후' && Number(t[2]) < 12 ? 12 : 0);
+    if (h < 24) return kstStart(day, `${pad(String(h))}:${t[3] ?? '00'}`);
+  }
+  return kstStart(day);
+}
+
+/** text: 줄 단위 OCR(주택형 표), words: 낱말 좌표 OCR(신청기간·발표 칸). words가 없으면 기간은 줄에서 읽고 발표일은 비운다 */
+export function parseElyesOcr(text: string, near: string | null = null, words: OcrWord[] = []): ElyesOcrResult {
+  const cells = elyesScheduleCells(words);
+  // 둘째 줄도 날짜로 시작하면 마감일이다 (OCR이 작은 "~"를 자주 놓친다)
+  const lines = cells?.period.map((l, i) => (i > 0 && DATE.exec(l)?.index === 0 ? `~${l}` : l)) ?? [];
+  const byCell = parseElyesPeriod(['신청기간', ...lines].join('\n'), near);
+  const byLine = parseElyesPeriod(text, near);
+  // 날짜는 칸별 값이 정확하다. 마감 시각만 놓쳤고 줄에서 읽은 날짜가 같으면 줄의 시각을 쓴다
+  const sameDays = byCell && byLine && byCell.startsAt.slice(0, 10) === byLine.startsAt.slice(0, 10) && byCell.endsAt.slice(0, 10) === byLine.endsAt.slice(0, 10);
+  const period = sameDays && byCell.endsAt.includes('T23:59:59') ? { ...byCell, endsAt: byLine.endsAt } : (byCell ?? byLine);
+  return {
+    units: parseElyesUnits(text),
+    startsAt: period?.startsAt ?? null,
+    endsAt: period?.endsAt ?? null,
+    winnerAt: cells ? parseElyesWinner(cells.winner, period?.endsAt ?? null) : null,
+  };
 }

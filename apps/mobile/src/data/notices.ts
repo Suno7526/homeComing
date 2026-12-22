@@ -176,6 +176,7 @@ export interface RoundRow {
   starts_at: string | null;
   ends_at: string | null;
   sort_order: number;
+  raw_text?: string | null;
 }
 
 export interface FileRow {
@@ -229,7 +230,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     supabase
       .from('notices')
       .select(
-        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence), notice_pdf_amounts(house_type_name, exclusive_area, deposit, monthly_rent, sort_order), notice_pdf_schedule(winner_at)',
+        'announce_date, contact, mobile_url, early_close_possible, supply_count_total, notice_rounds(id, kind, label, starts_at, ends_at, sort_order, raw_text), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence), notice_pdf_amounts(house_type_name, exclusive_area, deposit, monthly_rent, sort_order), notice_pdf_schedule(winner_at)',
       )
       .eq('id', id)
       .maybeSingle(),

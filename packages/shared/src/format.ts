@@ -18,11 +18,16 @@ export function splitWon(won: number): { value: string; unit: string } {
   return { value: m?.[1] ?? formatWon(won), unit: m?.[2] ?? '' };
 }
 
-/** "12월 22일 (월) 오전 10시" (KST). 분이 0이면 분을 생략, 자정이면 시각을 생략 */
-export function formatKstDateTime(iso: string, withTime = true): string {
+/** 해가 다르고 이만큼 떨어진 날짜는 연도를 붙인다 (12월에 보는 1월은 그냥 "1월 5일") */
+const YEAR_DAYS = 180;
+
+/** "12월 22일 (월) 오전 10시" (KST). 분이 0이면 분을 생략, 자정이면 시각을 생략. now를 주면 먼 해의 날짜에 "2027년"을 붙인다 */
+export function formatKstDateTime(iso: string, withTime = true, now?: Date): string {
   const d = new Date(new Date(iso).getTime() + 9 * 3_600_000);
   const days = ['일', '월', '화', '수', '목', '금', '토'];
-  const date = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${days[d.getUTCDay()]})`;
+  const today = now ? new Date(now.getTime() + 9 * 3_600_000) : d;
+  const far = today.getUTCFullYear() !== d.getUTCFullYear() && Math.abs(d.getTime() - today.getTime()) > YEAR_DAYS * 86_400_000;
+  const date = `${far ? `${d.getUTCFullYear()}년 ` : ''}${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${days[d.getUTCDay()]})`;
   if (!withTime) return date;
   const h = d.getUTCHours();
   const m = d.getUTCMinutes();

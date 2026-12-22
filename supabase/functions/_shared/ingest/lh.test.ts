@@ -1,4 +1,4 @@
-import { areaSigungu, lhCategory, lhSido, titleRegion, lhDetailParams, lhSupplyAreas, normalizeLh, parseLhBlocks, parseLhList, type LhListItem, lhTypeName } from './lh.ts';
+import { lhCorrections, lhWinnerNote, areaSigungu, lhCategory, lhSido, titleRegion, lhDetailParams, lhSupplyAreas, normalizeLh, parseLhBlocks, parseLhList, type LhListItem, lhTypeName } from './lh.ts';
 import { loadFixture } from './testing.ts';
 
 const listJson = loadFixture('lh-list');
@@ -284,5 +284,41 @@ describe('매입임대 공급 지역 (공급정보 지역 줄)', () => {
     );
     expect(many.region_sigungu).toBeNull();
     expect(many.region_areas).toEqual(['의정부시', '고양시 덕양구']);
+  });
+});
+
+describe('LH 발표 안내 문구·목록 마감일', () => {
+  const blocks = (guide: string, extra: Record<string, Record<string, unknown>[]> = {}) => ({ dsCtrtPlc: [{ SIL_OFC_GUD_FCTS: guide }], ...extra });
+
+  it('발표일 대신 걸리는 기간을 적은 문구를 짧은 말로 옮긴다', () => {
+    expect(lhWinnerNote(blocks('- 당첨여부발표 : 접수일로부터 2개월 이내 개별 통보'))).toBe('접수하고 2개월 안에 따로 알려줘요');
+    expect(lhWinnerNote(blocks('-예비자 발표일은 자격검증 등 소요일수(4개월)에 따라 변동 될 수 있으며'))).toBe('자격 확인에 약 4개월 걸리고, 선정되면 따로 알려줘요');
+    expect(lhWinnerNote(blocks('- 예비자 발표일은 자격검증 등 소요일수(4개월 이상)에 따라 변동'))).toBe('자격 확인에 4개월 이상 걸리고, 선정되면 따로 알려줘요');
+    expect(lhWinnerNote(blocks('서류접수 후 자격검증 및 예비자 순번발표일까지 약3개월 가량 소요됩니다.'))).toBe('자격 확인에 약 3개월 걸려요');
+    expect(lhWinnerNote(blocks('이관 후 3개월 뒤 계약일시를 개별 안내'))).toBeNull();
+  });
+
+  it('접수 일정이 없으면 목록 마감일을 쓰고, 일찍 마감됐으면 받은 날로 끝낸다', () => {
+    const open = { ...target(), PAN_SS: '공고중', CLSG_DT: '2027.11.30' };
+    const sub = (i: LhListItem, d: Record<string, Record<string, unknown>[]>) => normalizeLh(i, d, null).rounds.filter((r) => r.kind === 'subscription');
+    expect(sub(open, blocks(''))).toMatchObject([{ starts_at: null, ends_at: '2027-11-30T23:59:59+09:00' }]);
+    const seen = { resHeader: [{ RS_DTTM: '20261219051200' }] };
+    expect(sub({ ...open, PAN_SS: '접수마감' }, blocks('', seen))).toMatchObject([{ ends_at: '2026-12-19T00:00:00+09:00' }]);
+    expect(sub({ ...open, PAN_SS: '접수마감', CLSG_DT: '2026.12.07' }, blocks('', seen))).toMatchObject([{ ends_at: '2026-12-07T23:59:59+09:00' }]);
+    // 발표 일정이 있으면 문구를 붙이지 않는다
+    const dated = normalizeLh(open, blocks('당첨여부발표 : 접수일로부터 2개월 이내', { dsSplScdl: [{ PZWR_ANC_DT: '2027.01.05' }] }), null);
+    expect(dated.rounds.filter((r) => r.kind === 'winner')).toMatchObject([{ starts_at: '2027-01-05T00:00:00+09:00', raw_text: null }]);
+  });
+});
+
+describe('lhCorrections', () => {
+  const it_ = (PAN_ID: string, PAN_NM: string, PAN_NT_ST_DT: string, PAN_SS: string) => ({ PAN_ID, PAN_NM, PAN_NT_ST_DT, PAN_SS, AIS_TP_CD: '05' }) as LhListItem;
+  it('정정공고중인 공고를 제목이 같은 다음 정정공고에 잇는다', () => {
+    const items = [it_('1', '[정정공고]대동2 추가 모집', '2026.11.18', '정정공고중'), it_('2', '[정정공고] 대동2 추가 모집', '2026.12.15', '공고중')];
+    expect([...lhCorrections(items)]).toEqual([['2', '1']]);
+    // 다른 제목이거나, 정정공고가 아니거나, 상태가 다르면 잇지 않는다
+    expect(lhCorrections([items[0]!, it_('3', '[정정공고]대동3 추가 모집', '2026.12.15', '공고중')]).size).toBe(0);
+    expect(lhCorrections([items[0]!, it_('4', '대동2 추가 모집', '2026.12.15', '공고중')]).size).toBe(0);
+    expect(lhCorrections([{ ...items[0]!, PAN_SS: '접수마감' }, items[1]!]).size).toBe(0);
   });
 });

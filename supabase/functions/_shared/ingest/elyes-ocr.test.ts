@@ -1,4 +1,4 @@
-import { parseElyesOcr, parseElyesPeriod, parseElyesUnits } from './elyes-ocr.ts';
+import { elyesScheduleCells, parseElyesOcr, parseElyesPeriod, parseElyesUnits, parseElyesWinner, parseOcrTsv, type OcrWord } from './elyes-ocr.ts';
 
 // OCR 결과를 본뜬 짧은 합성 글자 (실제 OCR 글자는 저장하지 않는다)
 const one = [
@@ -108,6 +108,47 @@ describe('parseElyesPeriod', () => {
 describe('parseElyesOcr', () => {
   it('표와 기간을 함께', () => {
     expect(parseElyesOcr(one, '2026-12-17')).toMatchObject({ units: [{ name: '16' }], startsAt: '2026-12-21T09:00:00+09:00' });
-    expect(parseElyesOcr('글자 없음')).toEqual({ units: [], startsAt: null, endsAt: null });
+    expect(parseElyesOcr('글자 없음')).toEqual({ units: [], startsAt: null, endsAt: null, winnerAt: null });
+  });
+});
+
+describe('칸별 읽기 (낱말 좌표)', () => {
+  // 발표 칸이 신청기간 두 줄 사이 가운데에 있는 표 (좌표만 본뜬 합성 값)
+  const w = (text: string, x: number, y: number, width: number): OcrWord => ({ text, x, y, w: width, h: 45 });
+  const head = [w('신청', 453, 1000, 130), w('기간', 588, 1000, 109), w('신청', 1389, 1000, 114), w('방법', 1515, 1000, 110), w('당첨자', 2286, 1000, 178), w('발표', 2490, 1000, 118), w('계약', 2950, 1000, 116), w('체결', 3085, 1000, 101)];
+  const table = [
+    ...head,
+    w('26.12.07(', 404, 1168, 329), w('월)', 671, 1166, 60), w('엘리스', 930, 1169, 154), w('2026.12.08(화)', 2840, 1168, 398),
+    w('26.12.07(', 2210, 1201, 329), w('월)', 2481, 1200, 60), w('14', 2568, 1202, 60), w('시', 2632, 1198, 49),
+    w('09', 429, 1235, 60), w('시', 504, 1232, 47), w('~', 565, 1240, 27), w('12', 621, 1235, 50), w('시', 680, 1232, 51), w('2026.12.10(목)', 2867, 1234, 395),
+  ];
+
+  it('신청기간과 발표 칸을 나누고, 옆 계약 칸 날짜는 섞지 않는다', () => {
+    expect(elyesScheduleCells(table)).toEqual({ period: ['26.12.07(월)', '09시~12시'], winner: ['26.12.07(월)14시'] });
+    expect(parseElyesOcr('줄 단위로는 못 읽음', '2026-12-04', table)).toMatchObject({
+      startsAt: '2026-12-07T09:00:00+09:00',
+      endsAt: '2026-12-07T12:00:00+09:00',
+      winnerAt: '2026-12-07T14:00:00+09:00',
+    });
+    expect(elyesScheduleCells([w('당첨자', 100, 10, 178), w('발표', 300, 10, 118)])).toBeNull();
+  });
+
+  it('둘째 줄 날짜는 "~"를 놓쳐도 마감일', () => {
+    const cells = [...head, w('2026.12.18(금)', 404, 1160, 329), w('2026.12.20(일)18:00', 404, 1230, 329), w('2026.12.21(월)', 2210, 1200, 329)];
+    expect(parseElyesOcr('', null, cells)).toMatchObject({ endsAt: '2026-12-20T18:00:00+09:00', winnerAt: '2026-12-21T00:00:00+09:00' });
+  });
+
+  it('발표 시각: 다음 줄 "오전 10시"·"[16시_개별통보]", 말이 안 되는 날짜는 버린다', () => {
+    const end = '2026-12-21T18:00:00+09:00';
+    expect(parseElyesWinner(['2026.12.22(화)', '오전10시'], end)).toBe('2026-12-22T10:00:00+09:00');
+    expect(parseElyesWinner(['2026.12.21(월)', '[16시_개별통보]'], end)).toBe('2026-12-21T16:00:00+09:00');
+    expect(parseElyesWinner(['2026.12.22(화)'], end)).toBe('2026-12-22T00:00:00+09:00');
+    expect(parseElyesWinner(['2026.12.20(일)'], end)).toBeNull();
+    expect(parseElyesWinner(['2027.12.22(수)'], end)).toBeNull();
+    expect(parseElyesWinner(['개별 통보'], end)).toBeNull();
+  });
+
+  it('TSV: 낱말 줄(level 5)만', () => {
+    expect(parseOcrTsv('level\tpage\n4\t1\t1\t1\t1\t0\t0\t0\t9\t9\t-1\t\n5\t1\t1\t1\t1\t1\t10\t20\t30\t40\t96\t발표')).toEqual([{ x: 10, y: 20, w: 30, h: 40, text: '발표' }]);
   });
 });

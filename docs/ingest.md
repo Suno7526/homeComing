@@ -37,7 +37,9 @@ pg_cron (매시 40분)
 | 변경 감지 | `raw`를 뺀 내용의 SHA-256(`content_hash`)이 같으면 `unchanged` |
 | 회차 | (종류, 라벨)로 같은 행을 갱신한다. 예약 푸시가 회차를 참조하므로 지우고 다시 넣지 않는다 |
 | 일정 변경 기록 | 있던 **접수** 일정이 바뀐 경우만 `notice_schedule_changes`에 남긴다 (M7 푸시 재계산 근거) |
-| 정정공고 | 제목이 `[정정공고]`로 시작하면 정정. 마이홈 `beforePblancId` 또는 같은 제목의 원공고에 `previous_notice_id`로 잇는다. LH `PAN_SS='정정공고중'`은 정정된 **원공고**에 붙는 값이다 |
+| 정정공고 | 제목이 `[정정공고]`로 시작하면 정정. 마이홈 `beforePblancId` 또는 같은 제목의 원공고에 `previous_notice_id`로 잇는다. LH `PAN_SS='정정공고중'`은 정정된 **원공고**에 붙는 값이라, 제목이 같은 다음 정정공고에 잇는다(`lhCorrections`) |
+| LH 접수 일정 없음 | 목록 `CLSG_DT`를 마감으로 쓴다(시작일은 비움). 마감일 전에 '접수마감'이면 응답 받은 날로 끝낸다. 마감 3일 안의 접수마감 공고는 상세를 한 번 더 받는다 |
+| LH 발표일 없음 | 상세 안내 글의 기간 문구를 날짜 없는 발표 회차 `raw_text`에 둔다(`lhWinnerNote`) |
 | 날짜 | 모두 KST(+09:00). 시작은 00:00, 끝은 23:59:59. LH 신청일시(`ACP_DTTM`)에 시각이 있으면 그 시각. `9999.12.31`은 미정(null) |
 | 금액 | 원 단위. "공고문 참조"는 `amount_note` |
 | 청약홈 | 공공지원민간임대 전부 + 도시형·오피스텔 목록 중 `민간임대`만. 키 `HOUSE_MANAGE_NO/PBLANC_NO`. 접수·당첨자 발표·계약을 회차로 |
@@ -58,7 +60,7 @@ pg_cron (매시 40분)
 - SH 추가 후(상세 예산을 30으로 크게 준 시험 회차): 목록 3쪽 30건 중 모집공고 25건, 상세 21건, 127초. 상세를 받은 21건 중 19건에 접수 시작일. SH 서버는 가끔 느리거나 502를 돌려줘(같은 날 오전·오후 각각 관측) 상세 2건이 20초 시간 초과 → `partial`, 다음 회차에 다시 받는다. 기본값(상세 8건)이면 약 20초 늘어난다.
 - SH를 처음 채울 때는 `{"sh_pages": 50, "sh_detail_budget": 40}`을 몇 번 나눠 실행 (총 약 47쪽).
 - 청년안심주택을 처음 채울 때만 body에 `{"soco_pages": 60}`(약 600건, 2분 이상 걸릴 수 있어 여러 번 나눠 실행). 끄려면 `{"boards": false}`·`{"applyhome": false}`.
-- GH 공고문 PDF는 별도 함수 `ingest-pdf`(body `{"limit": 1~3}`, 기본 1). 마지막 단계에서 위치가 빈 공고의 주택목록 엑셀·공고문 PDF로 단지 시군구를 읽는다(`area_limit` 0~5, 기본 1, `notice_file_areas`). 그다음 당첨자 발표 회차가 없는 청년안심주택·GH·지방공사 공고문에서 발표 일시를 읽는다(`winner_limit` 0~5, 기본 1, 앞 40쪽, `notice_pdf_schedule`).
+- GH 공고문 PDF는 별도 함수 `ingest-pdf`(body `{"limit": 1~3}`, 기본 1). 마지막 단계에서 위치가 빈 공고의 주택목록 엑셀·공고문 PDF로 단지 시군구를 읽는다(`area_limit` 0~5, 기본 1, `notice_file_areas`). 그다음 당첨자 발표 회차가 없는 청년안심주택·GH·지방공사 공고문에서 발표 일시를 읽는다(`winner_limit` 0~5, 기본 1, 앞 40쪽, `notice_pdf_schedule`). 접수 마감일보다 앞선 날짜는 저장하지 않는다(`ingest_save_winner_at`).
 
 ## 로컬 실행
 
@@ -110,10 +112,10 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 
 공고 본문이 이미지 한두 장이라 Edge Function(CPU 2초)으로는 못 읽는다 → **GitHub Actions**(`.github/workflows/elyes-ocr.yml`, 6시간마다 20분)에서 `scripts/elyes-ocr/run.mjs`가 돈다.
 
-- 대상(`ingest_elyes_ocr_candidates`): 최근 30일 엘리스 공고 중 OCR 성공 기록이 없고 최근 3일 안에 시도하지 않은 것, 한 번에 5건. 시도 기록은 `ingest_pdf_attempts`를 같이 쓴다.
-- 상세 페이지 → 본문 `/getFile/` 이미지(서명 주소라 곧 만료, 바로 받는다, 10MB 상한) → `sharp`로 3배 키우고 흑백, **표 테두리(길게 이어진 선)를 지운다**(테두리 때문에 표 숫자를 잘못 읽었다) → Tesseract `kor+eng --psm 6`.
-- 글자 → 값(`_shared/ingest/elyes-ocr.ts`, Jest): "임대조건" 표의 타입·보증금("1,000만" 단위 포함)·월 임대료(범위)·세대수(칸 순서를 머리줄로 판단), "계약신청 안내" 표 첫 칸의 신청기간(하루짜리 "09시 ~ 18시", 여러 날 "~ 26.12.20(일) 18시"). 옆 칸(당첨자 발표·계약체결) 날짜는 쓰지 않는다. 게시일에서 60일 넘게 떨어진 날짜는 버린다.
-- 저장(`ingest_set_elyes_ocr`, 마이그레이션 `20261221000200_elyes_ocr.sql`): 주택형을 바꾸고 공고의 최저 보증금·월세·공급 세대를 채운다. 접수 회차는 제목에서 읽은 회차가 있으면 두고, 없거나 게시일로 어림한 회차면 이미지에서 읽은 기간으로 넣는다(`raw_text` "공고 이미지에서 읽음"). providers에 `elyes_ocr`을 붙여 이후 목록 값이 덮지 않는다. 타입을 알아볼 수 없으면 "공고문 확인".
+- 대상(`ingest_elyes_ocr_candidates`): 최근 60일 엘리스 공고 중 OCR 성공 기록이 없고 최근 3일 안에 시도하지 않은 것, 한 번에 5건. 시도 기록은 `ingest_pdf_attempts`를 같이 쓴다.
+- 상세 페이지 → 본문 `/getFile/` 이미지(서명 주소라 곧 만료, 바로 받는다, 10MB 상한) → `sharp`로 3배 키우고 흑백, **표 테두리(길게 이어진 선)를 지운다**(테두리 때문에 표 숫자를 잘못 읽었다) → Tesseract `kor+eng`를 두 번: `--psm 6`(줄 단위, 주택형 표)와 `--psm 11` TSV(낱말 좌표, 신청기간·발표 칸).
+- 글자 → 값(`_shared/ingest/elyes-ocr.ts`, Jest): "임대조건" 표의 타입·보증금("1,000만" 단위 포함)·월 임대료(범위)·세대수(칸 순서를 머리줄로 판단), "계약신청 안내" 표 첫 칸의 신청기간(하루짜리 "09시 ~ 18시", 여러 날 "~ 26.12.20(일) 18시"). 신청기간과 당첨자 발표는 낱말 좌표로 칸을 나눠 읽고(`elyesScheduleCells`), 못 나누면 신청기간만 줄에서 읽는다. 계약체결 칸은 쓰지 않는다. 발표일은 접수 마감일~31일 뒤만 받아 `notice_pdf_schedule`에 둔다. 게시일에서 60일 넘게 떨어진 날짜는 버린다.
+- 저장(`ingest_set_elyes_ocr`, 마이그레이션 `20261221000200_elyes_ocr.sql`, `20261222000800_winner_guard.sql`): 주택형을 바꾸고 공고의 최저 보증금·월세·공급 세대를 채운다. 접수 회차는 제목에서 읽은 회차가 있으면 두고, 없거나 게시일로 어림한 회차면 이미지에서 읽은 기간으로 넣는다(`raw_text` "공고 이미지에서 읽음"). 제목 회차와 날짜가 같고 마감 시각만 없으면 시각을 채운다. providers에 `elyes_ocr`을 붙여 이후 목록 값이 덮지 않는다. 타입을 알아볼 수 없으면 "공고문 확인".
 - 이미지와 OCR 글자는 저장하지 않는다(러너 임시 폴더에서 지운다).
 - 로컬 실행 (Tesseract와 한국어 데이터 `kor.traineddata` 필요):
   `cd scripts/elyes-ocr && npm ci` → 루트에서 `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… TESSERACT=<tesseract 경로> TESSDATA_PREFIX=<kor 데이터 폴더> OCR_LIMIT=12 node scripts/elyes-ocr/run.mjs`

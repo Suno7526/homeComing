@@ -5,11 +5,12 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from './text';
 import { useTokens } from './tokens';
 
-function when(step: TimelineStep): string {
+function when(step: TimelineStep, now: Date): string {
+  const at = (iso: string) => formatKstDateTime(iso, true, now);
   if (!step.startsAt && !step.endsAt) return step.note ?? '일정 미정';
-  if (step.startsAt && step.endsAt) return `${formatKstDateTime(step.startsAt)}부터
-${formatKstDateTime(step.endsAt)}까지`;
-  return formatKstDateTime((step.startsAt ?? step.endsAt) as string);
+  if (step.startsAt && step.endsAt) return `${at(step.startsAt)}부터
+${at(step.endsAt)}까지`;
+  return step.startsAt ? at(step.startsAt) : `${at(step.endsAt as string)}까지`;
 }
 
 export function Timeline({ rounds, now }: { rounds: readonly TimelineInput[]; now: Date }) {
@@ -27,7 +28,7 @@ export function Timeline({ rounds, now }: { rounds: readonly TimelineInput[]; no
             key={`${s.label}-${i}`}
             style={styles.row}
             accessible
-            accessibilityLabel={`${s.label}, ${when(s)}${current ? ', 지금 단계' : done ? ', 지남' : ''}`}>
+            accessibilityLabel={`${s.label}, ${when(s, now)}${current ? ', 지금 단계' : done ? ', 지남' : ''}`}>
             <View style={styles.rail}>
               <View
                 style={[
@@ -55,7 +56,7 @@ export function Timeline({ rounds, now }: { rounds: readonly TimelineInput[]; no
                 ) : null}
               </View>
               <AppText variant="footnote" tone={done ? 'textTertiary' : 'textSecondary'} numeric>
-                {when(s)}
+                {when(s, now)}
               </AppText>
             </View>
           </View>

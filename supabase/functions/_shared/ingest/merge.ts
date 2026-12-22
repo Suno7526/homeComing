@@ -45,7 +45,9 @@ function mergeUnits(lh: UnitPayload[], my: UnitPayload[]): UnitPayload[] {
 }
 
 function enrich(lh: NoticePayload, my: NoticePayload): NoticePayload {
-  const hasSubscription = lh.rounds.some((r) => r.kind === 'subscription');
+  // LH 회차가 목록 마감일뿐이면(시작일 없음) 마이홈의 접수 기간이 더 자세하다
+  const sub = (rs: NoticePayload['rounds']) => rs.filter((r) => r.kind === 'subscription');
+  const hasSubscription = sub(lh.rounds).some((r) => r.starts_at) || (sub(lh.rounds).length > 0 && sub(my.rounds).length === 0);
   const rounds = hasSubscription ? lh.rounds : my.rounds;
   const schedule = hasSubscription
     ? { kind: lh.schedule_kind, earlyClose: lh.early_close_possible }

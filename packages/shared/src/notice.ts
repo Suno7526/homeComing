@@ -124,6 +124,12 @@ export interface RoundLike {
   starts_at: string | null;
   ends_at: string | null;
   sort_order: number;
+  raw_text?: string | null;
+}
+
+/** 날짜 없는 당첨자 발표 회차는 raw_text에 앱용 안내 문구("접수하고 2개월 안에 따로 알려줘요")가 들어 있다 (lh.ts lhWinnerNote) */
+export function roundNote(r: RoundLike): string | null {
+  return r.kind === 'winner' && !r.starts_at && !r.ends_at ? (r.raw_text ?? null) : null;
 }
 
 /**
