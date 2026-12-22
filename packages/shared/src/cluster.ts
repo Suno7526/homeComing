@@ -71,6 +71,11 @@ export function regionFor(points: readonly MapPoint[], padding = 1.4, minDelta =
   };
 }
 
+/** 자리들에 있는 주택 수: 단지 좌표는 한 곳씩, 단지 위치를 모르는 시군구 자리는 공고마다 한 곳으로 센다 */
+export function homeCount(spots: readonly Pick<MapSpot, 'approximate' | 'noticeIds'>[]): number {
+  return spots.reduce((n, s) => n + (s.approximate ? s.noticeIds.length : 1), 0);
+}
+
 /** 대한민국 전체가 보이는 처음 영역 */
 export const KOREA_REGION: MapRegion = { latitude: 36.3, longitude: 127.8, latitudeDelta: 6.2, longitudeDelta: 5.2 };
 

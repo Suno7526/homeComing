@@ -2,7 +2,7 @@
 // 묶음을 누르면 그 묶음이 다 보이게 확대하고, 한 자리면 아래 패널에 공고 카드를 띄운다.
 // 위치: 정확한 단지 좌표(채운 원) / 같은 시군구 단지들의 평균 자리(점선 원, "대략") / 둘 다 없으면 "위치 미정" 수만 센다.
 // 모션: 패널은 가끔 여는 것이라 짧은 등장(FadeInDown 240ms ease-out, 퇴장 180ms). 동작 줄이기면 페이드만. 지도 이동은 지도 자체 애니메이션.
-import { clusterPoints, duration, ease, KOREA_REGION, layout, radius, regionFor, spacing, type MapRegion } from '@homecoming/shared';
+import { clusterPoints, duration, ease, homeCount, KOREA_REGION, layout, radius, regionFor, spacing, type MapRegion } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
@@ -31,7 +31,7 @@ export default function MapScreen() {
   const data = state.status === 'ready' ? state.data : null;
   const clusters = useMemo(() => (data ? clusterPoints(data.spots, region) : []), [data, region]);
   const markers: MapMarker[] = clusters.map((cl) => {
-    const count = cl.points.reduce((s, p) => s + p.noticeIds.length, 0);
+    const count = homeCount(cl.points);
     const approximate = cl.points.every((p) => p.approximate);
     const name = cl.points.length === 1 ? cl.points[0].label : null;
     return {
@@ -40,7 +40,7 @@ export default function MapScreen() {
       lng: cl.lng,
       count,
       approximate,
-      label: [name, `공고 ${count}개`, approximate ? '대략적인 위치' : null].filter(Boolean).join(', '),
+      label: [name, `주택 ${count}곳`, approximate ? '대략적인 위치' : null].filter(Boolean).join(', '),
     };
   });
 
@@ -120,7 +120,7 @@ export default function MapScreen() {
                 {selectedTitle}
               </AppText>
               <AppText variant="footnote" tone="textSecondary" numeric>
-                {selectedApprox ? `공고 ${selectedIds.length}개 · 단지 위치는 대략이에요` : `공고 ${selectedIds.length}개`}
+                {[`주택 ${homeCount(selected.spots)}곳`, `공고 ${selectedIds.length}개`, selectedApprox ? '위치는 대략이에요' : null].filter(Boolean).join(' · ')}
               </AppText>
             </View>
             <Button variant="plain" compact label="닫기" onPress={() => setSelected(null)} />

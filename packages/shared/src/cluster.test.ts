@@ -1,4 +1,4 @@
-import { clusterPoints, KOREA_REGION, placeOnMap, regionFor } from './cluster';
+import { clusterPoints, homeCount, KOREA_REGION, placeOnMap, regionFor } from './cluster';
 
 const p = (id: string, lat: number, lng: number) => ({ id, lat, lng });
 
@@ -48,6 +48,11 @@ describe('regionFor', () => {
   it('점이 없으면 null', () => {
     expect(regionFor([])).toBeNull();
   });
+});
+
+it('주택 수: 단지는 한 곳씩, 시군구 자리는 공고마다', () => {
+  expect(homeCount([{ approximate: false, noticeIds: ['a', 'b'] }, { approximate: true, noticeIds: ['c', 'd', 'e'] }])).toBe(4);
+  expect(homeCount([])).toBe(0);
 });
 
 describe('placeOnMap', () => {
