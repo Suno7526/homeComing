@@ -28,7 +28,6 @@ import {
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { recoConfig, urbanWorkerIncome } from '@homecoming/reco';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
@@ -37,8 +36,8 @@ import { APPEARANCE_OPTIONS, setAppearance, useAppearanceMode } from '@/data/app
 import { COLD_START_EVENTS, setPersonalize, useBehavior, usePersonalize } from '@/data/behavior';
 import { clearDismissed, useCollections } from '@/data/collections';
 import { deleteMyData, useProfile } from '@/data/profile';
-import { PUSH_SUPPORTED, usePush } from '@/data/push';
-import { AppText, Button, Chip, PressableScale, useTokens } from '@/ui';
+import { PUSH_UNAVAILABLE, usePush } from '@/data/push';
+import { AppText, Button, Chip, PressableScale, useTokens, Icon } from '@/ui';
 
 const SHORT_TITLE: Record<StepId, string> = {
   birth: '출생연도',
@@ -176,11 +175,11 @@ export default function Me() {
             </AppText>
           </View>
         </View>
-        {PUSH_SUPPORTED ? null : (
+        {PUSH_UNAVAILABLE ? (
           <AppText variant="footnote" tone="textTertiary">
-            알림은 iPhone·Android 앱에서 받을 수 있어요
+            {PUSH_UNAVAILABLE}
           </AppText>
-        )}
+        ) : null}
       </View>
 
       <View style={styles.section}>
@@ -218,7 +217,7 @@ function AppInfo() {
           <AppText variant="body" style={styles.grow}>
             개인정보 처리방침
           </AppText>
-          <SymbolView name="chevron.right" size={size.dot * 2} tintColor={c.textTertiary} weight="semibold" fallback={null} />
+          <Icon name="chevron.right" size={size.dot * 2} tintColor={c.textTertiary} weight="semibold" />
         </PressableScale>
       </View>
       <AppText variant="footnote" tone="textSecondary">
@@ -349,7 +348,7 @@ function Row({ title, value, last, onPress }: { title: string; value: string | n
         <AppText variant="body" tone={value ? 'textSecondary' : 'textTertiary'} numberOfLines={1} style={styles.valueText}>
           {value ?? '답하지 않음'}
         </AppText>
-        <SymbolView name="chevron.right" size={size.dot * 2} tintColor={c.textTertiary} weight="semibold" fallback={null} />
+        <Icon name="chevron.right" size={size.dot * 2} tintColor={c.textTertiary} weight="semibold" />
       </View>
     </PressableScale>
   );

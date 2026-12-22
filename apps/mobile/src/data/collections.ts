@@ -208,7 +208,10 @@ export function useCards(ids: readonly string[]) {
       alive = false;
     };
   }, [key]);
-  const current = result?.key === key ? result : null;
+  // 이미 받은 카드만 남는 변화(하트를 끔, 순서 바뀜)는 다시 기다리지 않고 바로 보여 준다
+  const have = new Map((result && !result.error ? result.items : []).map((n) => [n.id, n]));
+  const local = key !== '' && ids.every((id) => have.has(id)) ? { items: ids.map((id) => have.get(id)!), error: null } : null;
+  const current = result?.key === key ? result : local;
   const status: 'loading' | 'ready' | 'error' = !supabaseConfigured ? 'error' : !current ? 'loading' : current.error ? 'error' : 'ready';
   return { items: current?.items ?? [], status };
 }

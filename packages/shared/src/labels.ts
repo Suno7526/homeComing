@@ -70,10 +70,12 @@ export function sidoShort(sido: string | null): string | null {
 
 /** 짧은 이름 → DB에 들어 있는 시·도 이름들 (필터 쿼리용) */
 export function sidoNames(short: string): string[] {
+  // "광주·전남": 통합 전 이름(광주광역시·전라남도)으로 올라온 공고도 함께
+  const parts = short.includes('·') ? short.split('·').flatMap(sidoNames) : [];
   const names = Object.entries(SIDO)
     .filter(([, s]) => s === short)
     .map(([full]) => full);
-  return names.length ? names : [short];
+  return names.length ? [...names, ...parts] : [short];
 }
 
 /** "서울 관악구" */
@@ -111,4 +113,26 @@ const ROUND_LABEL: Record<RoundKind, string> = {
 export function roundLabel(kind: RoundKind, label?: string | null): string {
   const base = ROUND_LABEL[kind] ?? ROUND_LABEL.other;
   return label ? `${base} · ${label}` : base;
+}
+
+/** 목록 필터의 지역 (짧은 이름) */
+export const REGION_OPTIONS = ['서울', '경기', '인천', '부산', '대구', '광주·전남', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '경북', '경남', '제주'] as const;
+
+/** 목록 필터의 주택 유형. words 중 하나가 공급 유형이나 주택 종류에 들어 있으면 그 유형으로 본다 (기관마다 적는 칸이 다르다) */
+export const HOME_TYPES = [
+  { key: 'happy', label: '행복주택', words: ['행복주택'] },
+  { key: 'national', label: '국민임대', words: ['국민임대'] },
+  { key: 'permanent', label: '영구임대', words: ['영구임대'] },
+  { key: 'public', label: '공공·통합임대', words: ['공공임대'] },
+  { key: 'purchase', label: '매입·전세임대', words: ['매입임대', '전세임대', '수요자맞춤형', '희망하우징'] },
+  { key: 'jeonse', label: '장기전세·미리내집', words: ['장기전세', '미리내집'] },
+  { key: 'private', label: '민간임대·청년안심', words: ['민간임대', '청년안심주택'] },
+  { key: 'sale', label: '공공분양', words: ['공공분양', '분양주택', '신혼희망타운'] },
+] as const;
+export type HomeType = (typeof HOME_TYPES)[number]['key'];
+
+/** PostgREST or() 조건. 고른 유형이 없으면 null */
+export function homeTypeFilter(keys: readonly HomeType[]): string | null {
+  const words = HOME_TYPES.filter((t) => keys.includes(t.key)).flatMap((t) => t.words);
+  return words.length ? words.flatMap((w) => [`supply_type.ilike.*${w}*`, `house_type.ilike.*${w}*`]).join(',') : null;
 }

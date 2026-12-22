@@ -24,10 +24,59 @@ function dedupe(list: NoticePayload[], preferNewer: boolean): Map<string, Notice
 
 const fill = <T>(a: T | null, b: T | null): T | null => (a ?? b);
 
-function mergeUnits(lh: UnitPayload[], my: UnitPayload[]): UnitPayload[] {
+/** 단지 이름에서 유형 이름·괄호·띄어쓰기를 뗀다: "서울양원 S1BL 행복주택" → "서울양원s1bl" */
+const complexCore = (name: string | null): string =>
+  (name ?? '')
+    .replace(/\([^)]*\)?/g, '')
+    .replace(/(고령자용|고령자복지|신혼희망타운|행복|국민임대|영구임대|통합공공임대|공공임대|장기전세|창업지원)?주택|신혼희망타운|장기전세/g, '')
+    .replace(/블록/g, 'bl')
+    .replace(/[\s·,-]/g, '')
+    .toLowerCase();
+
+/** 두 글자씩 잘라 겹치는 수 ÷ 짧은 쪽 (0~1) */
+function nameOverlap(a: string, b: string): number {
+  const grams = (s: string) => new Set(Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2)));
+  const x = grams(a);
+  const y = grams(b);
+  const min = Math.min(x.size, y.size);
+  return min === 0 ? 0 : [...x].filter((g) => y.has(g)).length / min;
+}
+
+/**
+ * LH 단지 ↔ 마이홈 단지 짝 (LH 순서 → 마이홈 순서, 모르면 null). 같은 공고라도 두 곳이 이름을 다르게 적는다.
+ * 가장 닮은 것부터 하나씩 짝짓고, 똑같이 닮은 후보가 둘이면 짝짓지 않는다. 단지 수가 같고 하나씩만 남으면 그 둘을 짝으로 본다.
+ */
+export function pairUnits(lh: readonly { complex_name: string | null }[], my: readonly { complex_name: string | null }[]): (number | null)[] {
+  const out: (number | null)[] = lh.map(() => null);
+  const used = new Set<number>();
+  const scores = lh.flatMap((u, i) =>
+    my.map((m, j) => ({
+      i,
+      j,
+      s: u.complex_name !== null && u.complex_name === m.complex_name ? 2 : nameOverlap(complexCore(u.complex_name), complexCore(m.complex_name)),
+    })),
+  );
+  for (;;) {
+    const open = scores.filter((p) => out[p.i] === null && !used.has(p.j) && p.s >= 0.5);
+    const best = open
+      .filter((p) => !open.some((q) => q !== p && (q.i === p.i || q.j === p.j) && q.s >= p.s))
+      .sort((a, b) => b.s - a.s)[0];
+    if (!best) break;
+    out[best.i] = best.j;
+    used.add(best.j);
+  }
+  const left = lh.map((_, i) => i).filter((i) => out[i] === null);
+  const rest = my.map((_, j) => j).filter((j) => !used.has(j));
+  if (lh.length === my.length && left.length === 1) out[left[0]!] = rest[0]!;
+  return out;
+}
+
+export function mergeUnits(lh: UnitPayload[], my: UnitPayload[]): UnitPayload[] {
   if (lh.length === 0) return my;
-  return lh.map((u) => {
-    const m = my.find((x) => x.complex_name !== null && x.complex_name === u.complex_name);
+  const pairs = pairUnits(lh, my);
+  return lh.map((u, i) => {
+    const j = pairs[i];
+    const m = j == null ? undefined : my[j];
     if (!m) return u;
     return {
       ...u,

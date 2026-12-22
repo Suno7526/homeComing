@@ -7,6 +7,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { chanceTags } from '@/data/chance';
 import { clearRecent, COMPARE_MAX, useCards, useCollections } from '@/data/collections';
+import { useLikes } from '@/data/likes';
 import { useProfile } from '@/data/profile';
 import { AppText, Button, Chip, HeaderButton, NoticeCard, PressableScale, useTokens } from '@/ui';
 
@@ -22,6 +23,7 @@ export default function SavedScreen() {
   const cards = useCards(ids);
   const profileState = useProfile();
   const profile = profileState.status === 'ready' ? profileState.profile : null;
+  const likes = useLikes();
   const { c } = useTokens();
 
   return (
@@ -64,7 +66,7 @@ export default function SavedScreen() {
         <View style={styles.state}>
           <AppText variant="headline">{mode === 'bookmarks' ? '아직 관심 공고가 없어요' : '아직 본 공고가 없어요'}</AppText>
           <AppText variant="subhead" tone="textSecondary" style={styles.center}>
-            {mode === 'bookmarks' ? '공고 상세에서 하트를 누르면 여기에 모여요' : '공고를 열어 보면 여기에 차례로 남아요'}
+            {mode === 'bookmarks' ? '공고의 하트를 누르면 여기에 모여요' : '공고를 열어 보면 여기에 차례로 남아요'}
           </AppText>
           <Button variant="secondary" compact label="공고 둘러보기" onPress={() => router.navigate('/(tabs)/(notices)')} />
         </View>
@@ -78,7 +80,7 @@ export default function SavedScreen() {
       ) : (
         <View style={styles.list}>
           {cards.items.map((n) => (
-            <NoticeCard key={n.id} notice={n} now={now} tags={chanceTags(n, profile, now)} onPress={() => openNotice(n.id)} />
+            <NoticeCard key={n.id} notice={n} now={now} tags={chanceTags(n, profile, now)} like={likes(n.id)} onPress={() => openNotice(n.id)} />
           ))}
           {mode === 'recent' ? <Button variant="plain" label="최근 본 기록 지우기" onPress={clearRecent} /> : null}
         </View>

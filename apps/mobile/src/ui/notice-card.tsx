@@ -4,10 +4,11 @@
 // tags: 추천 이유 ("조건이 맞아 보여요", "관악구"). 자격 상태 태그만 액센트 칩, 나머지는 조용하게.
 import { areaView, ddayInfo, radius, size, spacing } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
-import { SymbolView } from 'expo-symbols';
 import { ActionSheetIOS, Alert, Platform, StyleSheet, View } from 'react-native';
 
 import { DdayBadge } from './dday-badge';
+import { Icon } from './icon';
+import { LikeButton, type Like } from './like-button';
 import { Money, Stat, type Price } from './money';
 import { PressableScale } from './pressable-scale';
 import { AppText } from './text';
@@ -42,6 +43,8 @@ export interface NoticeCardProps {
   highlight?: boolean;
   tags?: readonly { label: string; kind: 'status' | 'fit' }[];
   onPress?: () => void;
+  /** 있으면 오른쪽 위에 관심 하트 */
+  like?: Like;
   /** 있으면 길게 눌러 "관심 없어요"(추천에서 숨기기). 스크린리더에는 사용자 지정 동작으로 */
   onDismiss?: () => void;
 }
@@ -66,8 +69,13 @@ function askDismiss(title: string, onDismiss: () => void) {
   }
 }
 
-export function NoticeCard({ notice, now, hero = false, highlight = false, tags, onPress, onDismiss }: NoticeCardProps) {
+export function NoticeCard({ notice, now, hero = false, highlight = false, tags, onPress, like, onDismiss }: NoticeCardProps) {
   const { c, scheme } = useTokens();
+  // 카드가 하나의 버튼이라 스크린리더는 안쪽 하트에 닿지 못한다 → 사용자 지정 동작으로도 둔다
+  const actions = [
+    ...(like ? [{ name: 'like', label: like.on ? '관심에서 빼기' : '관심에 담기' }] : []),
+    ...(onDismiss ? [{ name: 'dismiss', label: '관심 없어요' }] : []),
+  ];
   const info = ddayInfo({ startsAt: notice.startsAt, endsAt: notice.endsAt }, now);
   const meta = [notice.region, notice.houseType].filter(Boolean).join(' · ');
   const prices = [
@@ -82,8 +90,11 @@ export function NoticeCard({ notice, now, hero = false, highlight = false, tags,
     <PressableScale
       onPress={onPress}
       onLongPress={onDismiss ? () => askDismiss(notice.title, onDismiss) : undefined}
-      accessibilityActions={onDismiss ? [{ name: 'dismiss', label: '관심 없어요' }] : undefined}
-      onAccessibilityAction={onDismiss ? (e) => e.nativeEvent.actionName === 'dismiss' && onDismiss() : undefined}
+      accessibilityActions={actions}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'like') like?.onToggle();
+        if (e.nativeEvent.actionName === 'dismiss') onDismiss?.();
+      }}
       // E2E(.maestro)에서 첫 카드를 고를 때 쓴다
       testID="notice-card"
       accessibilityLabel={[highlight ? '나와 잘 맞는 공고' : null, notice.title, info.label, info.hint, meta, area ? `${area.label}, ${area.value}평` : null, ...(tags ?? []).map((t) => t.label)].filter(Boolean).join(', ')}
@@ -99,17 +110,20 @@ export function NoticeCard({ notice, now, hero = false, highlight = false, tags,
           <DdayBadge info={info} />
           {highlight ? (
             <View style={[styles.match, { backgroundColor: c.accent }]}>
-              <SymbolView name="sparkles" size={textStyle('caption').fontSize} tintColor={c.onAccent} fallback={null} />
+              <Icon name="sparkles" size={textStyle('caption').fontSize} tintColor={c.onAccent} />
               <AppText variant="caption" tone="onAccent">
                 나와 잘 맞아요
               </AppText>
             </View>
           ) : null}
         </View>
-        <View style={[styles.agency, { backgroundColor: c.bg }]}>
-          <AppText variant="caption" tone="textSecondary">
-            {notice.agency}
-          </AppText>
+        <View style={styles.topRight}>
+          <View style={[styles.agency, { backgroundColor: c.bg }]}>
+            <AppText variant="caption" tone="textSecondary">
+              {notice.agency}
+            </AppText>
+          </View>
+          {like ? <LikeButton {...like} /> : null}
         </View>
       </View>
 
@@ -174,6 +188,7 @@ const styles = StyleSheet.create({
   hero: { padding: spacing['2xl'], gap: spacing.xl, borderRadius: radius.xl },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   topLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   match: {
     flexDirection: 'row',
     alignItems: 'center',

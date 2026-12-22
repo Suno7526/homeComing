@@ -1,9 +1,9 @@
 // 공고 상세의 알림 카드 (M7). 꺼져 있으면 "알림 받기" 버튼, 켜져 있으면 언제 알려 주는지 + 바꾸기.
 // 켜짐 상태는 아이콘 모양(bell → bell.fill)과 글자로 전달한다. 전환은 애니메이션 없이 바로 (가끔 누르는 토글, 햅틱이 피드백).
 import { radius, size, spacing } from '@homecoming/shared';
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon } from './icon';
 import { Button } from './button';
 import { AppText } from './text';
 import { cardShadow, useTokens } from './tokens';
@@ -26,7 +26,7 @@ export function AlertCard({ on, summary, unavailable, busy, error, onTurnOn, onC
     <View style={[styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }]}>
       <View style={styles.row}>
         <View style={[styles.icon, { backgroundColor: on ? c.accentSoft : c.bg }]}>
-          <SymbolView name={on ? 'bell.fill' : 'bell'} size={size.icon} tintColor={on ? c.accentText : c.textSecondary} fallback={null} />
+          <Icon name={on ? 'bell.fill' : 'bell'} size={size.icon} tintColor={on ? c.accentText : c.textSecondary} />
         </View>
         <View style={styles.text}>
           <AppText variant="headline">{on ? '알림 받는 중' : '놓치지 않게 알려 드릴게요'}</AppText>

@@ -24,16 +24,16 @@ import {
 } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { logEvent } from '@/data/behavior';
-import { COMPARE_MAX, dismissNotice, recordView, toggleBookmark, toggleCompare, undoDismiss, useCollections } from '@/data/collections';
+import { COMPARE_MAX, dismissNotice, recordView, toggleCompare, undoDismiss, useCollections } from '@/data/collections';
+import { useLikes } from '@/data/likes';
 import { toCard, useNoticeDetail, type FileRow, type HouseTypeRow, type NoticeDetail, type PdfAmountRow, type RoundRow, type UnitRow } from '@/data/notices';
 import { useProfile } from '@/data/profile';
-import { effectiveOffsets, enableAlerts, getPermission, PUSH_SUPPORTED, usePush } from '@/data/push';
+import { effectiveOffsets, enableAlerts, getPermission, PUSH_UNAVAILABLE, usePush } from '@/data/push';
 import { toRecoProfile } from '@/data/recommend';
 import {
   AlertCard,
@@ -50,6 +50,7 @@ import {
   phaseColor,
   textStyle,
   useTokens,
+  Icon,
 } from '@/ui';
 
 function open(url: string) {
@@ -66,7 +67,7 @@ function typeLabel(h: HouseTypeRow, i: number): string {
   return areaLabel(h) ?? `주택형 ${i + 1}`;
 }
 
-/** 공고 또는 고른 단지의 전체 금액. 범위를 모르면 최저 금액만 (max: null) */
+/** 공고 또는 고른 단지의 전체 금액. 범위를 모르면 최저 금액만 (max: null). 단지 금액을 모르면 모두 null */
 function overallOf(d: NoticeDetail, group: Group | null): OverallAmount {
   if (group) {
     const min = (v: number | null) => (v === null ? null : { min: v, max: null });
@@ -167,22 +168,10 @@ export default function NoticeDetailScreen() {
   return <Detail d={data} now={now} />;
 }
 
-/** 헤더 하트: 관심 담기/빼기 (낙관적 반영, 실패하면 되돌리고 알린다) */
+/** 헤더 하트: 관심 담기/빼기 */
 function BookmarkButton({ id }: { id: string }) {
-  const { bookmarks } = useCollections();
-  const on = bookmarks.includes(id);
-  return (
-    <HeaderButton
-      icon={on ? 'heart.fill' : 'heart'}
-      active={on}
-      label={on ? '관심에서 빼기' : '관심에 담기'}
-      fallback={on ? '관심 ✓' : '관심'}
-      onPress={() => {
-        void Haptics.selectionAsync();
-        toggleBookmark(id).catch(() => Alert.alert('저장하지 못했어요', '인터넷 연결을 확인하고 다시 시도해 주세요.'));
-      }}
-    />
-  );
+  const { on, onToggle } = useLikes()(id);
+  return <HeaderButton pill icon={on ? 'heart.fill' : 'heart'} active={on} text="관심" label={on ? '관심에서 빼기' : '관심에 담기'} onPress={onToggle} />;
 }
 
 function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
@@ -201,7 +190,10 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   const rounds = split && group ? [...split.commonRounds, ...group.rounds] : d.rounds;
   const commonFiles = split ? split.commonFiles : d.files;
   const type = houseTypes.find((h) => h.id === typeId) ?? null;
-  const price = priceView(type, d.pdfAmounts, overallOf(d, group));
+  const own = priceView(type, d.pdfAmounts, overallOf(d, group));
+  // 고른 단지의 금액을 모르면 비워 두지 않고, 카드에 보인 공고 전체 금액을 그렇다고 밝혀 보여 준다
+  const fromNotice = group !== null && own.basis === 'none';
+  const price = fromNotice ? priceView(null, [], overallOf(d, null)) : own;
   const typeName = type ? typeLabel(type, houseTypes.indexOf(type)) : null;
   // 고른 주택형의 금액을 모르면 공고 전체 금액을 그대로 두고, 제목도 전체 금액으로 둔다
   const typeUnknown = typeName !== null && price.basis !== 'type';
@@ -300,7 +292,11 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
           )}
           {typeUnknown && price.basis === 'overall' ? (
             <AppText variant="footnote" tone="textSecondary" accessibilityLiveRegion="polite">
-              {`${typeName} 금액은 공고문에서 확인해 주세요. 위 금액은 ${group ? '단지' : '공고'} 전체 기준이에요`}
+              {`${typeName} 금액은 공고문에서 확인해 주세요. 위 금액은 ${group && !fromNotice ? '단지' : '공고'} 전체 기준이에요`}
+            </AppText>
+          ) : fromNotice && price.lines.length ? (
+            <AppText variant="footnote" tone="textSecondary">
+              이 단지만의 금액은 아직 몰라요. 위 금액은 공고에 나온 단지 전체 기준이에요
             </AppText>
           ) : null}
           {!type && houseTypes.length > 1 && anyTypeAmount && price.lines.some((p) => p.max !== null && p.max > p.min) ? (
@@ -371,7 +367,7 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
           </AppText>
           <View style={[surface, styles.list]}>
             <View style={styles.fileRow}>
-              <SymbolView name="phone" size={textStyle('body').fontSize} tintColor={c.textSecondary} fallback={null} />
+              <Icon name="phone" size={textStyle('body').fontSize} tintColor={c.textSecondary} />
               <AppText variant="body" tone="textSecondary" selectable style={styles.grow}>
                 {d.contact}
               </AppText>
@@ -499,7 +495,7 @@ function FileLink({ f, first }: { f: FileRow; first: boolean }) {
       accessibilityRole="link"
       accessibilityLabel={`${[title, type].filter(Boolean).join(', ')} 열기`}
       style={[styles.fileRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
-      <SymbolView name={f.kind === 'image' ? 'photo' : 'doc.text'} size={textStyle('body').fontSize} tintColor={c.accentText} fallback={null} />
+      <Icon name={f.kind === 'image' ? 'photo' : 'doc.text'} size={textStyle('body').fontSize} tintColor={c.accentText} />
       <AppText variant="body" numberOfLines={2} style={styles.grow}>
         {title}
       </AppText>
@@ -508,7 +504,7 @@ function FileLink({ f, first }: { f: FileRow; first: boolean }) {
           {type}
         </AppText>
       ) : null}
-      <SymbolView name="arrow.up.right" size={textStyle('footnote').fontSize} tintColor={c.textTertiary} fallback={null} />
+      <Icon name="arrow.up.right" size={textStyle('footnote').fontSize} tintColor={c.textTertiary} />
     </PressableScale>
   );
 }
@@ -546,7 +542,7 @@ function Alerts({ id }: { id: string }) {
     <AlertCard
       on={push.subs.has(id)}
       summary={offsetSummary(effectiveOffsets(push, id))}
-      unavailable={PUSH_SUPPORTED ? null : '알림은 iPhone·Android 앱에서 받을 수 있어요'}
+      unavailable={PUSH_UNAVAILABLE}
       busy={busy}
       error={error}
       onTurnOn={() => void turnOn()}

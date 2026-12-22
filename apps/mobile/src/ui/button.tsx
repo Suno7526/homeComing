@@ -1,7 +1,7 @@
 import { radius, size, spacing, typography, type ColorToken } from '@homecoming/shared';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon, type IconName } from './icon';
 import { PressableScale } from './pressable-scale';
 import { AppText } from './text';
 import { useTokens } from './tokens';
@@ -13,7 +13,7 @@ export interface ButtonProps {
   variant?: 'primary' | 'secondary' | 'plain';
   compact?: boolean;
   /** SF Symbol 이름 (iOS). 다른 플랫폼은 아이콘 없이 글자만 */
-  icon?: SFSymbol;
+  icon?: IconName;
   disabled?: boolean;
   accessibilityHint?: string;
 }
@@ -41,7 +41,7 @@ export function Button({ label, onPress, variant = 'primary', compact, icon, dis
         disabled && styles.disabled,
       ]}>
       <View style={styles.row}>
-        {icon ? <SymbolView name={icon} size={typography.headline.fontSize} tintColor={c[fg]} weight="semibold" fallback={null} /> : null}
+        {icon ? <Icon name={icon} size={typography.headline.fontSize} tintColor={c[fg]} weight="semibold" /> : null}
         <AppText variant={compact ? 'callout' : 'headline'} tone={fg}>
           {label}
         </AppText>

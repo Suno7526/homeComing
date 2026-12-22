@@ -1,6 +1,6 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
 import type { ChanceRow, NoticeEligibility } from '@homecoming/reco';
-import { agencyShort, areasLabel, openNoticesFilter, regionLabel, sidoNames, webAmountFor, webRowsForUnit, withPdfWinner, type RoundKind, type WebAmount } from '@homecoming/shared';
+import { agencyShort, areasLabel, homeTypeFilter, openNoticesFilter, regionLabel, sidoNames, webAmountFor, webRowsForUnit, withPdfWinner, type HomeType, type RoundKind, type WebAmount } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NoticeCardData } from '@/ui';
@@ -19,6 +19,10 @@ export interface NoticeQuery {
   category: CategoryFilter;
   /** 짧은 시·도 이름 ("서울") */
   regions: readonly string[];
+  /** 주택 유형 (행복주택·매입임대 …) */
+  types: readonly HomeType[];
+  /** 최저 보증금이 이 금액 이하 (원) */
+  depositMax: number | null;
   sort: SortKey;
 }
 
@@ -85,6 +89,9 @@ async function fetchPage(q: NoticeQuery, page: number, now: Date) {
   if (q.status === 'open') req = req.lte('subscription_starts_at', nowIso).gte('subscription_ends_at', nowIso);
   if (q.status === 'upcoming') req = req.gt('subscription_starts_at', nowIso);
   if (q.category) req = req.eq('category', q.category);
+  const types = homeTypeFilter(q.types);
+  if (types) req = req.or(types);
+  if (q.depositMax !== null) req = req.lte('deposit_min', q.depositMax);
   if (q.regions.length) req = req.in('region_sido', q.regions.flatMap(sidoNames));
   req =
     q.sort === 'deadline'

@@ -10,6 +10,7 @@ import Animated, { Easing, LinearTransition } from 'react-native-reanimated';
 import { COLD_START_EVENTS, useBehavior } from '@/data/behavior';
 import { chanceTags } from '@/data/chance';
 import { dismissNotice, undoDismiss, useCollections } from '@/data/collections';
+import { useLikes } from '@/data/likes';
 import { useProfile } from '@/data/profile';
 import { useRecommendations, type RecoItem } from '@/data/recommend';
 import { AppText, Button, DismissedRow, NoticeCard, useTokens } from '@/ui';
@@ -45,6 +46,7 @@ export default function Home() {
 
   // "관심 없어요"로 숨긴 공고는 뺀다. 이번에 숨긴 것만 그 자리에 "되돌리기" 줄로 남긴다 (새로고침하면 사라짐)
   const { dismissed } = useCollections();
+  const likes = useLikes();
   const [justHidden, setJustHidden] = useState<ReadonlySet<string>>(() => new Set());
   const hidden = new Set(dismissed);
   const all = reco.status === 'ready' ? reco.ranked : [];
@@ -126,6 +128,7 @@ export default function Home() {
                     highlight={!!profile && isStrongMatch(r)}
                     tags={[...(profile ? reasonTags(r) : activityTags(r)), ...chanceTags(r.notice.card, profile, now)]}
                     onPress={() => openNotice(r.notice.id)}
+                    like={likes(r.notice.id)}
                     onDismiss={() => hide(r.notice.id)}
                   />
                 )}
@@ -149,6 +152,7 @@ export default function Home() {
                       highlight={!!profile && isStrongMatch(r)}
                       tags={[...(profile ? reasonTags(r, 2) : activityTags(r)), ...chanceTags(r.notice.card, profile, now)]}
                       onPress={() => openNotice(r.notice.id)}
+                    like={likes(r.notice.id)}
                       onDismiss={() => hide(r.notice.id)}
                     />
                   )}
@@ -190,8 +194,9 @@ function Intro() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: layout.screenPadding, paddingTop: spacing.sm, paddingBottom: spacing['4xl'], gap: spacing.xl },
   greeting: { marginTop: spacing.xs },
-  bleed: { marginHorizontal: -layout.screenPadding, flexGrow: 0 },
-  heroes: { paddingHorizontal: layout.screenPadding, gap: spacing.md },
+  // 가로 스크롤은 밖으로 나온 테두리·그림자를 자른다 → 위아래 여백을 안쪽에 두고, 그만큼 바깥 간격을 줄인다
+  bleed: { marginHorizontal: -layout.screenPadding, marginTop: -spacing.lg, marginBottom: -spacing['3xl'], flexGrow: 0 },
+  heroes: { paddingHorizontal: layout.screenPadding, paddingTop: spacing.lg, paddingBottom: spacing['3xl'], gap: spacing.md },
   section: { gap: spacing.md, marginTop: spacing.lg },
   intro: { padding: spacing['2xl'], borderRadius: radius.xl, borderCurve: 'continuous', gap: spacing.md },
   state: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing['4xl'] },

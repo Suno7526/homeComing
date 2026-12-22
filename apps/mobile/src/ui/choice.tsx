@@ -1,9 +1,9 @@
 // 온보딩의 큰 선택 버튼 (DESIGN.md 4절 "큰 선택 버튼"). 한 질문에서 하나(라디오) 또는 여러 개(체크).
 // 선택 표시는 색 전환 없이 바로 (몇 번 누르고 지나가는 화면, 눌림 피드백만). 상태는 색과 체크 아이콘 둘 다로.
 import { radius, size, spacing } from '@homecoming/shared';
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon } from './icon';
 import { PressableScale } from './pressable-scale';
 import { AppText } from './text';
 import { useTokens } from './tokens';
@@ -37,7 +37,7 @@ export function Choice({ label, hint, selected, onPress, multiple }: ChoiceProps
           </AppText>
         ) : null}
       </View>
-      <SymbolView name={icon} size={size.icon} tintColor={selected ? c.accentText : c.textTertiary} fallback={null} />
+      <Icon name={icon} size={size.icon} tintColor={selected ? c.accentText : c.textTertiary} />
     </PressableScale>
   );
 }

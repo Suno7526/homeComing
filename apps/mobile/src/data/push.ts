@@ -14,6 +14,12 @@ import { logEvent } from './behavior';
 import { ensureSession, supabase, supabaseConfigured } from './supabase';
 
 export const PUSH_SUPPORTED = Platform.OS === 'ios' || Platform.OS === 'android';
+/** 이 앱으로는 알림을 받을 수 없는 이유. 받을 수 있으면 null. 안드로이드 Expo Go(시험용 앱)는 원격 푸시가 빠져 있다 */
+export const PUSH_UNAVAILABLE: string | null = !PUSH_SUPPORTED
+  ? '알림은 iPhone·Android 앱에서 받을 수 있어요'
+  : Platform.OS === 'android' && Constants.executionEnvironment === 'storeClient'
+    ? '지금 쓰는 Expo Go에서는 알림을 받을 수 없어요. 집알림 설치용 앱에서 켤 수 있어요'
+    : null;
 /** 서버 발송 함수와 같은 이름 (supabase/functions/_shared/push/send.ts ANDROID_CHANNEL) */
 const ANDROID_CHANNEL = 'notices';
 
@@ -101,7 +107,7 @@ export async function requestPermission(): Promise<Permission> {
 
 /** 이 기기의 Expo 푸시 토큰을 서버에 등록한다. 시뮬레이터·EAS 프로젝트 없음은 이유를 담아 실패한다 */
 export async function registerDevice(): Promise<void> {
-  if (!PUSH_SUPPORTED) throw new Error('알림은 iPhone·Android 앱에서 받을 수 있어요');
+  if (PUSH_UNAVAILABLE) throw new Error(PUSH_UNAVAILABLE);
   if (!Device.isDevice) throw new Error('시뮬레이터에서는 푸시 토큰을 받을 수 없어요');
   const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   if (!projectId) throw new Error('EAS 프로젝트가 아직 연결되지 않았어요 (eas init)');

@@ -1,4 +1,4 @@
-import { mergeNotices } from './merge.ts';
+import { pairUnits, mergeNotices } from './merge.ts';
 import { contentHash, stableStringify } from './hash.ts';
 import { normalizeLh, parseLhBlocks, parseLhList, type LhListItem } from './lh.ts';
 import { normalizeMyhome, parseMyhomeResponse } from './myhome.ts';
@@ -130,3 +130,21 @@ describe('contentHash', () => {
   });
 });
 
+
+describe('LH·마이홈 단지 짝짓기', () => {
+  const names = (...xs: string[]) => xs.map((complex_name) => ({ complex_name }));
+  it('이름을 조금 다르게 적어도 같은 단지를 찾는다', () => {
+    expect(pairUnits(names('서울공릉 행복주택', '서울양원 S1BL 행복주택'), names('서울양원S1BL', '서울공릉'))).toEqual([1, 0]);
+    expect(pairUnits(names('광주우산 행복주택', '광주하남 행복주택', '영광단주 행복주택'), names('광주하남', '광주우산', '영광단주'))).toEqual([1, 0, 2]);
+    expect(pairUnits(names('양산 물금LH천년나무', '양산사송 H-1BL 행복주택'), names('양산물금2 H-1BL', '양산사송 H-1BL'))).toEqual([0, 1]);
+  });
+
+  it('마지막 하나씩 남으면 짝, 수가 다르고 닮지 않으면 모름', () => {
+    expect(pairUnits(names('광주첨단 창업지원주택'), names('광주첨단 H-1BL'))).toEqual([0]);
+    expect(pairUnits(names('가나 행복주택', '다라 행복주택'), names('마바'))).toEqual([null, null]);
+  });
+
+  it('똑같이 닮은 후보가 둘이면 고르지 않는다', () => {
+    expect(pairUnits(names('과천주암 행복주택'), names('과천주암 C1BL', '과천주암 C2BL'))).toEqual([null]);
+  });
+});

@@ -3,14 +3,13 @@
 import { layout, QUIET_HOURS_NOTE, size, spacing } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { enableAlerts, requestPermission } from '@/data/push';
-import { AppText, Button, useTokens } from '@/ui';
+import { AppText, Button, useTokens, Icon, type IconName } from '@/ui';
 
-const POINTS: { icon: SFSymbol; text: string }[] = [
+const POINTS: { icon: IconName; text: string }[] = [
   { icon: 'calendar', text: '접수 시작 전날·당일, 마감 전날에 알려 드려요' },
   { icon: 'moon', text: QUIET_HOURS_NOTE },
   { icon: 'bell.slash', text: '공고마다 켜고 끌 수 있어요' },
@@ -45,7 +44,7 @@ export default function PushPrimer() {
   return (
     <View style={[styles.sheet, { backgroundColor: c.bg }]}>
       <View style={[styles.badge, { backgroundColor: c.accentSoft }]}>
-        <SymbolView name="bell.badge.fill" size={size.icon * 1.5} tintColor={c.accentText} fallback={null} />
+        <Icon name="bell.badge.fill" size={size.icon * 1.5} tintColor={c.accentText} />
       </View>
       <AppText variant="title2" accessibilityRole="header">
         마감, 놓치지 않게 알려 드릴게요
@@ -53,7 +52,7 @@ export default function PushPrimer() {
       <View style={styles.points}>
         {POINTS.map((p) => (
           <View key={p.text} style={styles.point}>
-            <SymbolView name={p.icon} size={size.icon} tintColor={c.textSecondary} fallback={null} />
+            <Icon name={p.icon} size={size.icon} tintColor={c.textSecondary} />
             <AppText variant="body" tone="textSecondary" style={styles.grow}>
               {p.text}
             </AppText>

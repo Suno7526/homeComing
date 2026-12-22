@@ -1,4 +1,4 @@
-import { agencyShort, areasLabel, regionLabel, roundLabel, sidoNames, sidoShort } from './labels';
+import { homeTypeFilter, agencyShort, areasLabel, regionLabel, roundLabel, sidoNames, sidoShort } from './labels';
 
 describe('labels', () => {
   it('기관 이름을 줄인다', () => {
@@ -38,5 +38,18 @@ describe('labels', () => {
     expect(roundLabel('subscription')).toBe('청약 접수');
     expect(roundLabel('subscription', '1순위')).toBe('청약 접수 · 1순위');
     expect(roundLabel('winner', null)).toBe('당첨자 발표');
+  });
+});
+
+describe('목록 필터', () => {
+  it('광주·전남은 통합 전 이름까지 찾는다', () => {
+    expect(sidoNames('광주·전남')).toEqual(expect.arrayContaining(['전남광주통합특별시', '광주광역시', '전라남도']));
+    expect(sidoNames('서울')).toEqual(['서울특별시', '서울시']);
+  });
+
+  it('주택 유형은 공급 유형과 주택 종류 두 칸에서 찾고, 고른 것이 없으면 조건이 없다', () => {
+    expect(homeTypeFilter([])).toBeNull();
+    expect(homeTypeFilter(['happy'])).toBe('supply_type.ilike.*행복주택*,house_type.ilike.*행복주택*');
+    expect(homeTypeFilter(['happy', 'jeonse'])).toContain('house_type.ilike.*미리내집*');
   });
 });

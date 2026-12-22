@@ -73,7 +73,7 @@ export const radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 } as const;
 export const layout = { screenPadding: spacing.xl, minTouch: 44 } as const;
 
 /** 작은 요소 치수 (상태 점·타임라인 선·칩·버튼 높이) */
-export const size = { dot: 8, dotCurrent: 12, rail: 2, chip: 36, button: 54, buttonCompact: 44, progress: 4, choice: 60, icon: 22, marker: 32, markerMd: 40, markerLg: 48 } as const;
+export const size = { dot: 8, dotCurrent: 12, rail: 2, chip: 36, button: 54, buttonCompact: 44, progress: 4, choice: 60, icon: 22, marker: 32, markerMd: 40, markerLg: 48, menu: 224, menuMax: 420 } as const;
 
 /** 라이트 모드 카드 그림자 (다크 모드는 그림자 대신 surface 명도로 구분) */
 export const shadow = {

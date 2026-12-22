@@ -25,7 +25,7 @@
 ## 2. iOS 느낌을 내는 방법
 
 - **네이티브 우선**: Expo Router native stack, `NativeTabs`(실제 iOS 탭바), 큰 제목 헤더(`headerLargeTitleEnabled`), 헤더 검색바, `presentation: 'formSheet'` 시트, `Link.Menu`/`Link.Preview`(길게 눌러 미리보기)
-- **아이콘**: SF Symbols(`expo-symbols`). Android는 대응하는 Material Symbols로 대체한다
+- **아이콘**: `@/ui`의 `Icon`만 쓴다 (iOS SF Symbols, Android·웹 Material Symbols). `SymbolView`에 SF 이름만 넘기면 Android에서는 아무것도 안 보인다
 - **재질**: 탭바·떠 있는 헤더·시트 배경은 반투명 블러(`expo-blur`). 블러 강도는 애니메이션하지 않는다
 - **햅틱**: 알림 켜기 성공, 관심 등록, 시트 스냅에 `expo-haptics`. 스크롤과 일반 탭에는 넣지 않는다
 - **시스템 존중**: 다크 모드, Dynamic Type(글자 크기 설정), 모션 줄이기, 안전 영역

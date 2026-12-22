@@ -2,9 +2,9 @@
 // 판정이 아니라 안내 (6절 문구 톤). 상태는 아이콘 모양 + 글자로 전달하고, 상태 색은 아이콘에만 쓴다.
 import type { EligibilityReason, EligibilityStatus, ReasonLevel } from '@homecoming/reco';
 import { size, spacing, type ColorToken } from '@homecoming/shared';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon, type IconName } from './icon';
 import { AppText } from './text';
 import { useTokens } from './tokens';
 
@@ -14,7 +14,7 @@ const HEADLINE: Record<EligibilityStatus, string> = {
   ineligible: '조건이 맞지 않아 보여요',
 };
 
-const ICON: Record<ReasonLevel, { name: SFSymbol; tone: ColorToken; a11y: string }> = {
+const ICON: Record<ReasonLevel, { name: IconName; tone: ColorToken; a11y: string }> = {
   ok: { name: 'checkmark.circle.fill', tone: 'open', a11y: '맞음' },
   check: { name: 'questionmark.circle.fill', tone: 'upcoming', a11y: '확인 필요' },
   fail: { name: 'xmark.circle.fill', tone: 'urgent', a11y: '맞지 않음' },
@@ -46,7 +46,7 @@ export function EligibilityList({ status, reasons, basis }: EligibilityListProps
         const icon = ICON[r.level];
         return (
           <View key={`${r.field}-${i}`} style={styles.row} accessible accessibilityLabel={`${icon.a11y}: ${r.message}`}>
-            <SymbolView name={icon.name} size={size.icon} tintColor={c[icon.tone]} fallback={<View style={[styles.dot, { backgroundColor: c[icon.tone] }]} />} />
+            <Icon name={icon.name} size={size.icon} tintColor={c[icon.tone]} fallback={<View style={[styles.dot, { backgroundColor: c[icon.tone] }]} />} />
             <AppText variant="subhead" style={styles.text}>
               {r.message}
             </AppText>

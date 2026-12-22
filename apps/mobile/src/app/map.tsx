@@ -11,6 +11,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut } from 'react-native-rean
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { chanceTags } from '@/data/chance';
+import { useLikes } from '@/data/likes';
 import { useMapData, type MapSpot } from '@/data/map';
 import { useProfile } from '@/data/profile';
 import { AppText, Button, cardShadow, MapCanvas, NoticeCard, useTokens, type MapCanvasHandle, type MapMarker } from '@/ui';
@@ -22,6 +23,7 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const [now] = useState(() => new Date());
   const { state, retry } = useMapData(now, []);
+  const likes = useLikes();
   const profileState = useProfile();
   const profile = profileState.status === 'ready' ? profileState.profile : null;
   const [region, setRegion] = useState<MapRegion>(KOREA_REGION);
@@ -129,7 +131,7 @@ export default function MapScreen() {
             {selectedIds.map((id) => {
               const n = data?.notices.get(id);
               return n ? (
-                <NoticeCard key={id} notice={n} now={now} tags={chanceTags(n, profile, now)} onPress={() => router.push({ pathname: '/notice/[id]', params: { id } })} />
+                <NoticeCard key={id} notice={n} now={now} tags={chanceTags(n, profile, now)} like={likes(id)} onPress={() => router.push({ pathname: '/notice/[id]', params: { id } })} />
               ) : null;
             })}
           </ScrollView>
