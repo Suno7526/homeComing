@@ -17,6 +17,7 @@ import {
   runAreaFile,
   runWinnerPdf,
   xlsxCells,
+  xlsxRows,
   runCompetition,
   runGhPdf,
   runLocorpPdf,
@@ -151,7 +152,7 @@ Deno.serve(async (req) => {
     log({ level: stats.errors.length ? 'warn' : 'info', event: 'pdf_done', ...stats, errors: stats.errors.length });
     const locorp = await runLocorpPdf(board, store, log, { pdfText, limit: intIn(body.locorp_limit, 0, 3, 1), deadline });
     log({ level: locorp.errors.length ? 'warn' : 'info', event: 'locorp_pdf_done', ...locorp, errors: locorp.errors.length });
-    const amounts = await runAmountPdf(board, store, log, { pdfText, limit: intIn(body.amount_limit, 0, 5, 1), deadline });
+    const amounts = await runAmountPdf(board, store, log, { pdfText, xlsxRows, limit: intIn(body.amount_limit, 0, 5, 1), deadline });
     log({ level: amounts.errors.length ? 'warn' : 'info', event: 'amount_pdf_done', ...amounts, errors: amounts.errors.length });
     const areas = await runAreaFile(board, store, log, { pdfText, xlsxCells, limit: intIn(body.area_limit, 0, 5, 1), deadline });
     log({ level: areas.errors.length ? 'warn' : 'info', event: 'area_file_done', ...areas, errors: areas.errors.length });

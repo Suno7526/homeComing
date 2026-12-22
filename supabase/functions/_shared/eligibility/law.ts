@@ -17,12 +17,28 @@ export interface LawEntry {
    * 매입임대·전세임대·안심주택은 계층마다 사업이 따로라, 계층 표시가 없는 공고는 일반 공급으로 본다.
    */
   fallback?: TargetGroup[];
+  /** 전용면적이 모두 이 값(㎡) 이하인 공고에만 더하는 기준 */
+  small?: { maxArea: number; groups: Partial<Record<TargetGroup, EligibilityRule>> };
 }
 
 const urban = (pct: number) => ({ income_limit_pct: pct, income_basis: 'urban_worker' as const });
 const median = (pct: number) => ({ income_limit_pct: pct, income_basis: 'median' as const });
 
 export const LAW: readonly LawEntry[] = [
+  {
+    // 별표 6의3 (2026-12-22 원문 확인): 신혼 7년(또는 6세 이하 자녀)·예비신혼·한부모, 소득 130%(맞벌이 200%), 청약통장 6개월
+    match: /공공\s*분양[^가-힣]{0,3}신혼희망|신혼희망타운[^가-힣]{0,3}공공\s*분양/,
+    ref: '공공주택 특별법 시행규칙 별표 6의3',
+    fallback: ['newlywed'],
+    groups: { newlywed: { marriage_years_max: 7, homeless_required: true, subscription_account_required: true, subscription_months_min: 6, ...urban(130) } },
+  },
+  {
+    // 제19조⑦: 신혼희망타운 행복주택은 별표 5 제1호가목1)다)(신혼부부)만
+    match: /행복\s*주택[^가-힣]{0,3}신혼희망|신혼희망타운[^가-힣]{0,3}행복\s*주택/,
+    ref: '공공주택 특별법 시행규칙 제19조⑦·별표 5',
+    fallback: ['newlywed'],
+    groups: { newlywed: { marriage_years_max: 7, homeless_required: true, subscription_account_required: true, ...urban(100) } },
+  },
   {
     // 별표 5의2: 소득은 기준 중위소득 대비 (1인 170%, 2인 160%, 맞벌이 신혼 180%는 가산)
     match: /통합\s*공공\s*임대/,
@@ -47,18 +63,23 @@ export const LAW: readonly LawEntry[] = [
   },
   {
     // 별표 4: 전용 50㎡ 미만 50%(남으면 70%), 50~60㎡ 70%, 60㎡ 초과 100%. 가장 흔한 70%를 기본으로 둔다
-    match: /국민\s*임대/,
+    match: /국민\s*(\(\s*매입\s*\))?\s*임대/,
     ref: '공공주택 특별법 시행규칙 별표 4',
     groups: { general: { homeless_required: true, ...urban(70) } },
   },
   {
-    // 별표 3: 1순위는 수급자·유공자 등(대부분 70%), 2순위 50%. 계층이 복잡해 무주택만 기본으로 둔다
+    // 별표 3 (2026-12-22 원문 확인): 1순위 유공자·장애인 등 70%, 2순위 50%(1인 70%·2인 60%). 1인 가구가 들어갈 수 있는 70%를 쓴다.
+    // 고령자복지주택(별표 6의4 제1호)도 별표 3의 가·나·차목이라 같다
     match: /영구\s*임대/,
     ref: '공공주택 특별법 시행규칙 별표 3',
-    groups: { general: { homeless_required: true } },
+    fallback: ['general'],
+    groups: {
+      general: { homeless_required: true, ...urban(70) },
+      elderly: { age_min: 65, homeless_required: true, ...urban(70) },
+    },
   },
   {
-    // 제18조: 85㎡ 이하는 별표 4(국민임대) 준용 + 사업자가 소득요건을 따로 정할 수 있다
+    // 제18조: 85㎡ 이하는 별표 4(국민임대) + 50%p(맞벌이 100%p) 범위에서 사업자가 정한다 → 공고마다 달라 숫자를 넣지 않는다
     match: /장기\s*전세/,
     ref: '공공주택 특별법 시행규칙 제18조',
     groups: { general: { homeless_required: true } },
@@ -70,14 +91,24 @@ export const LAW: readonly LawEntry[] = [
     groups: { youth: { homeless_required: true } },
   },
   {
+    // 제39조②: 대학생·대학원생, 19~39세. 본인 또는 본인+부모 소득 100%
+    match: /기숙사형/,
+    ref: '기존주택등 매입임대주택 업무처리지침 제39조',
+    fallback: ['student', 'youth'],
+    groups: {
+      student: { homeless_required: true, ...urban(100) },
+      youth: { age_min: 19, age_max: 39, homeless_required: true, ...urban(100) },
+    },
+  },
+  {
     // 신혼·신생아 Ⅱ(제12조): 130%(맞벌이 200%). Ⅰ보다 먼저 맞춘다
-    match: /매입\s*임대\s*(Ⅱ|II)/,
+    match: /매입\s*임대\s*(?:주택)?\s*(Ⅱ|II)/,
     ref: '기존주택등 매입임대주택 업무처리지침 제12조',
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(130) } },
   },
   {
     // 신혼·신생아 Ⅰ(제11조): 70%(맞벌이 90%)
-    match: /매입\s*임대\s*(Ⅰ|I(?!I))/,
+    match: /매입\s*임대\s*(?:주택)?\s*(Ⅰ|I(?!I))/,
     ref: '기존주택등 매입임대주택 업무처리지침 제11조',
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(70) } },
   },
@@ -85,28 +116,36 @@ export const LAW: readonly LawEntry[] = [
     // 제3조: 청년 19~39세(대학생·취업준비생 포함), 신혼 7년, 고령자 65세.
     // 청년(제10조): 미혼 무주택, 2순위 본인+부모 100%·3순위 본인 100%.
     // 신혼(제11·12조): Ⅰ 70%·Ⅱ 130% — 어느 쪽인지 모르면 넓은 130%.
-    // 일반·고령자(제9·14조): 1순위 수급자 등, 2순위 50% — 영구임대처럼 무주택만 둔다
+    // 일반·고령자(제9·14조): 2순위 50%, 1인 70%·2인 60%(시행규칙 제20조), 일반 3순위 70% → 70%. 장애인 2순위 100%는 따로 두지 않는다
     match: /매입\s*임대/,
     ref: '기존주택등 매입임대주택 업무처리지침 제3조·제9조~제14조',
     fallback: ['general'],
     groups: {
       youth: { age_min: 19, age_max: 39, unmarried_required: true, homeless_required: true, ...urban(100) },
       newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(130) },
-      elderly: { age_min: 65, homeless_required: true },
-      general: { homeless_required: true },
+      elderly: { age_min: 65, homeless_required: true, ...urban(70) },
+      general: { homeless_required: true, ...urban(70) },
     },
   },
   {
     // 제2조: 청년 19~39세, 신혼 7년. 청년(제7조의3): 미혼 무주택, 2·3순위 100%.
-    // 신혼·신생아(제7조의4): Ⅰ 70%·Ⅱ 130% → 130%. 일반(제7조): 1순위 수급자 등, 2순위 50% → 무주택만
+    // 신혼·신생아(제7조의4): Ⅰ 70%·Ⅱ 130% → 130%. 일반(제7조): 2순위 50%, 1인 70%·2인 60%(시행규칙 제21조) → 70%
     match: /전세\s*임대/,
     ref: '기존주택 전세임대 업무처리지침 제2조·제7조~제7조의4',
     fallback: ['general'],
     groups: {
       youth: { age_min: 19, age_max: 39, unmarried_required: true, homeless_required: true, ...urban(100) },
       newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(130) },
-      general: { homeless_required: true },
+      general: { homeless_required: true, ...urban(70) },
     },
+  },
+  {
+    // 별표 6 (2026-12-22 원문 확인): 전용 60㎡ 이하만 소득 100%(맞벌이 200%), 60㎡ 초과 일반공급은 소득 기준이 없다
+    match: /공공\s*분양/,
+    ref: '공공주택 특별법 시행규칙 별표 6',
+    fallback: ['general'],
+    groups: { general: { homeless_required: true } },
+    small: { maxArea: 60, groups: { general: { ...urban(100) } } },
   },
   {
     // 청년안심주택(옛 역세권 청년주택)은 청년·신혼부부에게 공급한다. 제목에 계층이 없어도 이 둘로 본다
@@ -132,7 +171,8 @@ export const LAW: readonly LawEntry[] = [
   },
 ];
 
-export function lawFor(houseType: string | null, title: string): LawEntry | null {
+/** 제목·주택 유형에서 먼저 찾고, 없으면 공급 유형(LH "국민임대" 등)으로 찾는다 */
+export function lawFor(houseType: string | null, title: string, supplyType: string | null = null): LawEntry | null {
   const text = `${houseType ?? ''} ${title}`;
-  return LAW.find((e) => e.match.test(text)) ?? null;
+  return LAW.find((e) => e.match.test(text)) ?? (supplyType ? LAW.find((e) => e.match.test(supplyType)) : null) ?? null;
 }

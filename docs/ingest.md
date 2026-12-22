@@ -122,6 +122,23 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 - 2026-12-21 로컬 결과: 최근 공고 11건 모두 표를 읽음(주택형 18줄), 10건 신청기간, 실패 0. 이미지와 대조해 금액·기간 일치 확인. 타입 글자를 잘못 읽은 줄은 "공고문 확인"으로 남는다.
 - 운영: 저장소 Secrets `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`가 있어야 돈다(없으면 건너뛰고 성공으로 끝난다). **등록은 사용자 승인 후.**
 
+### SH 공고문 OCR (2026-12-22)
+
+SH 첨부 미리보기는 쪽마다 그림이라 글자가 없다 → 같은 워크플로에서 `scripts/elyes-ocr/run-sh.mjs`가 읽는다.
+
+- 대상(`ingest_sh_ocr_candidates`): 최근 60일이거나 접수가 안 끝난 SH 공고의 공고문 PDF, 접수가 안 끝난 것부터 한 번에 2건. 같은 파일을 읽은 기록(`ingest_amount_attempts`)이 있으면 다시 읽지 않는다.
+- 미리보기(`htmlConverter.do`) → 이동 주소의 `fn`·`rs` → `<fn>.xml`의 쪽수 → `<fn>.files/<n>.png`. 요청 사이 2초. 앞 24쪽을 읽고, 전세 표가 있는데 자치구를 모르면 단지 위치 표가 끝날 때까지 더 읽는다(최대 70쪽). 공고 하나에 3~5분.
+- 글자 → 값(`_shared/ingest/sh-ocr.ts`, Jest): 장기전세는 "계 = 계약금(10%) + 잔금(90%)"이 맞는 줄만 쓰고 면적대마다 가장 낮은·높은 전세금만 남긴다. 월세형은 보증금·월임대료 쌍이고, 검산할 식이 없어 같은 쪽을 네 번 다르게 읽어(`rent.mjs`) 두 번 이상 같은 값만 쓴다(`agreedRentRows`). 재계약 때의 소득 기준은 읽지 않는다. 소득은 처음 나오는 쪽의 가장 넓은 "N% 이하"(맞벌이 가산 제외).
+- 저장(`ingest_set_sh_ocr`, `20261222001000_sh_ocr.sql`): 숫자와 자치구 이름만. 그림과 글자는 저장하지 않는다.
+- 로컬: 엘리스와 같은 환경 변수에 `SH_OCR_LIMIT`.
+
+### 그림 표 OCR: 청년안심주택 (2026-12-22)
+
+임대조건 표만 그림인 공고문(성북펠릭스·세이지움 개봉)은 `scripts/elyes-ocr/run-soco.mjs`가 PDF 쪽을 그림으로 만들어(`pdf.mjs`) 읽는다.
+
+- 대상(`ingest_table_ocr_candidates`): `ingest-pdf`가 글자로 읽었지만 금액이 없는 최근 60일 공고. 시도 기록은 `ingest_ocr_attempts`. 두 쪽을 나란히 모아 찍은 가로 쪽은 반으로 나눠 읽는다.
+- 로컬 6건(8줄) 모두 원본 그림과 금액이 같았다.
+
 ## 광역 지방공사 임대 게시판 (2026-12-20)
 
 `locorp.ts`. 마이홈 API에 거의 없는 지방공사 임대 공고(국민임대·행복주택·매입임대·영구임대 등). 근거: [coverage-audit.md](coverage-audit.md) "지방공사 임대 공고 점검". 게시판 호출기(2초 간격, 식별 User-Agent).
@@ -175,7 +192,8 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 
 - 분양(05) 공급정보 API의 금액 필드는 아직 실측하지 못했다. 현재 `sale_price`는 비워 둔다.
 - 마이홈 코드표(xlsx) 정리(`docs/codes/`)는 지역 필터에 코드가 필요해지면 한다. 지금은 응답의 시도·시군구 이름을 쓴다.
-- 원공고가 수집 기간(게시 90일) 밖이면 정정공고가 원공고에 이어지지 않는다.
+- LH 목록은 게시 400일 전부터 묻는다(전에는 90일). 다만 LH API가 접수 끝난 공고를 두 달쯤만 돌려줘, 90일과 400일의 건수가 같았다(2026-12-22) → 늦게 끝나는 선착순 공고의 마감을 놓치지 않으면서 호출은 늘지 않는다.
+- 원공고가 수집 기간 밖이면 정정공고가 원공고에 이어지지 않는다.
 - 청약홈 ↔ 청년안심주택 중복: 2026-12-19 실측에서 겹침 0건(청년안심주택 150건, 2026-07-30~12-19 / 같은 기간 청약홈 서울 공공지원민간임대 1건). 청년안심주택 민간임대(최초·추가 모집)는 soco에만 올라온다. 겹침이 생기는지는 아래 쿼리로 가끔 확인하고, 생기면 그때 합친다.
 
   ```sql
@@ -200,6 +218,8 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 - 청년안심주택 공고문 주소: `https://soco.seoul.go.kr/coHouse/cmmn/file/fileDown.do?atchFileId=<raw.soco.atchFileId>&fileSn=1` (첫 첨부). `soco.seoul.go.kr`는 바이트 받기 허용 호스트.
 - `ingest_upsert_notice`가 주택형·금액을 통째로 바꿔 쓰므로 PDF 금액은 별도 표에 두고, `notice_cards`가 주택형 금액이 없을 때만 PDF 금액으로 범위를 채운다. 상세 화면은 주택형이 없을 때 "공고문 PDF에서 읽은 기준 금액" 줄을 보여 준다.
 - 표 꼴 두 가지: (1) 청년안심주택 "(단위 : 만 원|천원|원)" 다음 줄들 끝에 보증금·임대료 쌍(비율별 여러 쌍), (2) GH·지방공사 "임대조건" 아래 "임대보증금(원)" 머리 — 계약금·잔금 칸이 있으면 첫 큰 수가 보증금, 마지막이 월세.
+
+- 공고문에 금액이 없으면 주택목록 엑셀(`list_url`)에서 읽고, 모집 세대수도 함께 읽어 `notice_pdf_supply`에 둔다 (`pdf-supply.ts`, `20261222000900_pdf_supply.sql`).
 
 ## 청약홈 경쟁률 → 당첨 가능성 (2026-12-21)
 

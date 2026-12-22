@@ -107,3 +107,39 @@ describe('extractEligibility', () => {
     expect(rows.every((r) => r.asset_limit === null)).toBe(true);
   });
 });
+
+describe('유형별 소득 기준 보완', () => {
+  const one = (title: string, more: Partial<Parameters<typeof extractEligibility>[0]> = {}) => extractEligibility({ title, houseType: null, ...more });
+
+  it('영구임대·일반 매입임대는 1인 가구 기준까지 넣은 70%, 자격완화 공고는 비워 둔다', () => {
+    expect(one('○○ 영구임대주택 예비입주자 모집')).toMatchObject([{ target_group: 'general', income_limit_pct: 70 }]);
+    expect(one('고령자 매입임대주택 예비입주자 모집')).toMatchObject([{ target_group: 'elderly', income_limit_pct: 70, age_min: 65 }]);
+    expect(one('○○ 영구임대주택 입주자격완화 예비입주자 모집')).toMatchObject([{ income_limit_pct: null, homeless_required: true }]);
+    expect(one('○○시 국민(매입)임대주택 입주자 모집')).toMatchObject([{ income_limit_pct: 70 }]);
+  });
+
+  it('공공분양 일반공급: 모두 60㎡ 이하일 때만 100%, 잔여세대는 비워 둔다', () => {
+    const t = '○○ A-1블록 공공분양주택 입주자모집공고';
+    expect(one(t, { areas: [51.97, 59.83] })[0]?.income_limit_pct).toBe(100);
+    expect(one(t, { areas: [59.98, 84.77] })[0]?.income_limit_pct).toBeNull();
+    expect(one(t)[0]?.income_limit_pct).toBeNull();
+    expect(one('○○ 공공분양주택 잔여세대 추가입주자모집', { areas: [59.34] })[0]?.income_limit_pct).toBeNull();
+  });
+
+  it('신혼희망타운은 공급 유형에서도 알아본다', () => {
+    expect(one('양산시 사송A1 예비입주자 모집공고', { supplyType: '행복주택(신혼희망)' })).toMatchObject([{ target_group: 'newlywed', income_limit_pct: 100 }]);
+    expect(one('○○ 신혼희망타운(공공분양) 입주자모집공고')).toMatchObject([{ target_group: 'newlywed', income_limit_pct: 130, subscription_months_min: 6 }]);
+  });
+
+  it('LH 순위 글: 장애인 줄을 빼고 가장 넓은 소득 기준', () => {
+    const ranks = '무주택세대구성원\n장애인 중 월평균소득이 전년도 도시근로자 가구당 월평균소득의 100% 이하인 자\n전년도 도시근로자 가구당 월평균소득의 50% 이하인 자';
+    expect(one('일반 매입임대 입주자 모집', { ranks })).toMatchObject([{ income_limit_pct: 70, source: 'text' }]);
+    expect(one('일반 매입임대 입주자 모집', { ranks: ranks + '\n전년도 도시근로자 가구당 월평균소득의 100% 이하인 자' })).toMatchObject([{ income_limit_pct: 100 }]);
+    expect(one('특화형 주택 입주자 모집', { supplyType: '매입임대', ranks: '1인 가구 무주택자' })).toMatchObject([{ income_limit_pct: null }]);
+    expect(one('신혼·신생아 매입임대주택Ⅰ 예비입주자 모집')).toMatchObject([{ income_limit_pct: 70 }]);
+    expect(one('제9차 장기전세주택2(미리내집) 입주자 모집')).toMatchObject([{ target_group: 'newlywed' }]);
+    const dorm = one('기숙사형 청년주택 예비입주자 모집', { ranks: '무주택자인 미혼 청년\n19세 이상 39세 이하인 사람' });
+    expect(dorm.map((r) => r.target_group)).toEqual(['student', 'youth']);
+    expect(dorm[1]).toMatchObject({ income_limit_pct: 100, age_min: 19, age_max: 39, unmarried_required: true });
+  });
+});

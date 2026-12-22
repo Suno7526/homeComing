@@ -15,17 +15,24 @@ export interface ExtractInput {
   source?: Exclude<EligibilitySource, 'law'>;
   /** 공고문 파일 이름 등 */
   sourceRef?: string | null;
+  /** LH 공급 유형 (제목·주택 유형으로 법정 기준을 못 찾을 때) */
+  supplyType?: string | null;
+  /** 주택형 전용면적(㎡). 면적에 따라 갈리는 기준에 쓴다 */
+  areas?: ReadonlyArray<number | null>;
+  /** 순위별 신청자격 글(LH 상세). 어느 순위로든 들어갈 수 있는 가장 넓은 소득 기준을 쓴다. 장애인 줄은 뺀다 */
+  ranks?: string | null;
 }
 
 const GROUP_WORDS: Array<[TargetGroup, RegExp]> = [
   ['student', /대학생|대학원생|취업준비생|기숙사|희망하우징/],
   ['youth', /청년|사회초년생/],
-  ['newlywed', /신혼|신생아|한부모|예비부부/],
+  ['newlywed', /신혼|신생아|한부모|예비부부|미리내집/],
   ['elderly', /고령자|어르신/],
 ];
 
 export function detectGroups(text: string): TargetGroup[] {
-  const plain = text.replace(/\([^)]*\)/g, ' ');
+  // 괄호 안은 부가 설명이라 뺀다. 미리내집(신혼 전용 장기전세)은 괄호 안에만 적혀 있다
+  const plain = text.replace(/\((?!미리내집)[^)]*\)/g, ' ');
   return GROUP_WORDS.filter(([, re]) => re.test(plain)).map(([g]) => g);
 }
 
@@ -132,6 +139,28 @@ const EMPTY: Required<EligibilityRule> = {
   children_min: null,
 };
 
+/** 제목이 "입주자격 완화"·"소득기준완화"면 법정 소득 기준보다 넓다. 숫자는 공고문에서만 알 수 있다 */
+const RELAXED = /(자격|소득|기준)\s*\)?\s*완화/;
+/** 분양하고 남은 세대는 소득 기준을 보지 않거나 따로 정하는 공고가 많다 */
+const LEFTOVER = /잔여|추가|선착순|무순위|공가/;
+
+function lawRuleFor(law: LawEntry | null, group: TargetGroup, input: ExtractInput): EligibilityRule | undefined {
+  const areas = (input.areas ?? []).filter((a): a is number => a !== null);
+  const small = law?.small && areas.length > 0 && areas.every((a) => a <= law.small!.maxArea) ? law.small.groups[group] : undefined;
+  const rule = law?.groups[group];
+  if (!rule) return small;
+  const merged = { ...rule, ...small };
+  const open = RELAXED.test(input.title) || (/분양/.test(`${input.title} ${input.supplyType ?? ''}`) && LEFTOVER.test(input.title));
+  return open ? { ...merged, income_limit_pct: null, income_basis: null } : merged;
+}
+
+/** 순위별 자격 글의 가장 넓은 소득 기준 */
+function widestIncome(ranks: string): { pct: number; basis: IncomeBasis } | null {
+  const lines = ranks.split('\n').filter((l) => !/장애인/.test(l));
+  const all = lines.flatMap((l) => incomeCandidates(l.replace(/\s+/g, ' ')));
+  return all.length ? all.reduce((a, b) => (b.pct > a.pct ? b : a)) : null;
+}
+
 function chooseGroups(title: string, facts: TextFacts | null, law: LawEntry | null): TargetGroup[] {
   const fromTitle = detectGroups(title);
   const lawGroups = law ? (law.fallback ?? (Object.keys(law.groups) as TargetGroup[])) : [];
@@ -140,15 +169,43 @@ function chooseGroups(title: string, facts: TextFacts | null, law: LawEntry | nu
   return groups.length ? groups : ['general'];
 }
 
+function fromRanks(input: ExtractInput, law: LawEntry | null, ranks: string): EligibilityPayload[] {
+  const income = widestIncome(ranks);
+  const flat = ranks.replace(/\s+/g, ' ');
+  const facts = readText(ranks);
+  return chooseGroups(input.title, null, law).map((group) => {
+    const row: Required<EligibilityRule> = { ...EMPTY, ...lawRuleFor(law, group, input) };
+    // 공급 유형("매입임대")만 보고 고른 기준인데 글에 소득 얘기가 없으면 따로 정한 사업이다 (장애인 자립특화형 등)
+    if (!income && !/소득/.test(ranks) && !lawFor(input.houseType, input.title)) row.income_limit_pct = row.income_basis = null;
+    // 글에는 3인 이상 기준(50%)만 적고 1인 가산은 공고문 표에 두는 공고가 많아, 법정 기준이 더 넓으면 그대로 둔다
+    if (income && (row.income_limit_pct == null || row.income_basis !== income.basis || income.pct > row.income_limit_pct)) {
+      row.income_limit_pct = income.pct;
+      row.income_basis = income.basis;
+    }
+    if (facts.homeless) row.homeless_required = true;
+    if (group === 'youth' && facts.age) [row.age_min, row.age_max] = facts.age;
+    if ((group === 'youth' || group === 'student') && /미혼/.test(flat)) row.unmarried_required = true;
+    if (group === 'newlywed' && facts.marriageYears !== null) row.marriage_years_max = facts.marriageYears;
+    return {
+      target_group: group,
+      ...row,
+      source: 'text' as const,
+      source_ref: [law?.ref, input.sourceRef].filter(Boolean).join(' · ') || null,
+      parse_confidence: income ? 0.9 : 0.7,
+    };
+  });
+}
+
 export function extractEligibility(input: ExtractInput): EligibilityPayload[] {
-  const law = lawFor(input.houseType, input.title);
+  const law = lawFor(input.houseType, input.title, input.supplyType);
+  if (input.ranks?.trim()) return fromRanks(input, law, input.ranks);
   const facts = input.text ? readText(input.text) : null;
   const groups = chooseGroups(input.title, facts, law);
   const source: EligibilitySource = facts ? (input.source ?? 'text') : 'law';
   const ref = [law?.ref, input.sourceRef].filter(Boolean).join(' · ') || null;
 
   return groups.map((group) => {
-    const lawRule = law?.groups[group];
+    const lawRule = lawRuleFor(law, group, input);
     const row: Required<EligibilityRule> = { ...EMPTY, ...lawRule };
     let found = 0;
     let corroborated = false;

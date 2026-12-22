@@ -4,6 +4,9 @@
   "description": "롯데 엘리스 공고 이미지 OCR (GitHub Actions에서 돈다). 루트 워크스페이스 밖에 따로 둔다",
   "type": "module",
   "dependencies": {
-    "sharp": "0.34.5"
+    "@napi-rs/canvas": "^1.2.1",
+    "pdfjs-dist": "^6.5.438",
+    "sharp": "0.34.5",
+    "unpdf": "^3.1.0"
   }
 }

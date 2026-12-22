@@ -1,6 +1,6 @@
-# 롯데 엘리스 공고 이미지 OCR (scripts/elyes-ocr). Edge Function은 CPU 한도 때문에 OCR을 못 해서 여기서 돈다.
+# 그림으로만 올라오는 공고 OCR: 롯데 엘리스 이미지, SH 공고문, 청년안심주택 그림 표 (scripts/elyes-ocr). Edge Function은 CPU 한도 때문에 OCR을 못 해서 여기서 돈다.
 # 필요한 저장소 Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — 없으면 아무것도 하지 않고 끝난다.
-# 한 번에 최근 공고 5건, 요청 사이 2초. 이미지·OCR 글자는 러너의 임시 폴더에만 있다가 지워진다.
+# 한 번에 엘리스 5건·SH 2건·청년안심주택 3건, 요청 사이 2초. 이미지·OCR 글자는 러너의 임시 폴더에만 있다가 지워진다.
 name: elyes-ocr
 
 on:
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   ocr:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,10 +34,19 @@ jobs:
       - name: 의존성
         working-directory: scripts/elyes-ocr
         run: npm ci --no-audit --no-fund
-      - name: OCR
-        env:
+      - name: 롯데 엘리스
+        env: &ocr_env
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           OCR_LIMIT: ${{ github.event.inputs.limit || '5' }}
           NODE_NO_WARNINGS: '1'
         run: node scripts/elyes-ocr/run.mjs
+      # 앞 단계가 실패해도 나머지는 돈다
+      - name: 청년안심주택 그림 표
+        if: ${{ !cancelled() }}
+        env: *ocr_env
+        run: node scripts/elyes-ocr/run-soco.mjs
+      - name: SH 공고문
+        if: ${{ !cancelled() }}
+        env: *ocr_env
+        run: node scripts/elyes-ocr/run-sh.mjs

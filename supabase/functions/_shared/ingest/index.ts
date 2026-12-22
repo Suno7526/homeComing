@@ -14,3 +14,4 @@ export * from './auth.ts';
 export * from './competition.ts';
 export * from './pdf-areas.ts';
 export * from './pdf-schedule.ts';
+export * from './pdf-supply.ts';

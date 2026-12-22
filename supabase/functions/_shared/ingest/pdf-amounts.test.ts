@@ -1,4 +1,4 @@
-import { parsePdfAmounts } from './pdf-amounts.ts';
+import { parseListAmounts, parsePdfAmounts } from './pdf-amounts.ts';
 
 // 공고문 PDF 글자를 본뜬 짧은 합성 글자 (실제 PDF 글자는 저장하지 않는다)
 describe('parsePdfAmounts', () => {
@@ -77,7 +77,7 @@ describe('parsePdfAmounts', () => {
     expect(parsePdfAmounts(text)).toEqual([{ name: '59B', area: null, deposit: 308_935_000, rent: null, households: null }]);
   });
 
-  it('지방공사 "임대조건": 표준임대조건(원) + 전환 줄', () => {
+  it('지방공사 "임대조건": 계 = 계약금 + 잔금 줄만 (전환 조건은 뺀다)', () => {
     const text = [
       '■ 임대조건(※ 2027년 1월부터 임대조건이 4.5% 인상될 예정임)',
       '주택형',
@@ -91,8 +91,6 @@ describe('parsePdfAmounts', () => {
     ].join('\n');
     expect(parsePdfAmounts(text)).toEqual([
       { name: '26A/B', area: null, deposit: 9_564_000, rent: 145_000, households: null },
-      { name: '26A/B', area: null, deposit: 14_607_000, rent: 120_000, households: null },
-      { name: '26A/B', area: null, deposit: 24_693_000, rent: 69_000, households: null },
     ]);
   });
 
@@ -110,6 +108,37 @@ describe('parsePdfAmounts', () => {
       { name: null, area: null, deposit: 16_000_000, rent: 434_900, households: 120 },
       { name: null, area: null, deposit: 32_600_000, rent: 338_000, households: 120 },
     ]);
+  });
+
+  it('행복주택: 천원 단위, 계·계약금·잔금·월임대료, 면적은 합계로 확인', () => {
+    const text = ['(단위 : ㎡, 천원)', '19A 19.9732 11.0384 17.8340 48.8456', '22,440 2,244 20,196 102,800 +13,000 35,440 55,000'].join('\n');
+    expect(parsePdfAmounts(text)[0]).toMatchObject({ area: 19.9732, deposit: 22_440_000, rent: 102_800 });
+  });
+
+  it('통합공공임대: 【29형】 제목 아래 구간별 줄', () => {
+    const text = ['【29형】 (단위 : 원)', '1구간 5,806,500 290,000 5,516,500 55,700', '2구간 6,900,000 345,000 6,555,000 66,300'].join('\n');
+    expect(parsePdfAmounts(text)).toMatchObject([
+      { deposit: 5_806_500, rent: 55_700 },
+      { deposit: 6_900_000, rent: 66_300 },
+    ]);
+  });
+
+  it('청년안심주택: 만원 표인데 원으로 적은 금액, 소수 월세, m2', () => {
+    expect(parsePdfAmounts('(단위 : 만원)\n타입 호실 보증금 임대료\n17.05m2 (17A) 1203호 1 85,000,000 390,000')).toMatchObject([{ area: 17.05, deposit: 85_000_000, rent: 390_000 }]);
+    expect(parsePdfAmounts('(단위 : 만원)\n타입 호실 보증금 임대료\n17.05m2 (17A) 1203호 1 8,500 39.9')).toMatchObject([{ deposit: 85_000_000, rent: 399_000 }]);
+  });
+
+  it('주택목록 엑셀: 가장 낮은·높은 조건', () => {
+    const rows = [
+      ['연번', '주소', '임대보증금', '월임대료', '', '', '비고'],
+      ['1', '중구', '1,000,000원 ~ 2,000,000원', '141000', '～', '181890', ''],
+      ['2', '서구', '1,000,000원 ~ 2,000,000원', '102170', '～', '131000', ''],
+    ];
+    expect(parseListAmounts(rows)).toEqual([
+      { name: '가장 낮은 조건', area: null, deposit: 1_000_000, rent: 102_170, households: null },
+      { name: '가장 높은 조건', area: null, deposit: 2_000_000, rent: 181_890, households: null },
+    ]);
+    expect(parseListAmounts([['연번', '주소']])).toEqual([]);
   });
 
   it('단위 표시가 없거나 상식 밖 숫자면 아무것도 없다', () => {

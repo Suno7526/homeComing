@@ -128,3 +128,29 @@ export async function xlsxCells(bytes: Uint8Array): Promise<string[]> {
   }
   return cells;
 }
+
+/** xlsx → 시트의 줄마다 칸 값(글자·숫자 모두 글자로). 빈 칸은 '' */
+export async function xlsxRows(bytes: Uint8Array): Promise<string[][]> {
+  const files = await unzip(bytes, (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const dec = new TextDecoder();
+  const textOf = (xml: string) => [...xml.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((m) => xmlText(m[1] ?? '')).join('');
+  const shared = (dec.decode(files.get('xl/sharedStrings.xml') ?? new Uint8Array()).match(/<si>[\s\S]*?<\/si>/g) ?? []).map(textOf);
+  const rows: string[][] = [];
+  for (const [name, data] of files) {
+    if (name.endsWith('sharedStrings.xml')) continue;
+    for (const row of dec.decode(data).match(/<row[ >][\s\S]*?<\/row>/g) ?? []) {
+      const cells: string[] = [];
+      for (const c of row.matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const col = /r="([A-Z]+)\d+"/.exec(c[1] ?? '')?.[1];
+        if (!col) continue;
+        const at = [...col].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+        if (at > 200) continue;
+        const v = /<v>([^<]*)<\/v>/.exec(c[2] ?? '')?.[1];
+        while (cells.length < at) cells.push('');
+        cells[at] = /t="s"/.test(c[1] ?? '') ? (shared[Number(v)] ?? '') : /<is>/.test(c[2] ?? '') ? textOf(c[2] ?? '') : xmlText(v ?? '');
+      }
+      rows.push(cells);
+    }
+  }
+  return rows;
+}

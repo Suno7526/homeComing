@@ -137,7 +137,9 @@ function looseSubscription(text: string): Omit<RoundPayload, 'sort_order'> | nul
  * 본문 항목. 글마다 표시가 달라 두 겹으로 읽는다:
  * 큰 항목("■ 접수기간 : ○ 1순위 : … ○ 2순위 : …"처럼 값 안에 ○ 줄이 있는 꼴)을 먼저, 그다음 ○ 줄 하나하나("□ 공급일정 ○ 인터넷 청약신청 : …").
  */
-function shFields(text: string): Array<{ label: string; value: string }> {
+function shFields(raw: string): Array<{ label: string; value: string }> {
+  // "■ 청약신청 일정 (인터넷 및 방문) ○ [1순위] 2027. 1. 14. …"처럼 쌍점 없이 바로 ○ 줄이 오는 제목
+  const text = raw.replace(/■\s*((?:인터넷\s*)?(?:청약|신청|접수)[^■○:：]{0,20}(?:일정|기간)[^■○:：]{0,20}?)\s*○/g, '■ $1 : ○');
   const big = bulletFields(text.replace(/□/g, '■'));
   const small = bulletFields(text.replace(/[□○◦]/g, '■'));
   return [...big, ...small.filter((s) => !big.some((b) => b.label === s.label && b.value === s.value))];

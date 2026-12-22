@@ -14,7 +14,7 @@ import {
 } from './applyhome-sale.ts';
 import type { ApiClient } from './client.ts';
 import { contentHash } from './hash.ts';
-import { lhCorrections, lhDetailParams, normalizeLh, parseLhBlocks, parseLhList, type LhBlocks, type LhListItem } from './lh.ts';
+import { lhCorrections, lhDetailParams, lhRankText, normalizeLh, parseLhBlocks, parseLhList, type LhBlocks, type LhListItem } from './lh.ts';
 import { mergeNotices } from './merge.ts';
 import { kstEnd, kstStart, parseDate } from './parse.ts';
 import { GH_BOARDS, normalizeGh, parseGhDetail, parseGhList, pickGhForDetail, type GhBoard, type GhDetail, type GhListItem } from './gh.ts';
@@ -23,7 +23,8 @@ import { isShRecruit, normalizeSh, parseShDetail, parseShList, pickShForDetail, 
 import { normalizeSoco, parseSocoList, type SocoItem } from './soco.ts';
 import { normalizeElyes, parseElyesList, type ElyesItem } from './elyes.ts';
 import { LOCORP_BOARDS, LOCORP_IDS, locorpKey, normalizeLocorpAll, parseLocorpDetail, parseLocorpPeriod, parseLocorpHtml, parseLocorpJson, pickLocorpForDetail, type LocorpDetail, type LocorpItem } from './locorp.ts';
-import { parsePdfAmounts, type PdfAmountRow } from './pdf-amounts.ts';
+import { parseListAmounts, parsePdfAmounts, type PdfAmountRow } from './pdf-amounts.ts';
+import { supplyFromNoticeText } from './pdf-supply.ts';
 import { areasFromListCells, areasFromNoticeText } from './pdf-areas.ts';
 import { winnerFromNoticeText } from './pdf-schedule.ts';
 import { ok, type IngestError, type Logger, type NoticeCategory, type NoticePayload, type Result, type UpsertStatus } from './types.ts';
@@ -89,6 +90,8 @@ export interface FileAreasWrite {
 
 export interface AmountPdfCandidate extends PdfCandidate {
   source: NoticePayload['source'];
+  /** 주택목록 엑셀. 공고문에 금액이 없으면("첨부 주택목록 참조") 여기서 읽는다 */
+  list_url?: string | null;
 }
 
 export interface PdfAmountsWrite {
@@ -97,6 +100,8 @@ export interface PdfAmountsWrite {
   file_url: string;
   ok: boolean;
   rows?: PdfAmountRow[];
+  /** 공고문에서 읽은 모집 세대수 */
+  supply_count?: number | null;
 }
 
 export interface EligibilityWrite {
@@ -124,6 +129,8 @@ export interface IngestOptions {
   detailBudget?: number;
   myhomeMonthsBack?: number;
   lhDaysBack?: number;
+  /** 청약홈 공공분양 모집공고일 기준. 기본 90일 */
+  saleDaysBack?: number;
   pageSize?: number;
   maxPages?: number;
   /** 상세 호출 동시 실행 수 */
@@ -220,6 +227,8 @@ export function myhomeWindow(now: Date, monthsBack: number): { yearMtBegin: stri
   return { yearMtBegin: `${start.getUTCFullYear()}${pad(start.getUTCMonth() + 1)}`, yearMtEnd: `${y}${pad(m)}` };
 }
 
+const LH_DAYS_BACK = 400;
+
 export function lhWindow(now: Date, daysBack: number): { PAN_NT_ST_DT: string; CLSG_DT: string } {
   const fmt = (t: number) => {
     const { y, m, d } = kst(new Date(t));
@@ -306,7 +315,9 @@ export async function runIngest(
 
   // 2. LH 목록
   const lhItems = new Map<string, LhListItem>();
-  const lw = lhWindow(opts.now, opts.lhDaysBack ?? 90);
+  // 게시한 지 90일이 넘어도 접수 중인 공고(선착순·상시)의 마감을 놓치지 않게 넉넉히 본다.
+  // 2026-12-22 확인: LH API는 끝난 공고를 두 달쯤만 돌려줘 90일과 400일의 건수가 같다 (호출이 늘지 않는다)
+  const lw = lhWindow(opts.now, opts.lhDaysBack ?? LH_DAYS_BACK);
   let lhListFailed = false;
   for (const type of opts.lhTypes ?? ['05', '06', '13', '39']) {
     sourcesTried += 1;
@@ -392,7 +403,7 @@ export async function runIngest(
 
   // 4b. 청약홈 공공분양·공공 무순위·임의공급 (LH API와 같은 기간). LH 단독 사업은 LH 공고와 겹치면 뺀다
   if (opts.applyhome !== false && opts.applyhomeSale !== false) {
-    const since = new Date(opts.now.getTime() - (opts.lhDaysBack ?? 90) * DAY + 9 * 3_600_000).toISOString().slice(0, 10);
+    const since = new Date(opts.now.getTime() - (opts.saleDaysBack ?? 90) * DAY + 9 * 3_600_000).toISOString().slice(0, 10);
     const sale: NoticePayload[] = [];
     for (const op of ['applyhome_apt', 'applyhome_remndr', 'applyhome_opt'] as const satisfies readonly ApplyhomeSaleOp[]) {
       sourcesTried += 1;
@@ -640,7 +651,15 @@ export async function runIngest(
   stats.notices = notices.length;
   const save = async (input: NoticePayload) => {
     // 자격 조건도 해시에 넣어 기준이 바뀌면 다시 저장한다. upsert RPC에는 보내지 않는다
-    const eligibility = input.eligibility ?? extractEligibility({ title: input.title, houseType: input.house_type });
+    const eligibility =
+      input.eligibility ??
+      extractEligibility({
+        title: input.title,
+        houseType: input.house_type,
+        supplyType: input.supply_type,
+        areas: input.house_types.map((h) => h.exclusive_area),
+        ...(input.source === 'lh' ? { ranks: lhRankText(input.raw), sourceRef: 'LH 공고 상세' } : {}),
+      });
     const { eligibility: _drop, ...notice } = input;
     const res = await store.upsert({ ...notice, content_hash: await contentHash({ ...notice, eligibility }) });
     if (res.ok) {
@@ -815,9 +834,14 @@ export async function runLocorpPdf(board: ApiClient, store: IngestStore, log: Lo
 /**
  * 금액이 없는 청년안심주택·GH·지방공사 공고의 공고문 PDF → 공급 금액표 (pdf-amounts.ts). ingest-pdf가 지방공사 다음에 부른다.
  * 받기 전에 실패로 먼저 적어 두고(7일 동안 다시 받지 않음), PDF와 글자는 저장하지 않는다(보증금·월세 숫자만).
- * stats.read: 금액을 찾은 공고 수
+ * 같은 글자에서 모집 세대수도 읽는다 (pdf-supply.ts). stats.read: 금액을 찾은 공고 수
  */
-export async function runAmountPdf(board: ApiClient, store: IngestStore, log: Logger, opts: PdfOptions): Promise<PdfStats> {
+export async function runAmountPdf(
+  board: ApiClient,
+  store: IngestStore,
+  log: Logger,
+  opts: PdfOptions & { xlsxRows?: (bytes: Uint8Array) => Promise<string[][]> },
+): Promise<PdfStats> {
   const stats: PdfStats = { candidates: 0, read: 0, failed: 0, errors: [] };
   const fail = (e: IngestError) => {
     if (stats.errors.length < MAX_ERRORS) stats.errors.push(e);
@@ -855,9 +879,21 @@ export async function runAmountPdf(board: ApiClient, store: IngestStore, log: Lo
       stats.failed += 1;
       continue;
     }
-    const rows = parsePdfAmounts(text);
+    let rows = parsePdfAmounts(text);
+    if (rows.length === 0 && c.list_url && opts.xlsxRows) {
+      const list = await board.getBytes(c.list_url);
+      if (!list.ok) fail({ ...list.error, message: `amount-list ${c.source_notice_id}: ${list.error.message}` });
+      else {
+        try {
+          rows = parseListAmounts(await opts.xlsxRows(list.value));
+        } catch (e) {
+          log({ level: 'warn', event: 'amount_list_parse_failed', notice: c.source_notice_id, message: e instanceof Error ? e.message : String(e) });
+        }
+      }
+    }
+    const supply = supplyFromNoticeText(text);
     // 읽기는 끝났다(ok). 금액표가 이미지라 못 찾았어도 같은 파일을 다시 받지 않는다 (정정 공고는 새 공고로 들어온다)
-    const r = await store.setPdfAmounts({ ...key, ok: true, rows });
+    const r = await store.setPdfAmounts({ ...key, ok: true, rows, supply_count: supply });
     if (!r.ok) {
       stats.failed += 1;
       fail({ ...r.error, message: `amount-pdf ${c.source_notice_id}: ${r.error.message}` });

@@ -463,3 +463,15 @@ export function normalizeLh(item: LhListItem, detail: LhBlocks | null, supply: L
     files: detail ? toFiles(detail) : [],
   };
 }
+
+/** 상세 응답의 순위별 신청자격 글 (매입·전세임대 공고에 있다). normalize가 raw.lh.detail에 넣어 둔 것을 읽는다 */
+export function lhRankText(raw: unknown): string | null {
+  const detail = (raw as { lh?: { detail?: { dsEtcList?: unknown } | null } } | null)?.lh?.detail;
+  const list = detail?.dsEtcList;
+  if (!Array.isArray(list)) return null;
+  const text = list
+    .map((x: { ETC_CTS?: unknown }) => (typeof x?.ETC_CTS === 'string' ? x.ETC_CTS : ''))
+    .filter(Boolean)
+    .join('\n');
+  return text.trim() ? text : null;
+}
