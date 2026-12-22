@@ -24,8 +24,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/app.json": {
-    "mtime": 1797947335.3737361,
-    "seen": 1797947406.1217794,
+    "mtime": 1797947410.2654526,
+    "seen": 1797947611.7141209,
     "ast_hash": "e1dfb9dd74a721da727d6a7fff22850b",
     "semantic_hash": ""
   },
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "docs/ingest.md": {
-    "mtime": 1797946325.7342029,
-    "seen": 1797947406.1445992,
-    "ast_hash": "1bd5b556300922d5ef74dda664374e44",
+    "mtime": 1797947599.2595668,
+    "seen": 1797947611.796978,
+    "ast_hash": "9ee7a8253940d35a9f960995417b1f8c",
     "semantic_hash": ""
   },
   "docs/plan.md": {
@@ -924,9 +924,9 @@
     "semantic_hash": ""
   },
   ".claude/launch.json": {
-    "mtime": 1797830524.4563808,
-    "seen": 1797844068.7020016,
-    "ast_hash": "c7816a7582e2a5da9ad941a0372c9d2f",
+    "mtime": 1797947442.2065969,
+    "seen": 1797947611.7088614,
+    "ast_hash": "e2195254f1f17150ae62004c043014e8",
     "semantic_hash": ""
   },
   "apps/mobile/eslint.config.js": {
@@ -1266,8 +1266,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/push.ts": {
-    "mtime": 1797947335.3765244,
-    "seen": 1797947406.1255558,
+    "mtime": 1797947410.2664564,
+    "seen": 1797947611.7279205,
     "ast_hash": "c89740c433e5162338a3b009d1002b77",
     "semantic_hash": ""
   },
@@ -1338,9 +1338,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/collections.ts": {
-    "mtime": 1797945757.2579849,
-    "seen": 1797946321.8905747,
-    "ast_hash": "e4164c03e9e4a2717ee6f89440953cf4",
+    "mtime": 1797947519.546637,
+    "seen": 1797947611.7262535,
+    "ast_hash": "6475e90d0c1df29b2e1379276bbddecc",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/header-button.tsx": {
@@ -1374,15 +1374,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/map-canvas.tsx": {
-    "mtime": 1797947335.3758056,
-    "seen": 1797947406.1270366,
+    "mtime": 1797947410.2684574,
+    "seen": 1797947611.733357,
     "ast_hash": "5ac4c9c6a86592906d8f36085c75acd8",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/map-canvas.web.tsx": {
-    "mtime": 1797947335.3749769,
-    "seen": 1797947406.1270378,
-    "ast_hash": "3c9521ce6a00fdfb3be412362e62e54d",
+    "mtime": 1797947410.2684574,
+    "seen": 1797947611.7333603,
+    "ast_hash": "971fcf71c6bc52f5286e5f6f58273e8d",
     "semantic_hash": ""
   },
   "packages/shared/src/cluster.test.ts": {
@@ -1908,9 +1908,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/map-placeholder.tsx": {
-    "mtime": 1797947335.3743577,
-    "seen": 1797947406.127039,
-    "ast_hash": "a76dab29c4d0591666356aa62dd563ca",
+    "mtime": 1797947410.2694578,
+    "seen": 1797947611.7333632,
+    "ast_hash": "36a8138df651d5dd885272e12f1b10a1",
     "semantic_hash": ""
   },
   "package-lock.json": {

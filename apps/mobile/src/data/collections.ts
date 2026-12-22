@@ -97,7 +97,7 @@ export async function toggleBookmark(noticeId: string): Promise<boolean> {
   try {
     const userId = await ensureSession();
     const { error } = on
-      ? await supabase.from('bookmarks').upsert({ user_id: userId, notice_id: noticeId }, { onConflict: 'user_id,notice_id' })
+      ? await supabase.from('bookmarks').upsert({ user_id: userId, notice_id: noticeId }, { onConflict: 'user_id,notice_id', ignoreDuplicates: true })
       : await supabase.from('bookmarks').delete().eq('notice_id', noticeId);
     if (error) throw new Error(error.message);
     void logEvent(noticeId, on ? 'bookmark' : 'unbookmark');

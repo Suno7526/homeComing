@@ -93,6 +93,10 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 
 **운영 키 형식 (2026-12-22)**: 새 프로젝트의 함수는 `SUPABASE_SERVICE_ROLE_KEY`로 새 형식 키(`sb_secret_…`)를 받는다. Vault에 옛 형식 키(JWT)를 넣으면 401이 난다. `prod-secrets.mjs`가 함수의 키 지문과 맞는 키만 넣는다. 새 형식 키는 JWT가 아니라서 `verify_jwt`가 켜진 함수(`ingest-pdf`)는 자동 수집이 부르지 못한다.
 
+**표 권한**: 새 프로젝트는 public 표 권한을 자동으로 주지 않는다. 새 표·뷰를 만들면 앱에 필요한 권한을 마이그레이션에 직접 적는다(서버 역할은 기본으로 받는다). 앱이 upsert하는 표는 UPDATE도 필요하다. `019_grants.test.sql`이 빠진 권한을 잡는다.
+
+**앱 연결**: `apps/mobile/.env.local`이 운영을 가리킨다(로컬용은 `.env.local.bak`). 설치용 APK는 EAS 환경 `preview`의 값을 쓴다: `npx eas-cli build -p android --profile preview`. 구글 지도 키와 FCM을 넣으면 `app.json`의 `extra.androidMaps`·`androidPush`를 켠다.
+
 ## 주택형 표 칸 이름 (2026-12-20)
 
 - GH 상세 주택형 표는 공고마다 칸이 다르다("예비입주자 세대수" 칸이 끼는 공고가 있음). 칸 위치가 아니라 `<th>` 머리 이름(전용면적·금회공급·보증금·월임대료)으로 찾는다.
