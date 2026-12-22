@@ -19,7 +19,10 @@ export const PUSH_UNAVAILABLE: string | null = !PUSH_SUPPORTED
   ? '알림은 iPhone·Android 앱에서 받을 수 있어요'
   : Platform.OS === 'android' && Constants.executionEnvironment === 'storeClient'
     ? '지금 쓰는 Expo Go에서는 알림을 받을 수 없어요. 집알림 설치용 앱에서 켤 수 있어요'
-    : null;
+    : // Firebase(FCM) 설정 전의 설치용 앱은 기기 토큰을 받지 못한다 (app.json extra.androidPush)
+      Platform.OS === 'android' && Constants.expoConfig?.extra?.androidPush !== true
+      ? '알림은 준비하고 있어요. 다음 버전에서 켤 수 있어요'
+      : null;
 /** 서버 발송 함수와 같은 이름 (supabase/functions/_shared/push/send.ts ANDROID_CHANNEL) */
 const ANDROID_CHANNEL = 'notices';
 

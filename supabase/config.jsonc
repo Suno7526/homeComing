@@ -470,6 +470,10 @@
     "ingest": {
       "verify_jwt": false
     },
+    // 공고문 PDF 읽기. 새 형식 서버 키(sb_secret_…)는 JWT가 아니라 verify_jwt를 통과하지 못한다
+    "ingest-pdf": {
+      "verify_jwt": false
+    },
     // 예약 푸시 발송 (M7). pg_cron이 service_role 키로 5분마다 부른다
     "send-due-pushes": {
       "verify_jwt": false

@@ -101,7 +101,7 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000c1","r
 -- 15
 select throws_ok($$select public.ingest_upsert_notice('{}'::jsonb)$$, '42501', null, '앱 사용자는 저장 함수를 부를 수 없다');
 -- 16
-select is((select count(*)::int from public.ingest_runs), 0, '수집 기록은 앱에서 보이지 않는다');
+select throws_ok($$select count(*) from public.ingest_runs$$, '42501', null, '수집 기록은 앱에서 보이지 않는다');
 
 reset role;
 select * from finish();

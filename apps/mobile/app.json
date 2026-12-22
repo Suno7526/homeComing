@@ -49,6 +49,8 @@
       "reactCompiler": true
     },
     "extra": {
+      "androidMaps": false,
+      "androidPush": false,
       "eas": {
         "projectId": "bb730867-ff44-4fa5-929e-4effa4839213"
       }

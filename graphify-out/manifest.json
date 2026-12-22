@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/app.json": {
-    "mtime": 1797945757.2474763,
-    "seen": 1797946321.8877382,
-    "ast_hash": "0acbf9ef21bf79342a663e186443b9d6",
+    "mtime": 1797947335.3737361,
+    "seen": 1797947406.1217794,
+    "ast_hash": "e1dfb9dd74a721da727d6a7fff22850b",
     "semantic_hash": ""
   },
   "apps/mobile/assets/expo.icon/icon.json": {
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "docs/ingest.md": {
-    "mtime": 1797946313.6434948,
-    "seen": 1797946321.910211,
-    "ast_hash": "2aeeec25cfbb581df4f029cf795e779d",
+    "mtime": 1797946325.7342029,
+    "seen": 1797947406.1445992,
+    "ast_hash": "1bd5b556300922d5ef74dda664374e44",
     "semantic_hash": ""
   },
   "docs/plan.md": {
@@ -1266,9 +1266,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/push.ts": {
-    "mtime": 1797945757.2620182,
-    "seen": 1797946321.8908236,
-    "ast_hash": "0adc65b72f8fc8e929f15e7207b6ced2",
+    "mtime": 1797947335.3765244,
+    "seen": 1797947406.1255558,
+    "ast_hash": "c89740c433e5162338a3b009d1002b77",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/alert-card.tsx": {
@@ -1374,15 +1374,15 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/map-canvas.tsx": {
-    "mtime": 1797944947.288544,
-    "seen": 1797945745.0588129,
-    "ast_hash": "b089d858c752b2ec1a902ab0239efb73",
+    "mtime": 1797947335.3758056,
+    "seen": 1797947406.1270366,
+    "ast_hash": "5ac4c9c6a86592906d8f36085c75acd8",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/map-canvas.web.tsx": {
-    "mtime": 1797748592.9430568,
-    "seen": 1797748912.5423608,
-    "ast_hash": "65e330413930ec60be352dfbc9c50338",
+    "mtime": 1797947335.3749769,
+    "seen": 1797947406.1270378,
+    "ast_hash": "3c9521ce6a00fdfb3be412362e62e54d",
     "semantic_hash": ""
   },
   "packages/shared/src/cluster.test.ts": {
@@ -1902,9 +1902,15 @@
     "semantic_hash": ""
   },
   "scripts/prod-secrets.mjs": {
-    "mtime": 1797946284.2001438,
-    "seen": 1797946321.9013712,
+    "mtime": 1797946325.7527382,
+    "seen": 1797947406.1363711,
     "ast_hash": "597169468f91ec0186583d991a7af9a4",
+    "semantic_hash": ""
+  },
+  "apps/mobile/src/ui/map-placeholder.tsx": {
+    "mtime": 1797947335.3743577,
+    "seen": 1797947406.127039,
+    "ast_hash": "a76dab29c4d0591666356aa62dd563ca",
     "semantic_hash": ""
   },
   "package-lock.json": {

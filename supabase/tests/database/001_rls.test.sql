@@ -49,7 +49,7 @@ select throws_ok(
   '42501', null, 'anon은 공고를 쓸 수 없다'
 );
 -- 5
-select is((select count(*)::int from public.user_profiles), 0, 'anon은 프로필을 볼 수 없다');
+select throws_ok($$select count(*) from public.user_profiles$$, '42501', null, 'anon은 프로필을 볼 수 없다');
 -- 6
 select throws_ok($$select public.delete_my_data()$$, '42501', null, 'anon은 delete_my_data를 실행할 수 없다');
 
@@ -71,7 +71,7 @@ select throws_ok(
 -- B 행 수정 시도는 영향 0행 (RLS가 걸러냄) → 15번에서 확인
 update public.user_profiles set birth_year = 2000 where user_id = '00000000-0000-0000-0000-00000000000b';
 -- 9
-select is((select count(*)::int from public.notice_schedule_changes), 0, '서버 전용 테이블은 보이지 않는다');
+select throws_ok($$select count(*) from public.notice_schedule_changes$$, '42501', null, '서버 전용 테이블은 보이지 않는다');
 -- 10
 select throws_ok(
   $$insert into public.scheduled_pushes (user_id, notice_id, kind, send_at)

@@ -2,10 +2,12 @@
 // 마커 누름 피드백은 지도가 스스로 한다. 확대 이동은 지도 자체 애니메이션(animateToRegion)만 쓰고, 동작 줄이기면 바로 이동한다.
 // 웹은 map-canvas.web.tsx (react-native-maps가 웹을 지원하지 않는다).
 import { radius, size, type MapRegion } from '@homecoming/shared';
+import Constants from 'expo-constants';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 
+import { MapPlaceholder } from './map-placeholder';
 import { AppText } from './text';
 import { useTokens } from './tokens';
 
@@ -33,6 +35,12 @@ export interface MapCanvasProps {
   onPressMap?(): void;
 }
 
+/**
+ * 설치용 안드로이드 앱은 구글 지도 키가 없으면 지도를 여는 순간 꺼진다 → 키를 넣기 전(app.json extra.androidMaps)에는 안내로 대신한다.
+ * Expo Go는 자기 키가 있어 그대로 보인다.
+ */
+const MAP_READY = Platform.OS !== 'android' || Constants.executionEnvironment === 'storeClient' || Constants.expoConfig?.extra?.androidMaps === true;
+
 export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas(
   { initialRegion, markers, onRegionChange, onPressMarker, onPressMap },
   ref,
@@ -43,6 +51,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
     moveTo: (region) => map.current?.animateToRegion(region, reduceMotion ? 0 : 350),
   }));
 
+  if (!MAP_READY) return <MapPlaceholder title="지도는 준비하고 있어요" count={markers.length} />;
   return (
     <MapView
       ref={map}
