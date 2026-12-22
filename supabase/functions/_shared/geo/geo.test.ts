@@ -1,4 +1,4 @@
-import { geocodeQuery } from './address.ts';
+import { addressTarget, geocodeQuery, withoutRenamedGu } from './address.ts';
 import { createJusoGeocoder } from './juso.ts';
 import { runGeocode, type GeoPointRow } from './run.ts';
 import { inKorea, utmkToWgs84, wgs84ToUtmk } from './utmk.ts';
@@ -50,18 +50,28 @@ describe('geocodeQuery', () => {
     ['경기도 고양시 덕양구 호수로16번길 7,대곡역두산위브 202동', '경기도 고양시 덕양구 호수로16번길 7'],
     ['전남광주통합특별시 영암군 삼호읍 삼호중앙로 222(영암용앙2휴먼시아, 201동)', '전남광주통합특별시 영암군 삼호읍 삼호중앙로 222'],
     ['경기도 오산시 가수동 453번지 (오산 세교2지구 M1블록)', '경기도 오산시 가수동 453'],
-    ['전북특별자치도 익산시 목천로 30-14(목천동,한스빌아파트) 30-14 (한스빌아파트)', '전북특별자치도 익산시 목천로 30-14 30-14'],
+    ['전북특별자치도 익산시 목천로 30-14(목천동,한스빌아파트) 30-14 (한스빌아파트)', '전북특별자치도 익산시 목천로 30-14'],
     ['경상남도 창원시 성산구 안민동 614-2번지[창원안민 공공지원 민간임대주택 공급촉진지구]', '경상남도 창원시 성산구 안민동 614-2'],
     ['인천광역시 부평구 원적로287번길 25(산곡동)', '인천광역시 부평구 원적로287번길 25'],
+    ['경기도 수원시 영통구 원천동 633번지 일원', '경기도 수원시 영통구 원천동 633'],
+    ['서울특별시 성동구 마장동 836일원', '서울특별시 성동구 마장동 836'],
+    ['서울특별시 은평구 진관동 149-4 일원(은평뉴타운 3-14BL)', '서울특별시 은평구 진관동 149-4'],
+    ['서울특별시 성북구 석관동 173-1 외 1필지', '서울특별시 성북구 석관동 173-1'],
+    ['서울특별시 중구 광희동1가 166외 7필지', '서울특별시 중구 광희동1가 166'],
+    ['서울특별시 중구 인현동 2가 151-1번지 일원', '서울특별시 중구 인현동2가 151-1'],
+    ['경기도 수원장안구 천천동81-1번지일원(이목지구D1블록)', '경기도 수원장안구 천천동 81-1'],
+    ['경기도 시흥시 장현천로155(시흥장현 공공주택지구 B-10블록)', '경기도 시흥시 장현천로 155'],
+    ['서울특별시 강서구 강서로 56길 44', '서울특별시 강서구 강서로56길 44'],
+    ['전라남도 여수시 학용동 산 73-3번지 외 4필지', '전라남도 여수시 학용동 산73-3'],
   ])('%s', (input, expected) => {
     expect(geocodeQuery(input)).toBe(expected);
   });
 
   it.each([
-    '경기도 수원시 영통구 원천동 633번지 일원',
-    '서울특별시 성동구 마장동 836일원',
-    '서울특별시 은평구 진관동 149-4 일원(은평뉴타운 3-14BL)',
-    '서울특별시 성북구 석관동 173-1 외 1필지',
+    '경기도 화성시 동탄2택지개발지구 A58BL',
+    '충청북도 청주시 흥덕구 오송역세권지구 A블럭 1로트',
+    '세종특별자치시 행정중심복합도시 1-1생활권 B10, B11 BL',
+    '경기도 고양시 일산동구 장항동 일원 고양장항지구 내 A-2블록',
     '경기도 안산시 단원구 신길동 안산신길2 B-1',
     '서울특별시 강남구',
     '',
@@ -72,6 +82,18 @@ describe('geocodeQuery', () => {
 
   it('검색 API가 막는 문자는 뺀다', () => {
     expect(geocodeQuery('서울특별시 중랑구 망우로 <266>')).toBe('서울특별시 중랑구 망우로 266');
+  });
+});
+
+describe('addressTarget', () => {
+  it('도로명과 지번을 가른다', () => {
+    expect(addressTarget('서울특별시 중구 세종대로 110')).toEqual({ name: '세종대로', isRoad: true, mountain: false, main: 110, sub: 0 });
+    expect(addressTarget('전라남도 여수시 학용동 산73-3')).toEqual({ name: '학용동', isRoad: false, mountain: true, main: 73, sub: 3 });
+  });
+  it('인천 개편 전 구 이름만 뺀다', () => {
+    expect(withoutRenamedGu('인천광역시 서구 매밭로 130')).toBe('인천광역시 매밭로 130');
+    expect(withoutRenamedGu('인천광역시 부평구 산곡동 52-11')).toBeNull();
+    expect(withoutRenamedGu('서울특별시 중구 세종대로 110')).toBeNull();
   });
 });
 
@@ -93,7 +115,7 @@ describe('createJusoGeocoder', () => {
 
   it('검색 → 좌표 두 번 불러 위경도를 돌려준다', async () => {
     const { fn, calls } = jsonFetch([
-      { results: { common: common(), juso: [{ admCd: '1114010300', rnMgtSn: '111402005001', udrtYn: '0', buldMnnm: 110, buldSlno: 0 }] } },
+      { results: { common: common(), juso: [{ admCd: '1114010300', rnMgtSn: '111402005001', udrtYn: '0', rn: '세종대로', buldMnnm: 110, buldSlno: 0 }] } },
       { results: { common: common(), juso: [{ entX: String(seoul.x), entY: String(seoul.y) }] } },
     ]);
     const g = createJusoGeocoder({ searchKey: 'S', coordKey: 'C', fetch: fn, minIntervalMs: 0 });
@@ -109,8 +131,29 @@ describe('createJusoGeocoder', () => {
   it('검색 결과가 없으면 not_found, 좌표 API는 부르지 않는다', async () => {
     const { fn, calls } = jsonFetch([{ results: { common: { ...common(), totalCount: '0' }, juso: [] } }]);
     const g = createJusoGeocoder({ searchKey: 'S', coordKey: 'C', fetch: fn, minIntervalMs: 0 });
-    expect(await g.geocode('없는 주소 1')).toEqual(ok({ kind: 'not_found' }));
+    expect(await g.geocode('서울특별시 중구 없는로 1')).toEqual(ok({ kind: 'not_found' }));
     expect(calls).toHaveLength(1);
+  });
+
+  it('번호가 다른 결과는 쓰지 않는다 (신림동 1644 → 1644-4)', async () => {
+    const hit = { admCd: '1', rnMgtSn: '2', udrtYn: '0', rn: '조원로', buldMnnm: '5', buldSlno: '6', emdNm: '신림동', lnbrMnnm: '1644', lnbrSlno: '4', mtYn: '0' };
+    const { fn, calls } = jsonFetch([{ results: { common: common(), juso: [hit] } }]);
+    const g = createJusoGeocoder({ searchKey: 'S', coordKey: 'C', fetch: fn, minIntervalMs: 0 });
+    expect(await g.geocode('서울특별시 관악구 신림동 1644')).toEqual(ok({ kind: 'not_found' }));
+    expect(calls).toHaveLength(1);
+  });
+
+  it('첫 건물에 좌표가 없으면 같은 주소의 다음 건물로, 인천 옛 구 이름은 빼고 다시 묻는다', async () => {
+    const hit = { admCd: '1', rnMgtSn: '2', udrtYn: '0', sggNm: '검단구', rn: '매밭로', buldMnnm: '130', buldSlno: '0' };
+    const { fn, calls } = jsonFetch([
+      { results: { common: common(), juso: [] } },
+      { results: { common: common(), juso: [hit, hit] } },
+      { results: { common: common(), juso: [] } },
+      { results: { common: common(), juso: [{ entX: String(seoul.x), entY: String(seoul.y) }] } },
+    ]);
+    const g = createJusoGeocoder({ searchKey: 'S', coordKey: 'C', fetch: fn, minIntervalMs: 0 });
+    expect(await g.geocode('인천광역시 서구 매밭로 130')).toMatchObject({ ok: true, value: { kind: 'ok' } });
+    expect(calls).toHaveLength(4);
   });
 
   it('API 오류 코드는 err, 로그에 키를 남기지 않는다', async () => {
@@ -124,7 +167,7 @@ describe('createJusoGeocoder', () => {
 
   it('범위 밖 좌표는 not_found', async () => {
     const { fn } = jsonFetch([
-      { results: { common: common(), juso: [{ admCd: '1', rnMgtSn: '2', udrtYn: '0', buldMnnm: '1' }] } },
+      { results: { common: common(), juso: [{ admCd: '1', rnMgtSn: '2', udrtYn: '0', rn: '세종대로', buldMnnm: '110' }] } },
       { results: { common: common(), juso: [{ entX: '1', entY: '1' }] } },
     ]);
     const g = createJusoGeocoder({ searchKey: 'S', coordKey: 'C', fetch: fn, minIntervalMs: 0 });
@@ -147,7 +190,7 @@ describe('runGeocode', () => {
     const asked: string[] = [];
     const stats = await runGeocode(
       {
-        pending: async () => ok(['서울특별시 중랑구 망우로 266', '서울특별시 중랑구 망우로 266 (상봉동)', '서울특별시 강서구 공항동 50-5번지 일원', '부산광역시 부산진구 부전동 390-1']),
+        pending: async () => ok(['서울특별시 중랑구 망우로 266', '서울특별시 중랑구 망우로 266 (상봉동)', '경기도 화성시 동탄2택지개발지구 A58BL', '부산광역시 부산진구 부전동 390-1']),
         save: async (rows) => {
           saved.push(...rows);
           return ok(rows.length);
