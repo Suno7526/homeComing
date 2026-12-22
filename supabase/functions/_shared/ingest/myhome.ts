@@ -54,6 +54,12 @@ export function parseMyhomeResponse(json: unknown): Result<{ items: MyhomeItem[]
   return ok({ items: list as MyhomeItem[], totalCount: Number(body.totalCount ?? list.length) || 0 });
 }
 
+/** 마이홈은 금액을 모를 때(매입임대, 장기전세의 월세 등) 0을 준다. "0원"으로 보이지 않게 빈 값으로 둔다 */
+function knownAmount(v: unknown): number | null {
+  const { value } = parseAmount(v);
+  return value === 0 ? null : value;
+}
+
 function toUnit(item: MyhomeItem, category: NoticeCategory): UnitPayload {
   const sale = [item.enty, item.prtpay, item.surlus].map((v) => parseAmount(v).value);
   return {
@@ -68,10 +74,10 @@ function toUnit(item: MyhomeItem, category: NoticeCategory): UnitPayload {
     supply_count: parseNumber(item.sumSuplyCo),
     supply_unit: '세대',
     move_in_expected: null,
-    min_deposit: category === 'rent' ? parseAmount(item.rentGtn).value : null,
-    min_monthly_rent: category === 'rent' ? parseAmount(item.mtRntchrg).value : null,
+    min_deposit: category === 'rent' ? knownAmount(item.rentGtn) : null,
+    min_monthly_rent: category === 'rent' ? knownAmount(item.mtRntchrg) : null,
     // 최소 계약금+중도금+잔금. 주택형별 최소값의 합이라 실제 최저 분양가와 조금 다를 수 있다
-    min_sale_price: category === 'sale' && sale.every((v) => v !== null) ? sumOf(sale) : null,
+    min_sale_price: category === 'sale' && sale.every((v) => v !== null) ? sumOf(sale) || null : null,
   };
 }
 

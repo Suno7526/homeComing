@@ -1,7 +1,27 @@
 // 공고 상세 (M5b·M6·M7·M8): 헤더 하트(관심) · D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 당첨 가능성 → 첨부·문의 → 원문 보기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
 import { CHANCE_LABEL, estimateChance, evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER, userKinds, type ChanceLevel, type ChanceResult } from '@homecoming/reco';
-import { ddayInfo, formatWon, groupNotice, layout, offsetSummary, radius, roundLabel, roundNote, spacing, type NoticeGroup, type TimelineInput } from '@homecoming/shared';
+import {
+  amountRange,
+  ddayInfo,
+  EXTRA_FILE_GROUPS,
+  FILE_GROUP_LABEL,
+  fileLabel,
+  formatWon,
+  groupNotice,
+  layout,
+  offsetSummary,
+  priceView,
+  radius,
+  roundLabel,
+  roundNote,
+  spacing,
+  splitFiles,
+  toPyeong,
+  type NoticeGroup,
+  type OverallAmount,
+  type TimelineInput,
+} from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -11,7 +31,7 @@ import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from 
 
 import { logEvent } from '@/data/behavior';
 import { COMPARE_MAX, dismissNotice, recordView, toggleBookmark, toggleCompare, undoDismiss, useCollections } from '@/data/collections';
-import { toCard, useNoticeDetail, type FileRow, type HouseTypeRow, type NoticeDetail, type PdfAmountRow, type RoundRow } from '@/data/notices';
+import { toCard, useNoticeDetail, type FileRow, type HouseTypeRow, type NoticeDetail, type PdfAmountRow, type RoundRow, type UnitRow } from '@/data/notices';
 import { useProfile } from '@/data/profile';
 import { effectiveOffsets, enableAlerts, getPermission, PUSH_SUPPORTED, usePush } from '@/data/push';
 import { toRecoProfile } from '@/data/recommend';
@@ -30,7 +50,6 @@ import {
   phaseColor,
   textStyle,
   useTokens,
-  type Price,
 } from '@/ui';
 
 function open(url: string) {
@@ -47,39 +66,26 @@ function typeLabel(h: HouseTypeRow, i: number): string {
   return areaLabel(h) ?? `주택형 ${i + 1}`;
 }
 
-/** 주택형 여러 개의 금액 범위 (여러 단지 공고에서 단지를 골랐을 때) */
-function rangeOf(types: readonly HouseTypeRow[]): Price[] {
-  const span = (label: string, vals: (number | null)[]): Price | null => {
-    const v = vals.filter((x): x is number => x !== null);
-    return v.length ? { label, min: Math.min(...v), max: Math.max(...v) } : null;
-  };
-  return [
-    span('보증금', types.map((t) => t.deposit)),
-    span('월세', types.map((t) => t.monthly_rent)),
-    span('분양가', types.map((t) => t.sale_price)),
-  ].filter((p): p is Price => p !== null);
-}
-
-function prices(d: NoticeDetail, type: HouseTypeRow | null, group: Group | null): Price[] {
-  if (type) {
-    const list: (Price | null)[] = [
-      type.deposit !== null ? { label: '보증금', min: type.deposit, max: null } : null,
-      type.monthly_rent !== null ? { label: '월세', min: type.monthly_rent, max: null } : null,
-      type.sale_price !== null ? { label: '분양가', min: type.sale_price, max: null } : null,
-    ];
-    return list.filter((p): p is Price => p !== null);
+/** 공고 또는 고른 단지의 전체 금액. 범위를 모르면 최저 금액만 (max: null) */
+function overallOf(d: NoticeDetail, group: Group | null): OverallAmount {
+  if (group) {
+    const min = (v: number | null) => (v === null ? null : { min: v, max: null });
+    const { houseTypes: t, unit } = group;
+    return {
+      deposit: amountRange(t.map((h) => h.deposit)) ?? min(unit.min_deposit),
+      rent: amountRange(t.map((h) => h.monthly_rent)) ?? min(unit.min_monthly_rent),
+      sale: amountRange(t.map((h) => h.sale_price)) ?? min(unit.min_sale_price),
+    };
   }
-  if (group) return rangeOf(group.houseTypes);
   const c = d.card;
-  const list: (Price | null)[] = [
-    c.deposit_min !== null ? { label: '보증금', min: c.deposit_min, max: c.deposit_max } : null,
-    c.rent_min !== null ? { label: '월세', min: c.rent_min, max: c.rent_max } : null,
-    c.category === 'sale' && c.sale_min !== null ? { label: '분양가', min: c.sale_min, max: c.sale_max } : null,
-  ];
-  return list.filter((p): p is Price => p !== null);
+  return {
+    deposit: c.deposit_min === null ? null : { min: c.deposit_min, max: c.deposit_max },
+    rent: c.rent_min === null ? null : { min: c.rent_min, max: c.rent_max },
+    sale: c.category !== 'sale' || c.sale_min === null ? null : { min: c.sale_min, max: c.sale_max },
+  };
 }
 
-type Group = NoticeGroup<RoundRow, HouseTypeRow, FileRow>;
+type Group = NoticeGroup<RoundRow, HouseTypeRow, FileRow> & { unit: UnitRow };
 
 /** 공고문 PDF 금액표에서 읽은 주택형별 금액. 보증금 비율별 전환 조건은 줄마다 하나 */
 function PdfAmounts({ rows }: { rows: readonly PdfAmountRow[] }) {
@@ -131,7 +137,7 @@ function groupsOf(d: NoticeDetail): { groups: Group[]; commonRounds: RoundRow[];
   const g = groupNotice({ units: d.units, rounds: d.rounds, houseTypes: d.houseTypes, files: d.files });
   if (!g) return null;
   const first = (x: Group) => Math.min(Number.MAX_SAFE_INTEGER, ...x.rounds.map((r) => r.sort_order));
-  return { ...g, groups: [...g.groups].sort((a, b) => first(a) - first(b)) };
+  return { ...g, groups: ([...g.groups] as Group[]).sort((a, b) => first(a) - first(b)) };
 }
 
 export default function NoticeDetailScreen() {
@@ -195,7 +201,11 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   const rounds = split && group ? [...split.commonRounds, ...group.rounds] : d.rounds;
   const commonFiles = split ? split.commonFiles : d.files;
   const type = houseTypes.find((h) => h.id === typeId) ?? null;
-  const shown = prices(d, type, group);
+  const price = priceView(type, d.pdfAmounts, overallOf(d, group));
+  const typeName = type ? typeLabel(type, houseTypes.indexOf(type)) : null;
+  // 고른 주택형의 금액을 모르면 공고 전체 금액을 그대로 두고, 제목도 전체 금액으로 둔다
+  const typeUnknown = typeName !== null && price.basis !== 'type';
+  const anyTypeAmount = d.pdfAmounts.length > 0 || houseTypes.some((h) => h.deposit !== null || h.sale_price !== null);
   const timeline = steps(d, rounds, !!split);
   const meta = [card.region, card.houseType, d.supplyCount ? `${d.supplyCount.toLocaleString('ko-KR')}세대` : null]
     .filter(Boolean)
@@ -272,21 +282,26 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
 
       <View style={styles.section}>
         <AppText variant="title3" accessibilityRole="header">
-          {type ? `${typeLabel(type, houseTypes.indexOf(type))} 금액` : '금액'}
+          {typeName !== null && price.basis === 'type' ? `${typeName} 금액` : '금액'}
         </AppText>
         <View style={surface}>
-          {shown.length ? (
+          {price.lines.length ? (
             <View style={styles.prices}>
-              {shown.map((p) => (
+              {price.lines.map((p) => (
                 <Money key={p.label} {...p} big={false} />
               ))}
             </View>
           ) : (
             <AppText variant="subhead" tone="textTertiary">
-              {type?.amount_note ? `${type.amount_note}` : '금액은 공고문에서 확인해 주세요'}
+              금액은 공고문에서 확인해 주세요
             </AppText>
           )}
-          {!type && houseTypes.length > 1 && shown.some((p) => p.max != null && p.max > p.min) ? (
+          {typeUnknown && price.basis === 'overall' ? (
+            <AppText variant="footnote" tone="textSecondary" accessibilityLiveRegion="polite">
+              {`${typeName} 금액은 공고문에서 확인해 주세요. 위 금액은 ${group ? '단지' : '공고'} 전체 기준이에요`}
+            </AppText>
+          ) : null}
+          {!type && houseTypes.length > 1 && anyTypeAmount && price.lines.some((p) => p.max !== null && p.max > p.min) ? (
             <AppText variant="footnote" tone="textTertiary">
               주택형마다 달라요. 아래에서 주택형을 고르면 그 금액을 보여 드려요
             </AppText>
@@ -307,7 +322,7 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
           </ScrollView>
           {type ? (
             <AppText variant="subhead" tone="textSecondary">
-              {[areaLabel(type) && `전용 ${areaLabel(type)}`, type.supply_households !== null && `${type.supply_households}세대 공급`]
+              {[type.exclusive_area !== null && `전용 ${areaLabel(type)} (${toPyeong(type.exclusive_area)}평)`, type.supply_households !== null && `${type.supply_households}세대 공급`]
                 .filter(Boolean)
                 .join(' · ') || '면적·세대수는 공고문에서 확인해 주세요'}
             </AppText>
@@ -334,36 +349,22 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
 
       <Chance d={d} now={now} />
 
-      {d.files.length || d.contact ? (
+      <Files title={null} files={commonFiles} />
+      {group ? <Files title={group.name} files={group.files} /> : null}
+
+      {d.contact ? (
         <View style={styles.section}>
           <AppText variant="title3" accessibilityRole="header">
-            공고문·문의
+            문의
           </AppText>
           <View style={[surface, styles.list]}>
-            {commonFiles.map((f, i) => (
-              <FileLink key={f.id} f={f} first={i === 0} />
-            ))}
-            {d.contact ? (
-              <View style={[styles.fileRow, commonFiles.length > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
-                <SymbolView name="phone" size={textStyle('body').fontSize} tintColor={c.textSecondary} fallback={null} />
-                <AppText variant="body" tone="textSecondary" selectable style={styles.grow}>
-                  {d.contact}
-                </AppText>
-              </View>
-            ) : null}
-          </View>
-          {group && group.files.length ? (
-            <>
-              <AppText variant="footnote" tone="textSecondary" style={styles.subhead}>
-                {`${group.name} 자료`}
+            <View style={styles.fileRow}>
+              <SymbolView name="phone" size={textStyle('body').fontSize} tintColor={c.textSecondary} fallback={null} />
+              <AppText variant="body" tone="textSecondary" selectable style={styles.grow}>
+                {d.contact}
               </AppText>
-              <View style={[surface, styles.list]}>
-                {group.files.map((f, i) => (
-                  <FileLink key={f.id} f={f} first={i === 0} />
-                ))}
-              </View>
-            </>
-          ) : null}
+            </View>
+          </View>
         </View>
       ) : null}
 
@@ -413,19 +414,88 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   );
 }
 
+/** 처음에 보여 줄 파일 수. 사진·양식이 많은 공고가 화면을 다 차지하지 않게 */
+const FILES_SHOWN = 3;
+
+/** 첨부: 모집공고문을 따로 앞에 두고 나머지는 종류별로 묶는다. title은 여러 단지 공고의 단지 이름 */
+function Files({ title, files }: { title: string | null; files: readonly FileRow[] }) {
+  if (!files.length) return null;
+  const by = splitFiles(files);
+  const extras = EXTRA_FILE_GROUPS.filter((g) => by[g].length > 0);
+  return (
+    <>
+      {by.notice.length ? (
+        <View style={styles.section}>
+          <AppText variant="title3" accessibilityRole="header">
+            {title ? `${title} 공고문` : FILE_GROUP_LABEL.notice}
+          </AppText>
+          <FileCard files={by.notice} />
+        </View>
+      ) : null}
+      {extras.length ? (
+        <View style={styles.section}>
+          <AppText variant="title3" accessibilityRole="header">
+            {title ? `${title} 자료` : '첨부 자료'}
+          </AppText>
+          {extras.map((g) => (
+            <View key={g} style={styles.fileGroup}>
+              <AppText variant="footnote" tone="textSecondary" numeric>
+                {`${FILE_GROUP_LABEL[g]} ${by[g].length}개`}
+              </AppText>
+              <FileCard files={by[g]} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function FileCard({ files }: { files: readonly FileRow[] }) {
+  const { c, scheme } = useTokens();
+  const [all, setAll] = useState(false);
+  // 하나만 남기고 접지 않는다
+  const collapsed = !all && files.length > FILES_SHOWN + 1;
+  const list = collapsed ? files.slice(0, FILES_SHOWN) : files;
+  return (
+    <View style={[styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }, styles.list]}>
+      {list.map((f, i) => (
+        <FileLink key={f.id} f={f} first={i === 0} />
+      ))}
+      {collapsed ? (
+        <PressableScale
+          onPress={() => setAll(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`${files.length - FILES_SHOWN}개 더 보기`}
+          style={[styles.fileRow, styles.more, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
+          <AppText variant="subhead" tone="accentText" numeric>
+            {`${files.length - FILES_SHOWN}개 더 보기`}
+          </AppText>
+        </PressableScale>
+      ) : null}
+    </View>
+  );
+}
+
 /** 첨부 한 줄: 누르면 브라우저로 연다. 사진은 사진 아이콘 */
 function FileLink({ f, first }: { f: FileRow; first: boolean }) {
   const { c } = useTokens();
+  const { title, type } = fileLabel(f);
   return (
     <PressableScale
       onPress={() => open(f.url)}
       accessibilityRole="link"
-      accessibilityLabel={`${f.name ?? '첨부 파일'} 열기`}
+      accessibilityLabel={`${[title, type].filter(Boolean).join(', ')} 열기`}
       style={[styles.fileRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
       <SymbolView name={f.kind === 'image' ? 'photo' : 'doc.text'} size={textStyle('body').fontSize} tintColor={c.accentText} fallback={null} />
       <AppText variant="body" numberOfLines={2} style={styles.grow}>
-        {f.name ?? '첨부 파일'}
+        {title}
       </AppText>
+      {type ? (
+        <AppText variant="footnote" tone="textTertiary">
+          {type}
+        </AppText>
+      ) : null}
       <SymbolView name="arrow.up.right" size={textStyle('footnote').fontSize} tintColor={c.textTertiary} fallback={null} />
     </PressableScale>
   );
@@ -610,7 +680,8 @@ const styles = StyleSheet.create({
   list: { paddingVertical: 0, gap: 0 },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: layout.minTouch, paddingVertical: spacing.md },
   grow: { flex: 1 },
-  subhead: { marginTop: spacing.xs },
+  fileGroup: { gap: spacing.sm },
+  more: { justifyContent: 'center' },
   pdfRows: { marginTop: spacing.md, gap: spacing.xs },
   pdfRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm },
   pdfMoney: { flexShrink: 1, textAlign: 'right' },

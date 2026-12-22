@@ -12,11 +12,15 @@ export interface Price {
 
 // 범위는 글자가 길어서 주인공 카드에서도 큰 숫자(numeral) 대신 title2로 그린다
 export function Money({ label, min, max, big }: Price & { big: boolean }) {
-  const { value, unit } = splitWonRange(min, max);
+  return <Stat label={label} {...splitWonRange(min, max)} big={big} />;
+}
+
+/** 작은 이름 + 큰 숫자 + 작은 단위. 금액과 면적이 같은 모양을 쓴다 */
+export function Stat({ label, value, unit, big }: { label: string; value: string; unit: string; big: boolean }) {
   const large = big && !value.includes('~');
   return (
     <View style={styles.money}>
-      <AppText variant="footnote" tone="textSecondary">
+      <AppText variant="footnote" tone="textSecondary" numeric>
         {label}
       </AppText>
       <View style={styles.moneyRow}>

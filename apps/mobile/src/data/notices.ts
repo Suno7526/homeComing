@@ -43,6 +43,8 @@ export interface NoticeCardRow {
   subscription_starts_at: string | null;
   subscription_ends_at: string | null;
   supply_count_total: number | null;
+  area_min: number | null;
+  area_max: number | null;
   /** 여러 단지 공고의 단지 시군구들 (공고 시군구가 비어 있을 때 위치 표시·지역 비교에 쓴다) */
   region_areas?: string[] | null;
 }
@@ -64,6 +66,9 @@ export function toCard(r: NoticeCardRow): ListItem {
     rentMax: r.rent_max,
     sale: r.category === 'sale' ? r.sale_min : null,
     saleMax: r.sale_max,
+    // numeric은 문자열로 올 수 있다
+    area: r.area_min == null ? null : Number(r.area_min),
+    areaMax: r.area_max == null ? null : Number(r.area_max),
     startsAt: r.subscription_starts_at,
     endsAt: r.subscription_ends_at,
   };
@@ -195,6 +200,10 @@ export interface UnitRow {
   complex_name: string | null;
   region_sigungu: string | null;
   supply_count: number | null;
+  /** 이 단지의 최저 금액 (주택형 금액이 없을 때 쓴다) */
+  min_deposit: number | null;
+  min_monthly_rent: number | null;
+  min_sale_price: number | null;
 }
 
 export interface NoticeDetail {
@@ -231,7 +240,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
     supabase
       .from('notices')
       .select(
-        'announce_date, contact, mobile_url, early_close_possible, notice_rounds(id, kind, label, starts_at, ends_at, sort_order, raw_text), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence), notice_pdf_amounts(house_type_name, exclusive_area, deposit, monthly_rent, sort_order), notice_pdf_schedule(winner_at)',
+        'announce_date, contact, mobile_url, early_close_possible, notice_rounds(id, kind, label, starts_at, ends_at, sort_order, raw_text), notice_house_types(id, unit_id, house_type_name, exclusive_area, supply_households, deposit, monthly_rent, sale_price, amount_note), notice_files(id, kind, name, url, group_label), notice_units(id, source_unit_key, complex_name, region_sigungu, supply_count, min_deposit, min_monthly_rent, min_sale_price), notice_eligibility(target_group, age_min, age_max, income_limit_pct, income_basis, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence), notice_pdf_amounts(house_type_name, exclusive_area, deposit, monthly_rent, sort_order), notice_pdf_schedule(winner_at)',
       )
       .eq('id', id)
       .maybeSingle(),

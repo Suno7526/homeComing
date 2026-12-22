@@ -2,13 +2,13 @@
 // hero: 홈 맨 위 주인공 카드. D-day를 큰 숫자(상태 색)로 보여 준다.
 // highlight: 정말 잘 맞는 공고. 액센트 연한 바탕 + 액센트 테두리 + '나와 잘 맞아요' 배지로 먼저 눈에 띄게.
 // tags: 추천 이유 ("조건이 맞아 보여요", "관악구"). 자격 상태 태그만 액센트 칩, 나머지는 조용하게.
-import { ddayInfo, radius, size, spacing } from '@homecoming/shared';
+import { areaView, ddayInfo, radius, size, spacing } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { ActionSheetIOS, Alert, Platform, StyleSheet, View } from 'react-native';
 
 import { DdayBadge } from './dday-badge';
-import { Money, type Price } from './money';
+import { Money, Stat, type Price } from './money';
 import { PressableScale } from './pressable-scale';
 import { AppText } from './text';
 import { cardShadow, phaseColor, textStyle, useTokens } from './tokens';
@@ -27,6 +27,9 @@ export interface NoticeCardData {
   rentMax?: number | null;
   sale?: number | null;
   saleMax?: number | null;
+  /** 전용면적 ㎡. 주택형마다 다르면 최소~최대 */
+  area?: number | null;
+  areaMax?: number | null;
   startsAt: string | null;
   endsAt: string | null;
 }
@@ -72,6 +75,7 @@ export function NoticeCard({ notice, now, hero = false, highlight = false, tags,
     notice.rent !== null ? { label: '월세', min: notice.rent, max: notice.rentMax } : null,
     notice.sale != null ? { label: '분양가', min: notice.sale, max: notice.saleMax } : null,
   ].filter((p): p is Price => p !== null);
+  const area = areaView(notice.area, notice.areaMax);
   const showBigDday = hero && info.days !== null && (info.phase === 'urgent' || info.phase === 'upcoming' || info.phase === 'open');
 
   return (
@@ -82,7 +86,7 @@ export function NoticeCard({ notice, now, hero = false, highlight = false, tags,
       onAccessibilityAction={onDismiss ? (e) => e.nativeEvent.actionName === 'dismiss' && onDismiss() : undefined}
       // E2E(.maestro)에서 첫 카드를 고를 때 쓴다
       testID="notice-card"
-      accessibilityLabel={[highlight ? '나와 잘 맞는 공고' : null, notice.title, info.label, info.hint, meta, ...(tags ?? []).map((t) => t.label)].filter(Boolean).join(', ')}
+      accessibilityLabel={[highlight ? '나와 잘 맞는 공고' : null, notice.title, info.label, info.hint, meta, area ? `${area.label}, ${area.value}평` : null, ...(tags ?? []).map((t) => t.label)].filter(Boolean).join(', ')}
       style={[
         styles.card,
         highlight
@@ -131,13 +135,15 @@ export function NoticeCard({ notice, now, hero = false, highlight = false, tags,
         ) : null}
       </View>
 
-      {prices.length > 0 ? (
+      {prices.length > 0 || area ? (
         <View style={styles.prices}>
           {prices.slice(0, 2).map((p) => (
             <Money key={p.label} {...p} big={hero} />
           ))}
+          {area ? <Stat {...area} big={hero} /> : null}
         </View>
-      ) : (
+      ) : null}
+      {prices.length > 0 ? null : (
         <AppText variant="subhead" tone="textTertiary">
           금액은 공고문에서 확인해 주세요
         </AppText>

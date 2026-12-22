@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "packages/shared/src/index.ts": {
-    "mtime": 1797844084.6288526,
-    "seen": 1797849975.0159032,
-    "ast_hash": "a963e99b1ed208ac7098103af5b46100",
+    "mtime": 1797937566.376785,
+    "seen": 1797937743.0132394,
+    "ast_hash": "8b9ae5d65f9432bd51301422bb9703e1",
     "semantic_hash": ""
   },
   "packages/shared/src/motion.ts": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/myhome.ts": {
-    "mtime": 1797657779.077657,
-    "seen": 1797658773.2311118,
-    "ast_hash": "157264a33a490adebf4cfaca213a507e",
+    "mtime": 1797937450.9653974,
+    "seen": 1797937743.0308716,
+    "ast_hash": "0dea607d8cf2b058927150df406216fc",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/parse.test.ts": {
@@ -312,9 +312,9 @@
     "semantic_hash": ""
   },
   "DESIGN.md": {
-    "mtime": 1797695960.543819,
-    "seen": 1797695992.5745547,
-    "ast_hash": "f17f8ee2a6ba218e66a9511b420a3866",
+    "mtime": 1797937726.5553033,
+    "seen": 1797937743.0400043,
+    "ast_hash": "d4d37ac0b5a86948a6c70d95aa385372",
     "semantic_hash": ""
   },
   "apps/mobile/AGENTS.md": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1797932408.4886966,
-    "seen": 1797932445.166416,
-    "ast_hash": "49856d828092982f16159ef06449e52f",
+    "mtime": 1797932458.2993417,
+    "seen": 1797937743.0438259,
+    "ast_hash": "0d3de01bbeb47a75dde22019dcab513a",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -960,9 +960,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/notice-card.tsx": {
-    "mtime": 1797844084.5357907,
-    "seen": 1797849975.001362,
-    "ast_hash": "e6094008b1bcfc433662255cb2e231eb",
+    "mtime": 1797937566.8853364,
+    "seen": 1797937742.9959745,
+    "ast_hash": "3af7b0dd2d3a2f47ff2256b791e5154e",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/pressable-scale.tsx": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/notices.ts": {
-    "mtime": 1797922861.2227504,
-    "seen": 1797932445.137966,
-    "ast_hash": "dd8f56bebb7c55f42d6f8d0d4d6ef9c1",
+    "mtime": 1797937566.8889153,
+    "seen": 1797937742.9928792,
+    "ast_hash": "5a769a7431c7f2e96b64213fe0319dfe",
     "semantic_hash": ""
   },
   "apps/mobile/src/data/supabase.ts": {
@@ -1044,9 +1044,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/money.tsx": {
-    "mtime": 1797698239.145101,
-    "seen": 1797698892.15362,
-    "ast_hash": "a6baaa574b64b40529e819e22575afb6",
+    "mtime": 1797937566.8800795,
+    "seen": 1797937742.9959722,
+    "ast_hash": "2c502431ec6ca29cd0d3508c4750e37f",
     "semantic_hash": ""
   },
   "apps/mobile/src/ui/stack-options.ts": {
@@ -1080,9 +1080,9 @@
     "semantic_hash": ""
   },
   "docs/coverage-audit.md": {
-    "mtime": 1797932408.4896982,
-    "seen": 1797932445.1660275,
-    "ast_hash": "c06db87b9f69ea849edab27444368bf4",
+    "mtime": 1797937726.5564022,
+    "seen": 1797937743.0425525,
+    "ast_hash": "b6c0e236ca8277a57af09b81da25ae75",
     "semantic_hash": ""
   },
   "fixtures/applyhome-apt-mdl.json": {
@@ -1176,9 +1176,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/app/notice/[id].tsx": {
-    "mtime": 1797899016.7374384,
-    "seen": 1797922809.636496,
-    "ast_hash": "6a0517e26542726e6154c7431bb36f9b",
+    "mtime": 1797937566.8949087,
+    "seen": 1797937742.9901237,
+    "ast_hash": "ec682e9eba1a023ce40e7074b4ccc2dd",
     "semantic_hash": ""
   },
   "apps/mobile/src/app/onboarding.tsx": {
@@ -1398,21 +1398,21 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/geo/address.ts": {
-    "mtime": 1797932339.6860518,
-    "seen": 1797932445.1568449,
-    "ast_hash": "6d5d7ce7ffb8070fe874ce5e00277045",
+    "mtime": 1797932458.3235586,
+    "seen": 1797937743.0218005,
+    "ast_hash": "77b05438d1797b4bdbb2ae5eee2941f4",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/geo/geo.test.ts": {
-    "mtime": 1797932339.6870565,
-    "seen": 1797932445.1568477,
-    "ast_hash": "5caa4e1c1a40617219e618e25c12f5c7",
+    "mtime": 1797932458.3250632,
+    "seen": 1797937743.021807,
+    "ast_hash": "1dd1e1044132e56a60b504e63d9f7175",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/geo/juso.ts": {
-    "mtime": 1797932339.6860518,
-    "seen": 1797932445.1568496,
-    "ast_hash": "6e5ca409319f3bdc9c6fd053e939953b",
+    "mtime": 1797932458.3261328,
+    "seen": 1797937743.0218103,
+    "ast_hash": "28a5552ad56620a772003f584c4db652",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/geo/run.ts": {
@@ -1821,6 +1821,42 @@
     "mtime": 1797922861.2622745,
     "seen": 1797932445.1618285,
     "ast_hash": "44a566cc672cf805f1128ec5691b1c7c",
+    "semantic_hash": ""
+  },
+  "packages/shared/src/amounts.test.ts": {
+    "mtime": 1797937450.472114,
+    "seen": 1797937743.0111167,
+    "ast_hash": "034dc0dfde2d0817f3bf4854426b4433",
+    "semantic_hash": ""
+  },
+  "packages/shared/src/amounts.ts": {
+    "mtime": 1797937450.2957892,
+    "seen": 1797937743.01112,
+    "ast_hash": "ceb2ae2e34a525bc7c2416632a39a97c",
+    "semantic_hash": ""
+  },
+  "packages/shared/src/area.test.ts": {
+    "mtime": 1797937566.4711792,
+    "seen": 1797937743.0111227,
+    "ast_hash": "83489768109a5baaf0d97c6a7cebf525",
+    "semantic_hash": ""
+  },
+  "packages/shared/src/area.ts": {
+    "mtime": 1797937566.3732364,
+    "seen": 1797937743.011125,
+    "ast_hash": "d9d10383292b991030bbcdf6af9c7dd9",
+    "semantic_hash": ""
+  },
+  "packages/shared/src/files.test.ts": {
+    "mtime": 1797937450.552592,
+    "seen": 1797937743.0120895,
+    "ast_hash": "e4197caa97930f7894a5d610d7f364ee",
+    "semantic_hash": ""
+  },
+  "packages/shared/src/files.ts": {
+    "mtime": 1797937450.3839018,
+    "seen": 1797937743.0120928,
+    "ast_hash": "b13303d219e0a1d1017ae5b2b75371a3",
     "semantic_hash": ""
   },
   "package-lock.json": {
