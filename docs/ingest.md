@@ -97,6 +97,8 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 
 **앱 연결**: `apps/mobile/.env.local`이 운영을 가리킨다(로컬용은 `.env.local.bak`). 설치용 APK는 EAS 환경 `preview`의 값을 쓴다: `npx eas-cli build -p android --profile preview`. 구글 지도 키와 FCM을 넣으면 `app.json`의 `extra.androidMaps`·`androidPush`를 켠다.
 
+**APK와 R8**: SDK 58은 릴리스 빌드에서 R8(코드 압축)을 기본으로 켠다. `react-native-maps`가 쓰는 WorkManager의 생성자가 지워져 앱이 켜지자마자 꺼지는 사례가 있어 `expo-build-properties`로 껐다. 다시 켤 때는 실제 폰에서 실행을 확인한다.
+
 ## 주택형 표 칸 이름 (2026-12-20)
 
 - GH 상세 주택형 표는 공고마다 칸이 다르다("예비입주자 세대수" 칸이 끼는 공고가 있음). 칸 위치가 아니라 `<th>` 머리 이름(전용면적·금회공급·보증금·월임대료)으로 찾는다.
