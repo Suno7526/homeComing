@@ -2,8 +2,10 @@
 //   node scripts/prod-secrets.mjs            키 등록
 //   node scripts/prod-secrets.mjs --check    무엇을 넣을지 이름만 확인
 // 1) .env의 수집용 키 3개만 → Edge Function secrets
-// 2) 자동 수집(pg_cron)이 함수를 부를 주소와 service_role 키 → DB Vault (docs/ingest.md 배포 4번)
+// 2) 자동 수집(pg_cron)이 함수를 부를 주소와 서버 키 → DB Vault (docs/ingest.md 배포 4번)
+//    새 프로젝트의 함수는 SUPABASE_SERVICE_ROLE_KEY로 새 형식 키(sb_secret_…)를 받는다. 함수가 받는 키와 지문이 같은 키만 넣는다.
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,9 +33,13 @@ const run = (args, step) => {
   }
 };
 try {
-  const keys = JSON.parse(run(`projects api-keys --remote=${ref} -o json`, '서버 키 읽기'));
-  const service = keys.find((k) => k.name === 'service_role' && k.type === 'legacy')?.api_key;
-  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(service ?? '')) throw new Error('service_role 키를 읽지 못했어요');
+  const keys = JSON.parse(run(`projects api-keys --remote=${ref} --reveal -o json`, '서버 키 읽기'));
+  const secrets = JSON.parse(run(`secrets list --remote=${ref} -o json`, '함수 키 지문 읽기'));
+  const row = (Array.isArray(secrets) ? secrets : secrets.secrets).find((s) => s.name === 'SUPABASE_SERVICE_ROLE_KEY');
+  const digest = row?.value ?? row?.digest;
+  const service = keys.map((k) => k.api_key).find((k) => k && createHash('sha256').update(k).digest('hex') === digest);
+  if (!/^[\w.-]+$/.test(service ?? '')) throw new Error('함수가 받는 서버 키를 찾지 못했어요');
+  console.log('서버 키가 함수가 받는 키와 같아요');
   if (check) {
     console.log('확인만 했어요. 바뀐 것은 없어요.');
   } else {

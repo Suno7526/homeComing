@@ -91,6 +91,8 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
    ```
 5. 확인: `select * from public.ingest_runs order by id desc limit 5;`
 
+**운영 키 형식 (2026-12-22)**: 새 프로젝트의 함수는 `SUPABASE_SERVICE_ROLE_KEY`로 새 형식 키(`sb_secret_…`)를 받는다. Vault에 옛 형식 키(JWT)를 넣으면 401이 난다. `prod-secrets.mjs`가 함수의 키 지문과 맞는 키만 넣는다. 새 형식 키는 JWT가 아니라서 `verify_jwt`가 켜진 함수(`ingest-pdf`)는 자동 수집이 부르지 못한다.
+
 ## 주택형 표 칸 이름 (2026-12-20)
 
 - GH 상세 주택형 표는 공고마다 칸이 다르다("예비입주자 세대수" 칸이 끼는 공고가 있음). 칸 위치가 아니라 `<th>` 머리 이름(전용면적·금회공급·보증금·월임대료)으로 찾는다.
