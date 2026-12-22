@@ -11,6 +11,8 @@ export interface EligibilityRule {
   age_max?: number | null;
   income_limit_pct?: number | null;
   income_basis?: IncomeBasis | null;
+  /** 1인 가구 +20%p, 2인 가구 +10%p를 income_limit_pct에 더하는 공고 */
+  income_small_plus?: boolean | null;
   /** 원 */
   asset_limit?: number | null;
   /** 원 */

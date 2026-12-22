@@ -28,6 +28,9 @@ function bracketLevel(upper: number, brackets: readonly number[], limit: number)
   return 'check';
 }
 
+/** 가구원 수별 소득 기준 가산 (%p). 공공주택 특별법 시행규칙 별표 3·4·5·5의2, 매입임대 지침 제14조의3, 전세임대 지침 제7조의6 */
+const smallHouseholdPlus = (size: number): number => (size === 1 ? 20 : size === 2 ? 10 : 0);
+
 const STATUS_RANK: Record<EligibilityResult['status'], number> = { eligible: 0, maybe: 1, ineligible: 2 };
 const count = (r: EligibilityResult, level: ReasonLevel) => r.reasons.filter((x) => x.level === level).length;
 
@@ -73,9 +76,11 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
 
   // 소득: 프로필은 도시근로자 월평균소득 대비 % 구간. 가구원 수를 알면 금액으로 보여 주고 기준 중위소득과도 비교한다
   if (rule.income_limit_pct !== null) {
-    const limit = rule.income_limit_pct;
     const b = profile.monthly_income_bracket;
     const size = profile.household_size;
+    const plus = rule.income_small_plus && size !== null ? smallHouseholdPlus(size) : 0;
+    const limit = rule.income_limit_pct + plus;
+    const limitLabel = plus > 0 ? `${size}인 가구 ${limit}%` : `${limit}%`;
     const median = rule.income_basis === 'median';
     if (b === null || (median && size === null)) {
       add('income', 'check', `소득 조건(${median ? '기준 중위소득' : '월평균소득'} ${limit}% 이하)을 확인해 주세요`);
@@ -86,8 +91,11 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
           ? b >= 999 ? `${top}% 초과` : `${b}% 이하`
           : b >= 999 ? `${monthlyManwon(urbanWorkerAmount(top, size))} 초과` : `${monthlyManwon(urbanWorkerAmount(b, size))} 이하`;
       if (!median) {
-        const cond = size === null ? `${limit}%` : `${monthlyManwon(urbanWorkerAmount(limit, size))}(${limit}%)`;
-        add('income', bracketLevel(b, config.incomeBrackets, limit), `소득 ${mine} · 조건 ${cond} 이하`);
+        const cond = size === null ? `${limit}%` : `${monthlyManwon(urbanWorkerAmount(limit, size))}(${limitLabel})`;
+        let level = bracketLevel(b, config.incomeBrackets, limit);
+        // 가구원 수를 모르면 1인 가산까지 넣었을 때 맞을 수 있는 소득은 확인 필요로 둔다
+        if (size === null && rule.income_small_plus && level === 'fail' && bracketLevel(b, config.incomeBrackets, limit + smallHouseholdPlus(1)) !== 'fail') level = 'check';
+        add('income', level, `소득 ${mine} · 조건 ${cond} 이하`);
       } else if (size !== null) {
         const limitWon = (medianIncome(size, kstYear(now)) * limit) / 100;
         const idx = config.incomeBrackets.indexOf(b);
@@ -95,7 +103,7 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
         const upperWon = b >= 999 ? Infinity : urbanWorkerAmount(b, size);
         const level: ReasonLevel =
           upperWon <= limitWon ? 'ok' : lowerPct !== null && urbanWorkerAmount(lowerPct, size) >= limitWon ? 'fail' : 'check';
-        add('income', level, `소득 ${mine} · 조건 ${monthlyManwon(limitWon)}(기준 중위소득 ${limit}%) 이하`);
+        add('income', level, `소득 ${mine} · 조건 ${monthlyManwon(limitWon)}(기준 중위소득 ${limitLabel}) 이하`);
       }
     }
   }

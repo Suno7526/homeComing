@@ -1,7 +1,7 @@
 // 공고 자격 조건 추출: 유형별 법정 기준(law.ts) + 공고 본문/공고문 PDF 글자에서 읽은 값.
 // 규칙 기반이다. 읽은 근거가 많을수록 parse_confidence가 오르고, 낮으면 추천에서 "미충족"을 "확인 필요"로 낮춘다.
 // PDF 글자는 표 순서가 섞여 "세 이상 세 이하인19 39", "이하일 것100%"처럼 숫자가 뒤로 밀리기도 한다.
-import { lawFor, type LawEntry } from './law.ts';
+import { lawFor, smallPlusFor, type LawEntry } from './law.ts';
 import type { EligibilityPayload, EligibilityRule, EligibilitySource, IncomeBasis, TargetGroup } from './types.ts';
 
 /** 앞부분만 본다. 자격·소득·자산 기준은 공고문 앞쪽에 있고, 뒤쪽 유의사항·갱신 조건이 섞이면 틀리기 쉽다 */
@@ -48,6 +48,8 @@ interface TextFacts {
   excluded: TargetGroup[];
   age: [number, number] | null;
   incomes: Array<{ pct: number; basis: IncomeBasis }>;
+  /** 글에 1인 가구 가산이 적혀 있다: "1인 가구 20%p 가산", "70% 이하[1인(90%)]" */
+  smallPlus: boolean;
   asset: number | null;
   car: number | null;
   homeless: boolean;
@@ -64,12 +66,21 @@ function incomeCandidates(t: string): Array<{ pct: number; basis: IncomeBasis }>
     const before = t.slice(Math.max(0, m.index - 50), m.index);
     const after = t.slice(m.index + m[0].length, m.index + m[0].length + 40);
     if (/임대료|할증|갱신|재계약|연장|초과|구간/.test(before + inner + after)) continue;
-    if (/(인|인가구)\s*\(?\s*$|[~∼+]\s*$|\d\s*$/.test(inner)) continue;
+    if (/인\s*(?:가구)?\s*[:：(]?\s*$|[~∼+]\s*$|\d\s*$/.test(inner)) continue;
     const pct = Number(m[3]);
     if (pct < 30 || pct > 200) continue;
     out.push({ pct, basis: /중위/.test(m[1] ?? '') ? 'median' : 'urban_worker' });
   }
   return out;
+}
+
+/** 1인 가구 가산: "1인 가구 20%p" 또는 기준 % 바로 뒤의 "1인(기준+20%)" */
+function hasSmallPlus(t: string): boolean {
+  if (/1\s*인\s*(?:가구)?[^\d%]{0,12}20\s*(?:%\s*p|%\s*포인트|퍼센트\s*포인트|%\s*가산)/i.test(t)) return true;
+  for (const m of t.matchAll(/(\d{2,3})\s*(?:%|퍼센트)[^%]{0,40}?1\s*(?:인|명)\s*(?:가구|인\s*경우(?:에는)?)?\s*[:：(]?\s*(\d{2,3})\s*(?:%|퍼센트)/g)) {
+    if (Number(m[2]) === Number(m[1]) + 20) return true;
+  }
+  return false;
 }
 
 function assetsIn(t: string): { asset: number | null; car: number | null } {
@@ -98,6 +109,7 @@ export function readText(raw: string): TextFacts {
     excluded: detectGroups(excludedPhrase),
     age: age ? [Number(age[1]), Number(age[2])] : null,
     incomes: incomeCandidates(t),
+    smallPlus: hasSmallPlus(t),
     asset: ok(asset, 10_000_000, 2_000_000_000),
     car: ok(car, 1_000_000, 200_000_000),
     homeless: /무주택/.test(t),
@@ -128,6 +140,7 @@ const EMPTY: Required<EligibilityRule> = {
   age_max: null,
   income_limit_pct: null,
   income_basis: null,
+  income_small_plus: null,
   asset_limit: null,
   car_asset_limit: null,
   homeless_required: null,
@@ -182,6 +195,7 @@ function fromRanks(input: ExtractInput, law: LawEntry | null, ranks: string): El
       row.income_limit_pct = income.pct;
       row.income_basis = income.basis;
     }
+    if (smallPlusFor(law, group, row.income_limit_pct)) row.income_small_plus = true;
     if (facts.homeless) row.homeless_required = true;
     if (group === 'youth' && facts.age) [row.age_min, row.age_max] = facts.age;
     if ((group === 'youth' || group === 'student') && /미혼/.test(flat)) row.unmarried_required = true;
@@ -239,6 +253,10 @@ export function extractEligibility(input: ExtractInput): EligibilityPayload[] {
         row.residence_region_required = [facts.residence];
         found += 1;
       }
+    }
+    // 법에 가산이 없는 유형도 공고문에 적혀 있으면 더한다. 1인 기준이 이미 들어간 70%(영구·매입 일반)는 빼고
+    if (row.income_limit_pct !== null && (smallPlusFor(law, group, row.income_limit_pct) || (facts?.smallPlus && !(lawRule?.income_limit_pct === 70 && row.income_limit_pct === 70)))) {
+      row.income_small_plus = true;
     }
     const base = law ? 0.7 : 0.5;
     const confidence = Math.min(0.95, base + (found >= 2 ? 0.1 : 0) + (corroborated ? 0.1 : 0));

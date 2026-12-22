@@ -36,6 +36,7 @@ export function eligibility(over: Partial<NoticeEligibility> = {}): NoticeEligib
     age_max: null,
     income_limit_pct: null,
     income_basis: 'urban_worker',
+    income_small_plus: null,
     unmarried_required: null,
     asset_limit: null,
     car_asset_limit: null,

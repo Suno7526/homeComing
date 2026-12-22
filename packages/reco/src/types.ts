@@ -43,6 +43,8 @@ export interface NoticeEligibility {
   income_limit_pct: number | null;
   /** urban_worker: 도시근로자 월평균소득 대비, median: 기준 중위소득 대비 (프로필 구간은 도시근로자 기준) */
   income_basis: 'urban_worker' | 'median' | null;
+  /** 1인 가구 +20%p, 2인 가구 +10%p를 income_limit_pct에 더한다 */
+  income_small_plus: boolean | null;
   /** 혼인 중이 아닐 것 (행복주택·통합공공임대 청년, 대학생) */
   unmarried_required: boolean | null;
   /** 원 */

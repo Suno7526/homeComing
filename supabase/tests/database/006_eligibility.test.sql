@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 
 select has_function('public', 'ingest_set_eligibility', array['jsonb'], 'ingest_set_eligibility 함수가 있다');
 select ok(not has_function_privilege('anon', 'public.ingest_set_eligibility(jsonb)', 'execute'), 'anon은 자격 저장을 부를 수 없다');
@@ -17,12 +17,14 @@ select public.ingest_upsert_notice(jsonb_build_object(
 
 select is(
   public.ingest_set_eligibility(jsonb_build_object('source', 'gh', 'source_notice_id', 'sr7150-999', 'rows', jsonb_build_array(
-    jsonb_build_object('target_group', 'youth', 'age_min', 19, 'age_max', 39, 'income_limit_pct', 100, 'income_basis', 'urban_worker',
+    jsonb_build_object('target_group', 'youth', 'age_min', 19, 'age_max', 39, 'income_limit_pct', 100, 'income_basis', 'urban_worker', 'income_small_plus', true,
                        'source', 'law', 'source_ref', '별표 5', 'parse_confidence', 0.7),
     jsonb_build_object('target_group', 'newlywed', 'marriage_years_max', 7, 'source', 'law', 'parse_confidence', 0.7)))),
   'set', '유형 기준을 계층별로 저장한다');
 select is((select count(*)::int from public.notice_eligibility e join public.notices n on n.id = e.notice_id where n.source_notice_id = 'sr7150-999'),
   2, '계층마다 한 줄');
+select is((select e.income_small_plus from public.notice_eligibility e join public.notices n on n.id = e.notice_id where n.source_notice_id = 'sr7150-999' and e.target_group = 'youth'),
+  true, '1·2인 소득 가산을 저장한다');
 
 select is((select file_url from public.ingest_gh_pdf_candidates(20) where source_notice_id = 'sr7150-999'),
   'https://apply-cdn.gh.or.kr/x/2', '평면도가 아닌 공고문 PDF가 후보');

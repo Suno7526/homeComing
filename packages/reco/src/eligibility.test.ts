@@ -218,6 +218,31 @@ describe('계층이 여럿인 공고', () => {
     });
   });
 
+  describe('1인 +20%p, 2인 +10%p 가산', () => {
+    const rule = eligibility({ income_limit_pct: 100, income_small_plus: true });
+    it.each([
+      [1, 120, 'ok'],
+      [1, 150, 'fail'],
+      [2, 100, 'ok'],
+      [2, 120, 'check'], // 100~120% 구간이 110%에 걸침
+      [3, 120, 'fail'],
+      [null, 120, 'check'], // 1인 가구라면 맞을 수 있다
+      [null, 150, 'fail'],
+    ])('가구원 %s명, 구간 %i → %s', (size, bracket, expected) => {
+      expect(level(evaluateEligibility({ ...youth, household_size: size, monthly_income_bracket: bracket }, rule, NOW), 'income')).toBe(expected);
+    });
+
+    it('가산이 없는 공고는 그대로 비교한다', () => {
+      expect(level(evaluateEligibility({ ...youth, monthly_income_bracket: 120 }, eligibility({ income_limit_pct: 100 }), NOW), 'income')).toBe('fail');
+    });
+
+    it('사유에 가구원 수별 기준을 적는다', () => {
+      const msg = (r: typeof rule) => evaluateEligibility({ ...youth, monthly_income_bracket: 120 }, r, NOW).reasons.find((x) => x.field === 'income')?.message;
+      expect(msg(rule)).toBe('소득 월 457만 원 이하 · 조건 월 457만 원(1인 가구 120%) 이하');
+      expect(msg(eligibility({ income_limit_pct: 150, income_basis: 'median', income_small_plus: true }))).toBe('소득 월 457만 원 이하 · 조건 월 435만 원(기준 중위소득 1인 가구 170%) 이하');
+    });
+  });
+
   it('도시근로자 기준: 가구원 수를 알면 금액으로 보여 준다', () => {
     const r = evaluateEligibility(youth, youthRule, NOW);
     expect(r.reasons.find((x) => x.field === 'income')?.message).toBe('소득 월 266만 원 이하 · 조건 월 381만 원(100%) 이하');

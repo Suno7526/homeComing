@@ -17,6 +17,11 @@ export interface LawEntry {
    * 매입임대·전세임대·안심주택은 계층마다 사업이 따로라, 계층 표시가 없는 공고는 일반 공급으로 본다.
    */
   fallback?: TargetGroup[];
+  /**
+   * 1인 가구 +20%p, 2인 가구 +10%p를 더하는 계층 (2026-12-22 원문 확인).
+   * 여기 없는 계층은 법에 가산이 없거나, 1인 기준(50+20=70%)이 이미 groups의 값에 들어 있다.
+   */
+  smallPlus?: TargetGroup[];
   /** 전용면적이 모두 이 값(㎡) 이하인 공고에만 더하는 기준 */
   small?: { maxArea: number; groups: Partial<Record<TargetGroup, EligibilityRule>> };
 }
@@ -36,13 +41,15 @@ export const LAW: readonly LawEntry[] = [
     // 제19조⑦: 신혼희망타운 행복주택은 별표 5 제1호가목1)다)(신혼부부)만
     match: /행복\s*주택[^가-힣]{0,3}신혼희망|신혼희망타운[^가-힣]{0,3}행복\s*주택/,
     ref: '공공주택 특별법 시행규칙 제19조⑦·별표 5',
+    smallPlus: ['newlywed'],
     fallback: ['newlywed'],
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, subscription_account_required: true, ...urban(100) } },
   },
   {
-    // 별표 5의2: 소득은 기준 중위소득 대비 (1인 170%, 2인 160%, 맞벌이 신혼 180%는 가산)
+    // 별표 5의2: 소득은 기준 중위소득 대비 150% (1인 170%, 2인 160%는 smallPlus. 맞벌이 신혼 180%는 넣지 않는다)
     match: /통합\s*공공\s*임대/,
     ref: '공공주택 특별법 시행규칙 별표 5의2',
+    smallPlus: ['student', 'youth', 'newlywed', 'elderly', 'general'],
     groups: {
       youth: { age_min: 18, age_max: 39, unmarried_required: true, homeless_required: true, ...median(150) },
       newlywed: { marriage_years_max: 7, homeless_required: true, ...median(150) },
@@ -51,9 +58,10 @@ export const LAW: readonly LawEntry[] = [
     },
   },
   {
-    // 별표 5 제1호가목(일반형): 1인 120%, 2인 110%는 가산. 대학생은 본인+부모 소득
+    // 별표 5 제1호가목(일반형): 100% (1인 120%, 2인 110%는 smallPlus). 대학생은 본인+부모 소득
     match: /행복\s*주택/,
     ref: '공공주택 특별법 시행규칙 별표 5',
+    smallPlus: ['student', 'youth', 'newlywed', 'elderly', 'general'],
     groups: {
       student: { unmarried_required: true, homeless_required: true, ...urban(100) },
       youth: { age_min: 19, age_max: 39, unmarried_required: true, homeless_required: true, subscription_account_required: true, ...urban(100) },
@@ -62,9 +70,10 @@ export const LAW: readonly LawEntry[] = [
     },
   },
   {
-    // 별표 4: 전용 50㎡ 미만 50%(남으면 70%), 50~60㎡ 70%, 60㎡ 초과 100%. 가장 흔한 70%를 기본으로 둔다
+    // 별표 4: 전용 50㎡ 미만 50%(남으면 70%), 50~60㎡ 70%, 60㎡ 초과 100%. 셋 다 1인 +20%p·2인 +10%p. 가장 흔한 70%를 기본으로 둔다
     match: /국민\s*(\(\s*매입\s*\))?\s*임대/,
     ref: '공공주택 특별법 시행규칙 별표 4',
+    smallPlus: ['student', 'youth', 'newlywed', 'elderly', 'general'],
     groups: { general: { homeless_required: true, ...urban(70) } },
   },
   {
@@ -104,12 +113,14 @@ export const LAW: readonly LawEntry[] = [
     // 신혼·신생아 Ⅱ(제12조): 130%(맞벌이 200%). Ⅰ보다 먼저 맞춘다
     match: /매입\s*임대\s*(?:주택)?\s*(Ⅱ|II)/,
     ref: '기존주택등 매입임대주택 업무처리지침 제12조',
+    smallPlus: ['newlywed'],
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(130) } },
   },
   {
     // 신혼·신생아 Ⅰ(제11조): 70%(맞벌이 90%)
     match: /매입\s*임대\s*(?:주택)?\s*(Ⅰ|I(?!I))/,
     ref: '기존주택등 매입임대주택 업무처리지침 제11조',
+    smallPlus: ['newlywed'],
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(70) } },
   },
   {
@@ -117,8 +128,10 @@ export const LAW: readonly LawEntry[] = [
     // 청년(제10조): 미혼 무주택, 2순위 본인+부모 100%·3순위 본인 100%.
     // 신혼(제11·12조): Ⅰ 70%·Ⅱ 130% — 어느 쪽인지 모르면 넓은 130%.
     // 일반·고령자(제9·14조): 2순위 50%, 1인 70%·2인 60%(시행규칙 제20조), 일반 3순위 70% → 70%. 장애인 2순위 100%는 따로 두지 않는다
+    // 제14조의3①: 제9조~제14조와 특화형(제38조)에 1인 +20%p·2인 +10%p. 일반·고령자 70%는 1인 기준까지 넣은 값이라 다시 더하지 않는다
     match: /매입\s*임대/,
     ref: '기존주택등 매입임대주택 업무처리지침 제3조·제9조~제14조',
+    smallPlus: ['youth', 'newlywed'],
     fallback: ['general'],
     groups: {
       youth: { age_min: 19, age_max: 39, unmarried_required: true, homeless_required: true, ...urban(100) },
@@ -130,8 +143,10 @@ export const LAW: readonly LawEntry[] = [
   {
     // 제2조: 청년 19~39세, 신혼 7년. 청년(제7조의3): 미혼 무주택, 2·3순위 100%.
     // 신혼·신생아(제7조의4): Ⅰ 70%·Ⅱ 130% → 130%. 일반(제7조): 2순위 50%, 1인 70%·2인 60%(시행규칙 제21조) → 70%
+    // 제7조의6: 1인 +20%p·2인 +10%p. 일반 70%는 1인 기준까지 넣은 값이라 다시 더하지 않는다
     match: /전세\s*임대/,
     ref: '기존주택 전세임대 업무처리지침 제2조·제7조~제7조의4',
+    smallPlus: ['youth', 'newlywed'],
     fallback: ['general'],
     groups: {
       youth: { age_min: 19, age_max: 39, unmarried_required: true, homeless_required: true, ...urban(100) },
@@ -140,7 +155,7 @@ export const LAW: readonly LawEntry[] = [
     },
   },
   {
-    // 별표 6 (2026-12-22 원문 확인): 전용 60㎡ 이하만 소득 100%(맞벌이 200%), 60㎡ 초과 일반공급은 소득 기준이 없다
+    // 별표 6 (2026-12-22 원문 확인): 전용 60㎡ 이하만 소득 100%(맞벌이 200%), 60㎡ 초과 일반공급은 소득 기준이 없다. 1·2인 가산은 분양전환공공임대에만 있다
     match: /공공\s*분양/,
     ref: '공공주택 특별법 시행규칙 별표 6',
     fallback: ['general'],
@@ -170,6 +185,12 @@ export const LAW: readonly LawEntry[] = [
     },
   },
 ];
+
+/** 1인·2인 가산을 더할 공고인지. 매입·전세임대 일반은 70%를 넘는 기준을 글에서 읽었을 때만 (70%에는 1인 기준이 이미 들어 있다) */
+export function smallPlusFor(law: LawEntry | null, group: TargetGroup, pct: number | null): boolean {
+  if (!law?.smallPlus || pct === null) return false;
+  return law.smallPlus.includes(group) || pct > 70;
+}
 
 /** 제목·주택 유형에서 먼저 찾고, 없으면 공급 유형(LH "국민임대" 등)으로 찾는다 */
 export function lawFor(houseType: string | null, title: string, supplyType: string | null = null): LawEntry | null {
