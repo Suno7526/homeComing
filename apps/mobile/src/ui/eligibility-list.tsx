@@ -15,8 +15,8 @@ const HEADLINE: Record<EligibilityStatus, string> = {
 };
 
 const ICON: Record<ReasonLevel, { name: IconName; tone: ColorToken; a11y: string }> = {
-  ok: { name: 'checkmark.circle.fill', tone: 'open', a11y: '맞음' },
-  check: { name: 'questionmark.circle.fill', tone: 'upcoming', a11y: '확인 필요' },
+  ok: { name: 'checkmark.circle.fill', tone: 'accentText', a11y: '맞음' },
+  check: { name: 'questionmark.circle.fill', tone: 'muted', a11y: '확인 필요' },
   fail: { name: 'xmark.circle.fill', tone: 'urgent', a11y: '맞지 않음' },
 };
 
@@ -35,7 +35,7 @@ export function EligibilityList({ status, reasons, basis }: EligibilityListProps
   return (
     <View style={styles.wrap}>
       <View style={styles.head}>
-        <AppText variant="headline">{HEADLINE[status]}</AppText>
+        <AppText variant="title3" accessibilityRole="header">{HEADLINE[status]}</AppText>
         {basis ? (
           <AppText variant="footnote" tone="textSecondary">
             {basis}
@@ -47,7 +47,7 @@ export function EligibilityList({ status, reasons, basis }: EligibilityListProps
         return (
           <View key={`${r.field}-${i}`} style={styles.row} accessible accessibilityLabel={`${icon.a11y}: ${r.message}`}>
             <Icon name={icon.name} size={size.icon} tintColor={c[icon.tone]} fallback={<View style={[styles.dot, { backgroundColor: c[icon.tone] }]} />} />
-            <AppText variant="subhead" style={styles.text}>
+            <AppText variant="callout" style={styles.text}>
               {r.message}
             </AppText>
           </View>

@@ -12,11 +12,9 @@ import { useTokens } from './tokens';
 
 export interface DismissedRowProps {
   onUndo: () => void;
-  /** 주인공 카드 자리: 남은 높이를 채우고 가운데 정렬 */
-  fill?: boolean;
 }
 
-export function DismissedRow({ onUndo, fill }: DismissedRowProps) {
+export function DismissedRow({ onUndo }: DismissedRowProps) {
   const { c } = useTokens();
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility('추천에서 숨겼어요');
@@ -24,7 +22,7 @@ export function DismissedRow({ onUndo, fill }: DismissedRowProps) {
   return (
     <Animated.View
       entering={FadeIn.duration(duration.small).easing(Easing.bezier(...ease.out))}
-      style={[styles.row, { backgroundColor: c.surface }, fill && styles.fill]}>
+      style={[styles.row, { backgroundColor: c.surface }]}>
       <View style={styles.text}>
         <AppText variant="subhead">추천에서 숨겼어요</AppText>
         <AppText variant="footnote" tone="textSecondary">
@@ -47,6 +45,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderCurve: 'continuous',
   },
-  fill: { flex: 1, borderRadius: radius.xl },
   text: { flex: 1, gap: spacing.xs / 2 },
 });

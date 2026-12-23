@@ -7,7 +7,8 @@ import { textStyle, useTokens } from './tokens';
 
 export type StackOptions = Extract<ComponentProps<typeof Stack>['screenOptions'], { headerShown?: boolean }>;
 
-export function useStackOptions(): StackOptions {
+/** 목록이 바로 놓이는 화면은 surface(흰 바탕), 카드가 놓이는 화면은 bg */
+export function useStackOptions(background: 'bg' | 'surface' = 'bg'): StackOptions {
   const { c } = useTokens();
   const ios = Platform.OS === 'ios';
   const headline = textStyle('headline');
@@ -18,11 +19,11 @@ export function useStackOptions(): StackOptions {
     headerBlurEffect: ios ? 'systemChromeMaterial' : undefined,
     headerShadowVisible: false,
     headerLargeTitleShadowVisible: false,
-    headerStyle: ios ? undefined : { backgroundColor: c.bg },
+    headerStyle: ios ? undefined : { backgroundColor: c[background] },
     headerTintColor: c.accentText,
     headerBackButtonDisplayMode: 'minimal',
     headerTitleStyle: { fontFamily: headline.fontFamily, fontSize: headline.fontSize, color: c.text },
     headerLargeTitleStyle: { fontFamily: largeTitle.fontFamily, fontSize: largeTitle.fontSize, color: c.text },
-    contentStyle: { backgroundColor: c.bg },
+    contentStyle: { backgroundColor: c[background] },
   };
 }

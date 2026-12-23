@@ -18,5 +18,5 @@ tags: [core]
     commands:
       - tapOn: "이 질문 건너뛰기"
 - tapOn: "다 됐어요"
-- tapOn: "내 정보"
+- tapOn: "나"
 - assertVisible: "출생연도, 1998년생"

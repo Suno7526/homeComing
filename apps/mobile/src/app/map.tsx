@@ -196,5 +196,5 @@ const styles = StyleSheet.create({
   },
   panelHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   panelTitle: { flex: 1, gap: spacing.xs },
-  cards: { gap: spacing.md, paddingBottom: spacing.sm },
+  cards: { gap: spacing.xl, paddingBottom: spacing.sm },
 });

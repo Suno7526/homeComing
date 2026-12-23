@@ -3,27 +3,21 @@
 // 프로필은 서버에서 다시 읽지 않고 profile 모듈의 값을 그대로 쓴다 → 프로필을 고치면 다시 받지 않고 순위만 바뀐다.
 import {
   rankNotices,
-  type NoticeEligibility,
   type PreferenceVector,
   type RankedNotice,
   type RecoNotice,
-  type RecoProfile,
 } from '@homecoming/reco';
 import { openNoticesFilter, type ProfileAnswers } from '@homecoming/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { fetchChances } from './chance';
+import { fetchEligibility } from './eligibility';
 import { toCard, type ListItem, type NoticeCardRow } from './notices';
+import { toRecoProfile } from './reco-profile';
 import { supabase, supabaseConfigured } from './supabase';
 
 /** 한 번에 순위를 매길 공고 수 (마감 가까운 순) */
 const CANDIDATES = 500;
-/** 자격 조건을 id 몇 개씩 묶어 읽을지 (URL 길이) */
-const ID_CHUNK = 80;
-
-const ELIGIBILITY_COLUMNS =
-  'notice_id, target_group, age_min, age_max, income_limit_pct, income_basis, income_small_plus, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence';
-
 export interface RecoItem extends RecoNotice {
   card: ListItem;
   /** 공급 세대 합계 (비교 화면) */
@@ -39,29 +33,7 @@ export type Row = NoticeCardRow & {
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
-export function toRecoProfile(a: ProfileAnswers | null): RecoProfile {
-  return {
-    birth_year: a?.birth_year ?? null,
-    household_size: a?.household_size ?? null,
-    monthly_income_bracket: a?.monthly_income_bracket ?? null,
-    total_assets_bracket: a?.total_assets_bracket ?? null,
-    car_value_bracket: null,
-    is_homeless: a?.is_homeless ?? null,
-    marital_status: a?.marital_status ?? null,
-    marriage_years: a?.marriage_years ?? null,
-    children_count: a?.children_count ?? null,
-    has_subscription_account: a?.has_subscription_account ?? null,
-    subscription_months: a?.subscription_months ?? null,
-    residence_sido: a?.residence_sido ?? null,
-    residence_sigungu: null,
-    preferred_regions: a?.preferred_regions ?? [],
-    preferred_types: a?.preferred_types ?? [],
-    budget_deposit_max: a?.budget_deposit_max ?? null,
-    budget_rent_max: a?.budget_rent_max ?? null,
-    area_min: null,
-    area_max: null,
-  };
-}
+export { toRecoProfile } from './reco-profile';
 
 async function fetchCandidates(now: Date): Promise<RecoItem[]> {
   const { data, error } = await supabase
@@ -87,23 +59,7 @@ export async function fetchRecoItems(ids: readonly string[]): Promise<RecoItem[]
 
 async function withEligibility(rows: Row[]): Promise<RecoItem[]> {
   const pending = fetchChances(rows.map((r) => r.id));
-  const byNotice = new Map<string, NoticeEligibility[]>();
-  for (let i = 0; i < rows.length; i += ID_CHUNK) {
-    const ids = rows.slice(i, i + ID_CHUNK).map((r) => r.id);
-    const { data: el, error: e2 } = await supabase.from('notice_eligibility').select(ELIGIBILITY_COLUMNS).in('notice_id', ids);
-    if (e2) throw new Error(e2.message);
-    for (const raw of (el ?? []) as unknown as (NoticeEligibility & { notice_id: string })[]) {
-      const { notice_id, ...rule } = raw;
-      const e: NoticeEligibility = {
-        ...rule,
-        asset_limit: num(rule.asset_limit),
-        car_asset_limit: num(rule.car_asset_limit),
-        parse_confidence: num(rule.parse_confidence),
-      };
-      byNotice.set(notice_id, [...(byNotice.get(notice_id) ?? []), e]);
-    }
-  }
-
+  const byNotice = await fetchEligibility(rows.map((r) => r.id));
   const chances = await pending;
   return rows.map((r) => ({
     id: r.id,

@@ -26,6 +26,7 @@ const MATERIAL = {
   gear: 'settings',
   heart: 'favorite',
   'heart.fill': 'favorite',
+  magnifyingglass: 'search',
   map: 'map',
   moon: 'dark_mode',
   phone: 'call',
@@ -33,6 +34,7 @@ const MATERIAL = {
   'questionmark.circle.fill': 'help',
   safari: 'explore',
   sparkles: 'auto_awesome',
+  'square.and.arrow.up': 'share',
   'square.split.2x1': 'compare_arrows',
   'xmark.circle.fill': 'cancel',
 } as const satisfies Record<string, MaterialName>;

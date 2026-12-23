@@ -11,6 +11,8 @@ import { cssEase, useTokens } from './tokens';
 
 export interface PressableScaleProps extends Omit<PressableProps, 'style' | 'children'> {
   style?: StyleProp<ViewStyle>;
+  /** 바깥 터치 영역 (가로로 나눠 담을 때 flex) */
+  containerStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
 }
 
@@ -20,13 +22,14 @@ const transition: CSSStyle<ViewStyle> = {
   transitionTimingFunction: cssEase.out,
 };
 
-export function PressableScale({ style, children, onPressIn, onPressOut, accessibilityRole = 'button', ...rest }: PressableScaleProps) {
+export function PressableScale({ style, containerStyle, children, onPressIn, onPressOut, accessibilityRole = 'button', ...rest }: PressableScaleProps) {
   const [pressed, setPressed] = useState(false);
   const { reduceMotion } = useTokens();
   const pressedStyle = reduceMotion ? { opacity: 0.6 } : { transform: [{ scale: pressScale }] };
   return (
     <Pressable
       {...rest}
+      style={containerStyle}
       accessibilityRole={accessibilityRole}
       pressRetentionOffset={16}
       onPressIn={(e) => {

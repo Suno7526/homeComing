@@ -23,6 +23,10 @@ export interface NoticeQuery {
   types: readonly HomeType[];
   /** 최저 보증금이 이 금액 이하 (원) */
   depositMax: number | null;
+  /** 최저 월세가 이 금액 이하 (원) */
+  rentMax: number | null;
+  /** 공고 이름·시군구에서 찾을 말 */
+  text: string;
   sort: SortKey;
 }
 
@@ -92,6 +96,11 @@ async function fetchPage(q: NoticeQuery, page: number, now: Date) {
   const types = homeTypeFilter(q.types);
   if (types) req = req.or(types);
   if (q.depositMax !== null) req = req.lte('deposit_min', q.depositMax);
+  if (q.rentMax !== null) req = req.lte('rent_min', q.rentMax);
+  // 띄어 쓴 말은 모두 들어 있어야 한다. PostgREST 문법에 쓰이는 글자는 뺀다
+  for (const word of q.text.replace(/[^\p{L}\p{N}\s·-]/gu, ' ').split(/\s+/).filter(Boolean)) {
+    req = req.or(`title.ilike.*${word}*,region_sigungu.ilike.*${word}*,region_sido.ilike.*${word}*`);
+  }
   if (q.regions.length) req = req.in('region_sido', q.regions.flatMap(sidoNames));
   req =
     q.sort === 'deadline'

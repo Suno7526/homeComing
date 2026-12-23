@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon } from './icon';
 import { Button } from './button';
 import { AppText } from './text';
-import { cardShadow, useTokens } from './tokens';
+import { useTokens } from './tokens';
 
 export interface AlertCardProps {
   on: boolean;
@@ -21,11 +21,11 @@ export interface AlertCardProps {
 }
 
 export function AlertCard({ on, summary, unavailable, busy, error, onTurnOn, onChange }: AlertCardProps) {
-  const { c, scheme } = useTokens();
+  const { c } = useTokens();
   return (
-    <View style={[styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }]}>
+    <View style={[styles.card, { backgroundColor: c.bg }]}>
       <View style={styles.row}>
-        <View style={[styles.icon, { backgroundColor: on ? c.accentSoft : c.bg }]}>
+        <View style={[styles.icon, { backgroundColor: on ? c.accentSoft : c.surface }]}>
           <Icon name={on ? 'bell.fill' : 'bell'} size={size.icon} tintColor={on ? c.accentText : c.textSecondary} />
         </View>
         <View style={styles.text}>

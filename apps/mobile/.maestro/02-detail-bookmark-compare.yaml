@@ -6,7 +6,7 @@ tags: [core]
 - launchApp:
     clearState: true
 - runFlow: _skip-onboarding.yaml
-- tapOn: "공고"
+- tapOn: "찾기"
 - extendedWaitUntil:
     visible:
       id: "notice-card"

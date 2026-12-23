@@ -6,7 +6,7 @@ tags: [core]
 - launchApp:
     clearState: true
 - runFlow: _skip-onboarding.yaml
-- tapOn: "내 정보"
+- tapOn: "나"
 - scrollUntilVisible:
     element:
       id: "personalize-switch"
@@ -22,7 +22,7 @@ tags: [core]
     id: "personalize-switch"
 - stopApp
 - launchApp
-- tapOn: "내 정보"
+- tapOn: "나"
 - scrollUntilVisible:
     element: "꺼져 있어요.*"
     direction: DOWN

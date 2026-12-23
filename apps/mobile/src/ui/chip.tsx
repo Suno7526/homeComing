@@ -26,14 +26,14 @@ export function Chip({ label, selected = false, onPress, count }: ChipProps) {
       style={[
         styles.base,
         selected
-          ? { backgroundColor: c.accentSoft, borderColor: c.accentSoft }
+          ? { backgroundColor: c.ink, borderColor: c.ink }
           : { backgroundColor: c.surface, borderColor: c.separator },
       ]}>
-      <AppText variant="subhead" tone={selected ? 'accentText' : 'text'}>
+      <AppText variant="chip" tone={selected ? 'onInk' : 'text'}>
         {label}
       </AppText>
       {count === undefined ? null : (
-        <AppText variant="footnote" tone={selected ? 'accentText' : 'textTertiary'} numeric>
+        <AppText variant="footnote" tone={selected ? 'onInk' : 'textTertiary'} numeric>
           {count}
         </AppText>
       )}

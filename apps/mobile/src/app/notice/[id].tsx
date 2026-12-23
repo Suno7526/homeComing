@@ -1,8 +1,11 @@
-// 공고 상세 (M5b·M6·M7·M8): 헤더 하트(관심) · D-day → 알림 → 금액(범위) → 주택형 칩 → 일정 타임라인 → 나와 맞는지 → 당첨 가능성 → 첨부·문의 → 원문 보기.
+// 공고 상세 (DESIGN.md 4절): 집 그림 위로 올라온 시트 → 이름·위치 → 핵심 숫자 3개 → 나와 맞는지 → 접수 기간 띠·일정 → 금액·주택형 → 당첨 가능성 → 알림·첨부·문의.
+// 아래에 늘 보이는 바: 언제까지인지 + 지금 할 일 하나 (접수 중이면 신청, 접수 전이면 알림).
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
 import { CHANCE_LABEL, estimateChance, evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER, userKinds, type ChanceLevel, type ChanceResult } from '@homecoming/reco';
 import {
   amountRange,
+  areaView,
+  compactWon,
   ddayInfo,
   EXTRA_FILE_GROUPS,
   FILE_GROUP_LABEL,
@@ -10,23 +13,31 @@ import {
   formatWon,
   groupNotice,
   layout,
+  noticeName,
   offsetSummary,
+  periodText,
+  periodWeeks,
   priceView,
   radius,
   roundLabel,
   roundNote,
+  shortDate,
+  size,
   spacing,
   splitFiles,
   toPyeong,
+  type DdayInfo,
   type NoticeGroup,
   type OverallAmount,
   type TimelineInput,
 } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { logEvent } from '@/data/behavior';
 import { COMPARE_MAX, dismissNotice, recordView, toggleCompare, undoDismiss, useCollections } from '@/data/collections';
@@ -40,14 +51,14 @@ import {
   AppText,
   Button,
   Chip,
-  DdayBadge,
-  HeaderButton,
+  HomeArt,
+  PeriodStrip,
+  RoundButton,
   EligibilityList,
   Money,
   PressableScale,
   Timeline,
-  cardShadow,
-  phaseColor,
+  statusText,
   textStyle,
   useTokens,
   Icon,
@@ -149,14 +160,16 @@ export default function NoticeDetailScreen() {
 
   if (status === 'loading') {
     return (
-      <View style={styles.state}>
+      <View style={[styles.state, { backgroundColor: c.surface }]}>
+        <TopBar title={null} />
         <ActivityIndicator color={c.textSecondary} />
       </View>
     );
   }
   if (status !== 'ready' || !data) {
     return (
-      <View style={styles.state}>
+      <View style={[styles.state, { backgroundColor: c.surface }]}>
+        <TopBar title={null} />
         <AppText variant="headline">{status === 'missing' ? '공고를 찾을 수 없어요' : '공고를 불러오지 못했어요'}</AppText>
         <AppText variant="subhead" tone="textSecondary" style={styles.center}>
           {status === 'missing' ? '정정되었거나 삭제된 공고일 수 있어요' : '인터넷 연결을 확인하고 다시 시도해 주세요'}
@@ -168,14 +181,53 @@ export default function NoticeDetailScreen() {
   return <Detail d={data} now={now} />;
 }
 
-/** 헤더 하트: 관심 담기/빼기 */
-function BookmarkButton({ id }: { id: string }) {
-  const { on, onToggle } = useLikes()(id);
-  return <HeaderButton pill icon={on ? 'heart.fill' : 'heart'} active={on} text="관심" label={on ? '관심에서 빼기' : '관심에 담기'} onPress={onToggle} />;
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+/** 그림 위에 떠 있는 버튼 줄. title이 있으면(그림을 지나 내려오면) 바탕과 이름을 깐다 */
+function TopBar({ title, id, shareText }: { title: string | null; id?: string; shareText?: string }) {
+  const { c } = useTokens();
+  const insets = useSafeAreaInsets();
+  const like = useLikes()(id ?? '');
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.topBar, { paddingTop: insets.top + spacing.xs }, title !== null && { backgroundColor: c.surface, borderBottomColor: c.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+      <RoundButton icon="chevron.left" label="뒤로" onPress={goBack} />
+      <View pointerEvents="none" style={styles.grow}>
+        {title ? (
+          <AppText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            {title}
+          </AppText>
+        ) : null}
+      </View>
+      {shareText ? <RoundButton icon="square.and.arrow.up" label="공유하기" onPress={() => void Share.share({ message: shareText }).catch(() => undefined)} /> : null}
+      {id ? <RoundButton icon={like.on ? 'heart.fill' : 'heart'} selected={like.on} label={like.on ? '관심에서 빼기' : '관심에 담기'} onPress={like.onToggle} /> : null}
+    </View>
+  );
+}
+
+/** 핵심 숫자: 월세(또는 분양가) · 보증금 · 평수. 모르는 칸은 뺀다 */
+function figures(card: ReturnType<typeof toCard>): { value: string; label: string }[] {
+  const money = (min: number, max: number | null | undefined, name: string) => ({
+    value: `${compactWon(min)}원`,
+    label: max != null && max > min ? `${name}부터` : name,
+  });
+  const area = areaView(card.area, card.areaMax);
+  return [
+    card.sale != null ? money(card.sale, card.saleMax, '분양가') : null,
+    card.rent !== null ? (card.rent === 0 && !card.rentMax ? { value: '없음', label: '월세' } : money(card.rent, card.rentMax, '월세')) : null,
+    card.deposit !== null ? money(card.deposit, card.depositMax, '보증금') : null,
+    area ? { value: `${area.value}평`, label: '전용 면적' } : null,
+  ]
+    .filter((x): x is { value: string; label: string } => x !== null)
+    .slice(0, 3);
 }
 
 function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   const { c, scheme } = useTokens();
+  const insets = useSafeAreaInsets();
+  // 그림을 다 지나 올라왔는지 (한 번 넘을 때만 다시 그린다)
+  const [past, setPast] = useState(false);
   const { compare, dismissed } = useCollections();
   const isDismissed = dismissed.includes(d.card.id);
   const inCompare = compare.includes(d.card.id);
@@ -205,48 +257,74 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
     .filter(Boolean)
     .join(' · ');
   const sourceUrl = d.mobileUrl ?? d.card.detail_url;
-  const surface = [styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }];
-  const bigDday = info.days !== null && (info.phase === 'urgent' || info.phase === 'open' || info.phase === 'upcoming');
+  const surface = [styles.card, { backgroundColor: c.bg }];
+  const name = noticeName(card.title);
+  const facts = figures(card);
+  const hasStrip = periodWeeks(card.startsAt, card.endsAt) !== null;
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ headerRight: () => <BookmarkButton id={d.card.id} /> }} />
+    <View style={[styles.fill, { backgroundColor: c.surface }]}>
+    <StatusBar style={past && scheme === 'dark' ? 'light' : 'dark'} />
+    <ScrollView
+      contentInsetAdjustmentBehavior="never"
+      scrollEventThrottle={16}
+      onScroll={(e) => {
+        const next = e.nativeEvent.contentOffset.y > size.hero - insets.top - spacing['4xl'] * 2;
+        if (next !== past) setPast(next);
+      }}>
+      <HomeArt notice={card} style={styles.art} />
+      <View style={[styles.content, { backgroundColor: c.surface }]}>
       <View style={styles.head}>
-        <View style={styles.row}>
-          <DdayBadge info={info} />
-          <View style={[styles.pill, { backgroundColor: c.surface }]}>
-            <AppText variant="caption" tone="textSecondary">
-              {card.agency}
-            </AppText>
-          </View>
-        </View>
         <AppText variant="title1" accessibilityRole="header">
-          {card.title}
+          {name}
         </AppText>
-        {meta ? (
-          <AppText variant="subhead" tone="textSecondary">
-            {meta}
+        <AppText variant="callout" tone="textSecondary">
+          {[meta, card.agency].filter(Boolean).join(' · ')}
+        </AppText>
+        {name !== card.title ? (
+          <AppText variant="footnote" tone="textTertiary">
+            {card.title}
           </AppText>
         ) : null}
       </View>
 
-      {bigDday ? (
-        <View style={surface}>
-          <AppText variant="numeral" tone={phaseColor[info.phase]} numeric>
-            {info.days === 0 ? '오늘' : `D-${info.days}`}
-          </AppText>
-          <AppText variant="body" tone="textSecondary">
-            {info.hint}
-          </AppText>
-          {d.earlyClosePossible ? (
-            <AppText variant="footnote" tone="textTertiary">
-              선착순이라 일찍 마감될 수 있어요
-            </AppText>
-          ) : null}
+      {facts.length ? (
+        <View style={[styles.facts, { borderColor: c.separator }]}>
+          {facts.map((f, i) => (
+            <View key={f.label} style={[styles.fact, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth * 2, borderLeftColor: c.separator }]} accessible accessibilityLabel={`${f.label} ${f.value}`}>
+              <AppText variant="cardTitle" numeric style={styles.center}>
+                {f.value}
+              </AppText>
+              <AppText variant="footnote" tone="textSecondary">
+                {f.label}
+              </AppText>
+            </View>
+          ))}
         </View>
       ) : null}
 
-      {info.phase === 'closed' ? null : <Alerts id={d.card.id} />}
+      <Match d={d} now={now} />
+
+      <View style={styles.section}>
+        <AppText variant="title3" accessibilityRole="header">
+          {hasStrip && card.startsAt && card.endsAt ? periodText(card.startsAt, card.endsAt) : '일정'}
+        </AppText>
+        <PeriodStrip startsAt={card.startsAt} endsAt={card.endsAt} />
+        {d.earlyClosePossible ? (
+          <AppText variant="subhead" tone="urgent">
+            선착순이라 일찍 마감될 수 있어요
+          </AppText>
+        ) : null}
+        <View style={surface}>
+          {timeline.length ? (
+            <Timeline rounds={timeline} now={now} />
+          ) : (
+            <AppText variant="subhead" tone="textTertiary">
+              일정이 나오면 알려 드릴게요
+            </AppText>
+          )}
+        </View>
+      </View>
 
       {split && group ? (
         <View style={styles.section}>
@@ -338,24 +416,9 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <AppText variant="title3" accessibilityRole="header">
-          일정
-        </AppText>
-        <View style={surface}>
-          {timeline.length ? (
-            <Timeline rounds={timeline} now={now} />
-          ) : (
-            <AppText variant="subhead" tone="textTertiary">
-              일정이 나오면 알려 드릴게요
-            </AppText>
-          )}
-        </View>
-      </View>
-
-      <Match d={d} now={now} />
-
       <Chance d={d} now={now} />
+
+      {info.phase === 'closed' ? null : <Alerts id={d.card.id} />}
 
       <Files title={null} files={commonFiles} />
       {group ? <Files title={group.name} files={group.files} /> : null}
@@ -388,17 +451,6 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
           void Haptics.selectionAsync();
         }}
       />
-      {sourceUrl ? (
-        <Button
-          label="공고 원문 보기"
-          icon="safari"
-          onPress={() => {
-            open(sourceUrl);
-            void logEvent(d.card.id, 'apply_click');
-          }}
-          accessibilityHint="기관 사이트에서 열려요"
-        />
-      ) : null}
       <Button
         variant="plain"
         compact
@@ -418,7 +470,51 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
       <AppText variant="caption" tone="textTertiary" style={styles.center}>
         정확한 자격·금액·일정은 기관 공고문이 기준이에요
       </AppText>
+      </View>
     </ScrollView>
+    <TopBar title={past ? name : null} id={d.card.id} shareText={[name, sourceUrl].filter(Boolean).join('\n')} />
+    <ActionBar id={d.card.id} info={info} startsAt={card.startsAt} endsAt={card.endsAt} sourceUrl={sourceUrl} />
+    </View>
+  );
+}
+
+/** 아래에 늘 보이는 바. 접수 전이고 알림을 켤 수 있으면 알림, 그 밖에는 기관 사이트로 */
+function ActionBar({ id, info, startsAt, endsAt, sourceUrl }: { id: string; info: DdayInfo; startsAt: string | null; endsAt: string | null; sourceUrl: string | null }) {
+  const { c } = useTokens();
+  const insets = useSafeAreaInsets();
+  const { on, busy, turnOn } = useAlerts(id);
+  const status = statusText(info, startsAt);
+  const alertFirst = info.phase === 'upcoming' && !PUSH_UNAVAILABLE && !on;
+  const when = info.phase === 'upcoming' && info.days ? `${info.days}일 뒤 시작` : status.text;
+  if (!alertFirst && !sourceUrl) return null;
+  return (
+    <View style={[styles.action, { backgroundColor: c.surface, borderTopColor: c.separator, paddingBottom: insets.bottom + spacing.md }]}>
+      <View style={styles.actionText}>
+        <AppText variant="headline" tone={status.tone === 'urgent' ? 'urgent' : 'text'} numeric maxFontSizeMultiplier={1.3}>
+          {when}
+        </AppText>
+        {endsAt && info.phase !== 'closed' && info.days !== 0 ? (
+          <AppText variant="footnote" tone="textSecondary" numeric maxFontSizeMultiplier={1.3}>
+            {`${shortDate(endsAt)} 마감`}
+          </AppText>
+        ) : null}
+      </View>
+      <View style={styles.grow}>
+        {alertFirst ? (
+          <Button label={busy ? '켜는 중…' : '시작하면 알려주기'} disabled={busy} onPress={() => void turnOn()} />
+        ) : (
+          <Button
+            label={info.phase === 'open' || info.phase === 'urgent' ? '신청하러 가기' : '공고 원문 보기'}
+            accessibilityHint="기관 사이트에서 열려요"
+            onPress={() => {
+              if (!sourceUrl) return;
+              open(sourceUrl);
+              void logEvent(id, 'apply_click');
+            }}
+          />
+        )}
+      </View>
+    </View>
   );
 }
 
@@ -460,13 +556,13 @@ function Files({ title, files }: { title: string | null; files: readonly FileRow
 }
 
 function FileCard({ files }: { files: readonly FileRow[] }) {
-  const { c, scheme } = useTokens();
+  const { c } = useTokens();
   const [all, setAll] = useState(false);
   // 하나만 남기고 접지 않는다
   const collapsed = !all && files.length > FILES_SHOWN + 1;
   const list = collapsed ? files.slice(0, FILES_SHOWN) : files;
   return (
-    <View style={[styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }, styles.list]}>
+    <View style={[styles.card, { backgroundColor: c.bg }, styles.list]}>
       {list.map((f, i) => (
         <FileLink key={f.id} f={f} first={i === 0} />
       ))}
@@ -509,8 +605,8 @@ function FileLink({ f, first }: { f: FileRow; first: boolean }) {
   );
 }
 
-/** 알림 받기 (M7): 권한이 없으면 먼저 안내 시트, 거절했으면 설정으로 */
-function Alerts({ id }: { id: string }) {
+/** 알림 켜기 (M7): 권한이 없으면 먼저 안내 시트, 거절했으면 설정으로 */
+function useAlerts(id: string) {
   const push = usePush();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -538,9 +634,14 @@ function Alerts({ id }: { id: string }) {
       setBusy(false);
     }
   };
+  return { on: push.subs.has(id), push, busy, error, turnOn };
+}
+
+function Alerts({ id }: { id: string }) {
+  const { on, push, busy, error, turnOn } = useAlerts(id);
   return (
     <AlertCard
-      on={push.subs.has(id)}
+      on={on}
       summary={offsetSummary(effectiveOffsets(push, id))}
       unavailable={PUSH_UNAVAILABLE}
       busy={busy}
@@ -553,18 +654,15 @@ function Alerts({ id }: { id: string }) {
 
 /** 나와 맞는지: 프로필이 있으면 계층별 조건과 비교, 없으면 온보딩으로 안내 */
 function Match({ d, now }: { d: NoticeDetail; now: Date }) {
-  const { c, scheme } = useTokens();
+  const { c } = useTokens();
   const state = useProfile();
   const profile = state.status === 'ready' ? state.profile : null;
   if (state.status === 'loading') return null;
-  const surface = [styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }];
+  const surface = [styles.card, { backgroundColor: c.bg }];
   const result = profile ? evaluateEligibility(toRecoProfile(profile), d.eligibility.length ? d.eligibility : null, now) : null;
   return (
     <View style={styles.section}>
-      <AppText variant="title3" accessibilityRole="header">
-        나와 맞는지
-      </AppText>
-      <View style={[surface, styles.match]}>
+      <View style={[!result && surface, styles.match]}>
         {result ? (
           <>
             <EligibilityList
@@ -578,6 +676,9 @@ function Match({ d, now }: { d: NoticeDetail; now: Date }) {
           </>
         ) : (
           <>
+            <AppText variant="title3" accessibilityRole="header">
+              내가 넣을 수 있는 집일까요?
+            </AppText>
             <AppText variant="subhead" tone="textSecondary">
               조건을 알려 주면 이 공고가 나와 맞는지 확인해 드려요
             </AppText>
@@ -609,7 +710,7 @@ function chanceBasis(r: ChanceResult): string {
 
 /** 당첨 가능성: 청약홈 경쟁률(이 공고의 실제 결과 또는 같은 지역 비슷한 지난 공고)로 어림한다. 자료가 없으면 그리지 않는다 */
 function Chance({ d, now }: { d: NoticeDetail; now: Date }) {
-  const { c, scheme } = useTokens();
+  const { c } = useTokens();
   const state = useProfile();
   if (state.status === 'loading' || !d.chance.length) return null;
   const profile = state.status === 'ready' && state.profile ? toRecoProfile(state.profile) : null;
@@ -617,7 +718,7 @@ function Chance({ d, now }: { d: NoticeDetail; now: Date }) {
   if (!r) return null;
   const tone = CHANCE_TONE[r.level];
   const step = CHANCE_STEPS.indexOf(r.level);
-  const surface = [styles.card, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }];
+  const surface = [styles.card, { backgroundColor: c.bg }];
   const headline =
     r.oneIn !== null ? `대략 ${r.oneIn.toLocaleString('ko-KR')}명 중 1명` : r.rate < 1 ? '신청자가 공급보다 적었어요' : '신청자와 공급 세대 수가 비슷했어요';
   const knowsKinds = userKinds(profile, now).length > 0;
@@ -676,9 +777,25 @@ const styles = StyleSheet.create({
   meter: { flexDirection: 'row', gap: spacing.xs },
   meterStep: { flex: 1, height: spacing.xs, borderRadius: radius.pill },
   match: { gap: spacing.lg },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: spacing.sm, paddingBottom: spacing['4xl'], gap: spacing['2xl'] },
+  fill: { flex: 1 },
+  art: { width: '100%', height: size.hero },
+  // 그림 위로 둥근 시트가 겹쳐 올라온다
+  content: {
+    marginTop: -spacing['3xl'],
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderCurve: 'continuous',
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing['2xl'],
+    paddingBottom: spacing['3xl'],
+    gap: spacing['3xl'],
+  },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
+  facts: { flexDirection: 'row', paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth * 2, borderBottomWidth: StyleSheet.hairlineWidth * 2 },
+  fact: { flex: 1, alignItems: 'center', gap: spacing.xs / 2, paddingHorizontal: spacing.xs },
+  action: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingHorizontal: layout.screenPadding, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  actionText: { gap: spacing.xs / 2 },
   head: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pill: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2, borderRadius: radius.pill, borderCurve: 'continuous' },
   card: { borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.xl, gap: spacing.sm },
   section: { gap: spacing.md },

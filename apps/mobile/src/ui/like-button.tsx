@@ -1,6 +1,6 @@
 // 카드 오른쪽 위의 작은 관심 하트. 상세에 들어가지 않고 담고 뺀다.
-// 하루 수십 번 → 눌림 피드백만 (켜짐은 채운 하트 + 연한 액센트 바탕으로 바로 바뀐다). 보이는 크기는 작아도 터치 영역은 44pt.
-import { layout, radius, size, spacing } from '@homecoming/shared';
+// 하루 수십 번 → 눌림 피드백만 (켜짐은 채운 하트로 바로 바뀐다). 보이는 크기는 작아도 터치 영역은 44pt.
+import { layout, size } from '@homecoming/shared';
 import { StyleSheet } from 'react-native';
 
 import { Icon } from './icon';
@@ -22,8 +22,8 @@ export function LikeButton({ on, onToggle }: Like) {
       accessibilityState={{ selected: on }}
       testID="like-button"
       hitSlop={(layout.minTouch - size.marker) / 2}
-      style={[styles.base, on ? { backgroundColor: c.accentSoft, borderColor: c.accentText } : { backgroundColor: c.surface, borderColor: c.separator }]}>
-      <Icon name={on ? 'heart.fill' : 'heart'} size={spacing.lg} tintColor={on ? c.accentText : c.textSecondary} weight="semibold" />
+      style={styles.base}>
+      <Icon name={on ? 'heart.fill' : 'heart'} size={size.icon} tintColor={on ? c.accentText : c.textSecondary} weight="semibold" />
     </PressableScale>
   );
 }
@@ -34,7 +34,5 @@ const styles = StyleSheet.create({
     height: size.marker,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth * 2,
   },
 });

@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   grow: { flex: 1, gap: spacing.xs / 2 },
-  list: { gap: spacing.md },
+  list: { gap: spacing['2xl'] },
   state: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing['4xl'] },
   center: { textAlign: 'center' },
 });

@@ -12,3 +12,5 @@ export * from './groups';
 export * from './amounts';
 export * from './files';
 export * from './area';
+export * from './title';
+export * from './card';

@@ -1,6 +1,6 @@
 // 일정 캘린더 (M8): 달력(날짜마다 일정 점) + 고른 날의 일정 목록. 전체 / 관심만.
 // 날짜 고르기·달 넘기기는 자주 누르므로 애니메이션 없음 (선택 표시만 바로 바뀐다). 날짜를 바꾸면 선택 햅틱.
-import { kstParts, layout, monthGrid, radius, size, spacing, type CalendarTone } from '@homecoming/shared';
+import { kstParts, layout, monthGrid, noticeName, radius, size, spacing, type CalendarTone } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
@@ -138,7 +138,7 @@ export default function CalendarScreen() {
                   {`${e.name} · ${e.agency}`}
                 </AppText>
                 <AppText variant="subhead" numberOfLines={2}>
-                  {e.title}
+                  {noticeName(e.title)}
                 </AppText>
               </View>
             </PressableScale>

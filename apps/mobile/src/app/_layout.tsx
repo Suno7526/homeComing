@@ -78,7 +78,7 @@ function Root() {
     <ThemeProvider value={theme}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="notice/[id]" options={{ ...stack, headerShown: true, title: '', headerLargeTitleEnabled: false }} />
+        <Stack.Screen name="notice/[id]" options={{ contentStyle: { backgroundColor: c.surface } }} />
         <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="compare" options={{ ...stack, headerShown: true, title: '공고 비교', headerLargeTitleEnabled: false }} />
         <Stack.Screen name="calendar" options={{ ...stack, headerShown: true, title: '일정', headerLargeTitleEnabled: false }} />

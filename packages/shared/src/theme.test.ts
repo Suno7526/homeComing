@@ -25,6 +25,10 @@ describe.each(schemes)('%s 테마 대비 (WCAG AA)', (scheme) => {
     ['textSecondary', 'surface'],
     ['accentText', 'bg'],
     ['accentText', 'surface'],
+    ['textTertiary', 'surface'],
+    ['urgent', 'surface'],
+    ['accentText', 'accentSoft'],
+    ['onInk', 'ink'],
     ['onAccent', 'accent'],
   ] as const)('%s on %s ≥ 4.5', (fg, bg) => {
     expect(contrastRatio(c[fg], c[bg])).toBeGreaterThanOrEqual(4.5);
