@@ -1,6 +1,6 @@
 // 추천 순위: 자격 판정 → 콘텐츠 점수 × 행동 보정 → 정렬. 부적합·마감 공고는 기본으로 뺀다.
 import { behaviorMultiplier, behaviorReason } from './behavior';
-import { evaluateEligibility } from './eligibility';
+import { evaluateNotice } from './eligibility';
 import { recoConfig, type RecoConfig } from './reco.config';
 import { isClosed, scoreNotice } from './score';
 import type { EligibilityResult, EligibilityStatus, PreferenceVector, RankedNotice, ReasonField, RecoNotice, RecoProfile, TargetGroup } from './types';
@@ -70,14 +70,14 @@ export function rankNotices<N extends RecoNotice>(
   const out: RankedNotice<N>[] = [];
   for (const notice of notices) {
     if (!opts.includeClosed && isClosed(notice, opts.now)) continue;
-    const eligibility = evaluateEligibility(profile, notice.eligibility, opts.now, config.eligibility);
+    const eligibility = evaluateNotice(profile, notice, opts.now, config.eligibility);
     if (eligibility.status === 'ineligible' && !opts.includeIneligible) continue;
     const content = scoreNotice(profile, notice, opts.now, config.score);
     const score = Math.round(Math.min(100, Math.max(0, content.score * behaviorMultiplier(prefs, notice, config.behavior))));
     const explanations = [...eligibilityLines(eligibility), ...content.explanations];
     const reason = behaviorReason(prefs, notice, config.behavior);
     if (reason) explanations.push(reason);
-    out.push({ notice, score, eligibility, explanations });
+    out.push({ notice, score, match: content.score, eligibility, explanations });
   }
   const startOf = (r: RankedNotice<N>) => (r.notice.subscription_starts_at ? new Date(r.notice.subscription_starts_at).getTime() : Number.POSITIVE_INFINITY);
   return out.sort(

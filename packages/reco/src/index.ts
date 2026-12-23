@@ -5,11 +5,11 @@
  */
 export { behaviorMultiplier, behaviorReason, buildPreferences, noticeFeatures, type FeatureSource } from './behavior';
 export { CHANCE_LABEL, chanceLevel, chanceTag, estimateChance, userKinds, type ChanceLevel, type ChanceResult, type ChanceRow } from './chance';
-export { evaluateEligibility, possibleAges } from './eligibility';
+export { evaluateEligibility, evaluateNotice, possibleAges, specialTarget } from './eligibility';
 export { MEDIAN_INCOME, URBAN_WORKER_INCOME, medianIncome, monthlyManwon, urbanWorkerAmount, urbanWorkerIncome } from './income';
 export { GROUP_LABEL, RECO_DISCLAIMER, rankNotices, type RankOptions } from './rank';
 export { recoConfig, type RecoConfig } from './reco.config';
 export { matchRegion, normalizeSido, parseRegion } from './region';
 export { isClosed, scoreNotice } from './score';
 export type * from './types';
-export { activityTags, isStrongMatch, reasonTags, STRONG_MATCH_SCORE, type ReasonTag } from './tags';
+export { activityTags, isStrongMatch, matchReasons, reasonTags, STRONG_MATCH_SCORE, type ReasonTag } from './tags';

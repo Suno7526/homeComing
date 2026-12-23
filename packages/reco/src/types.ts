@@ -149,7 +149,10 @@ export type FeatureDim = 'region' | 'type' | 'price' | 'area';
 
 export interface RankedNotice<N extends RecoNotice = RecoNotice> {
   notice: N;
+  /** 순서를 정하는 점수 (행동 보정 포함) */
   score: number;
+  /** 희망 조건만 본 점수 (행동 보정 없음). "잘 맞아요" 표시가 어느 화면에서나 같게 이것으로 정한다 */
+  match: number;
   eligibility: EligibilityResult;
   explanations: string[];
 }

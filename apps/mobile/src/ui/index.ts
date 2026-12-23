@@ -9,6 +9,7 @@ export * from './dropdown';
 export * from './like-button';
 export * from './dday-badge';
 export * from './money';
+export * from './match-badge';
 export * from './notice-card';
 export * from './notice-row';
 export * from './notice-tile';

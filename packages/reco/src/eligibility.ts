@@ -60,6 +60,42 @@ export function evaluateEligibility(
     );
 }
 
+/** 제목에만 드러나는 특정 대상. 프로필에서 묻지 않으므로 우리가 맞다고 말할 수 없다 */
+const SPECIAL_TARGETS: readonly [RegExp, string][] = [
+  [/장애인|주거약자/, '장애인·고령자 같은 주거약자가 대상이에요'],
+  [/창업(지원|특화)/, '창업했거나 창업을 준비하는 사람이 대상이에요'],
+  [/자립준비청년|보호종료/, '자립준비청년(보호종료아동)이 대상이에요'],
+  [/중소기업|기관공급|대상기업/, '중소기업이나 그곳에서 일하는 사람이 대상이에요'],
+  [/어린이집/, '어린이집 운영자를 찾는 공고예요'],
+  [/철거민|지구주민/, '그 사업지구에 살던 주민이 대상이에요'],
+  [/남성\s*전용/, '남성만 신청할 수 있어요'],
+  [/여성\s*전용/, '여성만 신청할 수 있어요'],
+];
+
+/** 공고 제목이 특정 대상만 모집한다고 하면 그 말. 다자녀는 자녀가 둘 이상이면 해당하는 것으로 본다 */
+export function specialTarget(profile: Pick<RecoProfile, 'children_count'>, title: string): string | null {
+  const hit = SPECIAL_TARGETS.find(([re]) => re.test(title));
+  if (hit) return hit[1];
+  return /다자녀/.test(title) && (profile.children_count ?? 0) < 2 ? '자녀가 둘 이상인 가구가 대상이에요' : null;
+}
+
+/** 공고 하나의 판정: 자격 조건 + 제목의 특정 대상. 특정 대상 공고는 나머지가 다 맞아도 "확인 필요"까지만 */
+export function evaluateNotice(
+  profile: RecoProfile,
+  notice: { title: string; eligibility: readonly NoticeEligibility[] | null },
+  now: Date,
+  config: Config = recoConfig.eligibility,
+): EligibilityResult {
+  const result = evaluateEligibility(profile, notice.eligibility, now, config);
+  const special = specialTarget(profile, notice.title);
+  if (!special) return result;
+  return {
+    ...result,
+    status: result.status === 'eligible' ? 'maybe' : result.status,
+    reasons: [{ field: 'notice', level: 'check', message: `${special}. 해당하는지 확인해 주세요` }, ...result.reasons],
+  };
+}
+
 function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, config: Config): EligibilityResult {
   const reasons: EligibilityReason[] = [];
   const add = (field: ReasonField, level: ReasonLevel, message: string) => {

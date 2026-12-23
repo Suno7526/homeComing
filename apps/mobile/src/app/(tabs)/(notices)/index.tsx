@@ -7,8 +7,8 @@ import { ActivityIndicator, FlatList, Platform, RefreshControl, ScrollView, Styl
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { chanceTags, type CardTag } from '@/data/chance';
-import { useFits } from '@/data/eligibility';
+import { chanceTags } from '@/data/chance';
+import { fitProps, useFits } from '@/data/eligibility';
 import { useLikes } from '@/data/likes';
 import { useNoticeList, type CategoryFilter, type NoticeQuery, type SortKey, type StatusFilter } from '@/data/notices';
 import { useProfile } from '@/data/profile';
@@ -39,7 +39,6 @@ const RENTS = [
 const AMOUNT_NOTE = '금액이 공고문에만 있는 공고는 빠져요';
 /** 글자를 치는 동안 매번 묻지 않게 기다리는 시간 */
 const SEARCH_WAIT_MS = 300;
-const FIT: CardTag = { label: '조건이 맞아 보여요', kind: 'status' };
 const SORT: { key: SortKey; label: string }[] = [
   { key: 'deadline', label: '마감 빠른 순' },
   { key: 'latest', label: '새로 올라온 순' },
@@ -57,11 +56,7 @@ export default function NoticeListScreen() {
   const profile = profileState.status === 'ready' ? profileState.profile : null;
 
   const items = useDeferredValue(list.items);
-  const fits = useFits(
-    items.map((n) => n.id),
-    profile,
-    now,
-  );
+  const fits = useFits(items, profile, now);
   useEffect(() => {
     const t = setTimeout(() => setQuery((q) => (q.text === search.trim() ? q : { ...q, text: search.trim() })), SEARCH_WAIT_MS);
     return () => clearTimeout(t);
@@ -142,7 +137,19 @@ export default function NoticeListScreen() {
       keyboardDismissMode="on-drag"
       data={list.status === 'ready' ? list.items : []}
       keyExtractor={(n) => n.id}
-      renderItem={({ item }) => <NoticeCard notice={item} now={now} tags={[...(fits.get(item.id) === 'eligible' ? [FIT] : []), ...chanceTags(item, profile, now)]} like={likes(item.id)} onPress={() => router.push({ pathname: '/notice/[id]', params: { id: item.id } })} />}
+      renderItem={({ item }) => {
+        const { match, tags } = fitProps(fits.get(item.id));
+        return (
+          <NoticeCard
+            notice={item}
+            now={now}
+            match={match}
+            tags={[...tags, ...chanceTags(item, profile, now)]}
+            like={likes(item.id)}
+            onPress={() => router.push({ pathname: '/notice/[id]', params: { id: item.id } })}
+          />
+        );
+      }}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
       ItemSeparatorComponent={Separator}

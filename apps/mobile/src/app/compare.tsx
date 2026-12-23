@@ -1,6 +1,6 @@
 // 공고 비교 (M8): 최대 3개를 열로 나란히. 항목마다 한 줄 이름 → 공고별 값. 가장 유리한 값(보증금·월세·분양가가 가장 낮음, 면적이 가장 넓음)은 액센트 색.
 // 화면 전환은 네이티브 스택 기본. 열 빼기는 즉시 (애니메이션 없음).
-import { evaluateEligibility } from '@homecoming/reco';
+import { evaluateNotice } from '@homecoming/reco';
 import { ddayInfo, formatKstDateTime, formatWon, layout, radius, spacing } from '@homecoming/shared';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -113,7 +113,7 @@ export default function CompareScreen() {
     { label: '공급', values: items.map((x) => (x.supply_count ? `${x.supply_count.toLocaleString('ko-KR')}세대` : null)) },
     { label: '접수 시작', values: items.map((x) => (x.subscription_starts_at ? formatKstDateTime(x.subscription_starts_at) : null)) },
     { label: '접수 마감', values: items.map((x) => (x.subscription_ends_at ? formatKstDateTime(x.subscription_ends_at) : null)) },
-    ...(reco ? [{ label: '내 조건', values: items.map((x) => ELIGIBILITY_LABEL[evaluateEligibility(reco, x.eligibility, now).status]) }] : []),
+    ...(reco ? [{ label: '내 조건', values: items.map((x) => ELIGIBILITY_LABEL[evaluateNotice(reco, x, now).status]) }] : []),
   ].filter((l) => l.values.some((v) => v !== null));
 
   return (

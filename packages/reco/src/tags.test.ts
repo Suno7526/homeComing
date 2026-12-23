@@ -1,4 +1,4 @@
-import { activityTags, isStrongMatch, reasonTags, STRONG_MATCH_SCORE } from './tags';
+import { activityTags, isStrongMatch, matchReasons, reasonTags, STRONG_MATCH_SCORE } from './tags';
 import type { EligibilityResult } from './types';
 
 const el = (status: EligibilityResult['status'], group: EligibilityResult['group'] = null): EligibilityResult => ({ status, group, reasons: [] });
@@ -33,10 +33,18 @@ describe('activityTags', () => {
   });
 });
 
+describe('matchReasons', () => {
+  it('내 희망 조건과 맞은 것만 짧게', () => {
+    expect(matchReasons({ explanations: ['자격 조건 충족 (참고용)', '희망 지역(관악구)', '예산 안', '지금 접수 중', '새 공고', '자주 본 지역이에요'] })).toEqual(['원하는 지역', '예산 안']);
+    expect(matchReasons({ explanations: ['희망 유형(행복주택)', '희망 면적'] })).toEqual(['원하는 유형', '원하는 넓이']);
+    expect(matchReasons({ explanations: ['지금 접수 중'] })).toEqual([]);
+  });
+});
+
 describe('isStrongMatch', () => {
   it('자격이 맞아 보이고 점수가 기준 이상일 때만', () => {
-    expect(isStrongMatch({ eligibility: el('eligible'), score: STRONG_MATCH_SCORE })).toBe(true);
-    expect(isStrongMatch({ eligibility: el('eligible'), score: STRONG_MATCH_SCORE - 1 })).toBe(false);
-    expect(isStrongMatch({ eligibility: el('maybe'), score: 95 })).toBe(false);
+    expect(isStrongMatch({ eligibility: el('eligible'), match: STRONG_MATCH_SCORE })).toBe(true);
+    expect(isStrongMatch({ eligibility: el('eligible'), match: STRONG_MATCH_SCORE - 1 })).toBe(false);
+    expect(isStrongMatch({ eligibility: el('maybe'), match: 95 })).toBe(false);
   });
 });

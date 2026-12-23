@@ -18,6 +18,14 @@ describe('rankNotices', () => {
     expect(ids).toEqual(expect.arrayContaining(['fit', 'unknown', 'far']));
   });
 
+  it('제목이 특정 대상만 모집하면 조건이 맞아도 확인 필요', () => {
+    const status = (title: string, over = {}) => rankNotices({ ...p, ...over }, null, [notice({ title, eligibility: [youthRule] })], { now: NOW })[0]?.eligibility.status;
+    expect(status('행복주택 입주자 모집')).toBe('eligible');
+    for (const t of ['장애인 자립특화형 주택 여기가', '경기도형 창업특화주택', '자립준비청년 매입임대주택', '기숙사형 청년주택(여성전용)', '행복주택 가정어린이집 운영예정자 모집공고']) expect(status(t)).toBe('maybe');
+    expect(status('다자녀 매입임대주택', { children_count: 0 })).toBe('maybe');
+    expect(status('다자녀 매입임대주택', { children_count: 2 })).toBe('eligible');
+  });
+
   it('점수 높은 순, 같은 조건이면 확인 필요(maybe)가 적합보다 뒤', () => {
     const ids = rankNotices(p, null, [unknown, far, fit], { now: NOW }).map((r) => r.notice.id);
     expect(ids).toEqual(['fit', 'unknown', 'far']);

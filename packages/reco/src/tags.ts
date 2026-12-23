@@ -28,8 +28,20 @@ export function reasonTags(r: Pick<RankedNotice, 'eligibility' | 'explanations'>
 export const STRONG_MATCH_SCORE = 70;
 
 /** 자격이 맞아 보이고 선호 점수도 높은 공고. 카드를 강조해 먼저 눌러 보게 한다 */
-export function isStrongMatch(r: Pick<RankedNotice, 'eligibility' | 'score'>): boolean {
-  return r.eligibility.status === 'eligible' && r.score >= STRONG_MATCH_SCORE;
+export function isStrongMatch(r: Pick<RankedNotice, 'eligibility' | 'match'>): boolean {
+  return r.eligibility.status === 'eligible' && r.match >= STRONG_MATCH_SCORE;
+}
+
+const MATCH_REASONS: readonly [RegExp, string][] = [
+  [/^희망 지역/, '원하는 지역'],
+  [/^희망 유형/, '원하는 유형'],
+  [/^예산 안$/, '예산 안'],
+  [/^희망 면적$/, '원하는 넓이'],
+];
+
+/** 잘 맞는 이유를 짧은 말로: ["원하는 지역", "예산 안"]. 마감·신규처럼 내 조건과 상관없는 것은 뺀다 */
+export function matchReasons(r: Pick<RankedNotice, 'explanations'>): string[] {
+  return MATCH_REASONS.filter(([re]) => r.explanations.some((line) => re.test(line))).map(([, label]) => label);
 }
 
 /**

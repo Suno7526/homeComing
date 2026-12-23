@@ -1,8 +1,9 @@
 // 공고별 자격 조건 읽기. 추천 홈과 찾기 목록이 함께 쓴다. 판정은 기기에서 한다 (@homecoming/reco).
-import { evaluateEligibility, type EligibilityStatus, type NoticeEligibility } from '@homecoming/reco';
+import { isStrongMatch, matchReasons, rankNotices, type NoticeEligibility, type RankedNotice } from '@homecoming/reco';
 import type { ProfileAnswers } from '@homecoming/shared';
 import { useEffect, useMemo, useState } from 'react';
 
+import type { ListItem } from './notices';
 import { toRecoProfile } from './reco-profile';
 import { supabase, supabaseConfigured } from './supabase';
 
@@ -36,11 +37,18 @@ export async function fetchEligibility(ids: readonly string[]): Promise<Map<stri
   return out;
 }
 
-const NONE: ReadonlyMap<string, EligibilityStatus> = new Map();
+/** 이 공고가 나와 맞는지. strong이면 "잘 맞아요" 표시와 이유를 붙인다 (홈과 같은 기준) */
+export interface Fit {
+  eligible: boolean;
+  strong: boolean;
+  reasons: string[];
+}
+export const toFit = (r: RankedNotice): Fit => ({ eligible: r.eligibility.status === 'eligible', strong: isStrongMatch(r), reasons: matchReasons(r) });
+const NONE: ReadonlyMap<string, Fit> = new Map();
 
-/** 목록에 보이는 공고가 내 조건에 맞는지. 프로필이 없거나 못 읽으면 비어 있다 (카드는 그대로 보인다) */
-export function useFits(ids: readonly string[], profile: ProfileAnswers | null, now: Date): ReadonlyMap<string, EligibilityStatus> {
-  const key = profile ? ids.join(',') : '';
+/** 목록에 보이는 공고가 나와 맞는지. 프로필이 없거나 못 읽으면 비어 있다 (카드는 그대로 보인다). 마감된 공고는 뺀다 */
+export function useFits(items: readonly ListItem[], profile: ProfileAnswers | null, now: Date): ReadonlyMap<string, Fit> {
+  const key = profile ? items.map((n) => n.id).join(',') : '';
   const [rules, setRules] = useState<ReadonlyMap<string, NoticeEligibility[]> | null>(null);
   useEffect(() => {
     if (!key || !supabaseConfigured) return;
@@ -55,7 +63,18 @@ export function useFits(ids: readonly string[], profile: ProfileAnswers | null, 
   }, [key]);
   return useMemo(() => {
     if (!profile || !rules) return NONE;
-    const p = toRecoProfile(profile);
-    return new Map([...rules].map(([id, list]) => [id, evaluateEligibility(p, list, now).status]));
-  }, [profile, rules, now]);
+    const ranked = rankNotices(
+      toRecoProfile(profile),
+      null,
+      items.map((n) => ({ ...n.reco, eligibility: rules.get(n.id) ?? null })),
+      { now },
+    );
+    return new Map(ranked.map((r) => [r.notice.id, toFit(r)]));
+  }, [profile, rules, items, now]);
+}
+
+/** 카드에 넘길 값: 잘 맞으면 표시와 이유, 자격만 맞으면 한 마디 */
+export function fitProps(fit: Fit | undefined): { match: { reasons: string[] } | null; tags: { label: string; kind: 'status' }[] } {
+  if (fit?.strong) return { match: { reasons: fit.reasons }, tags: [] };
+  return { match: null, tags: fit?.eligible ? [{ label: '조건이 맞아 보여요', kind: 'status' }] : [] };
 }

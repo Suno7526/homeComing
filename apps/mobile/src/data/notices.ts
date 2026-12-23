@@ -1,5 +1,5 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
-import type { ChanceRow, NoticeEligibility } from '@homecoming/reco';
+import type { ChanceRow, NoticeEligibility, RecoNotice } from '@homecoming/reco';
 import { agencyShort, areasLabel, homeTypeFilter, homeTypesOf, openNoticesFilter, regionLabel, sidoNames, typeBadge, webAmountFor, webRowsForUnit, withPdfWinner, type HomeType, type RoundKind, type WebAmount } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -43,6 +43,7 @@ export interface NoticeCardRow {
   schedule_kind: string;
   detail_url: string | null;
   first_seen_at: string;
+  announce_date?: string | null;
   deposit_min: number | null;
   deposit_max: number | null;
   rent_min: number | null;
@@ -62,8 +63,33 @@ export interface ListItem extends NoticeCardData {
   id: string;
   /** 주택 유형 필터용 */
   types: readonly HomeType[];
+  /** 추천 점수·자격 판정 재료 (자격 조건은 따로 읽는다) */
+  reco: Omit<RecoNotice, 'eligibility'>;
   /** 당첨 가능성 계산 재료 (자료가 있는 공고만) */
   chance?: ChanceRow[];
+}
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+function toReco(r: NoticeCardRow): ListItem['reco'] {
+  return {
+    id: r.id,
+    title: r.title,
+    category: r.category,
+    // 추천의 "희망 유형"은 공급 유형(행복주택·매입임대…)과 맞춘다
+    house_type: r.supply_type ?? r.house_type,
+    region_sido: r.region_sido,
+    region_sigungu: r.region_sigungu,
+    region_areas: r.region_areas ?? null,
+    price_deposit_min: num(r.deposit_min),
+    price_rent_min: num(r.rent_min),
+    price_sale_min: num(r.sale_min),
+    area_min: num(r.area_min),
+    area_max: num(r.area_max),
+    subscription_starts_at: r.subscription_starts_at,
+    subscription_ends_at: r.subscription_ends_at,
+    announce_date: r.announce_date ?? null,
+  };
 }
 
 export function toCard(r: NoticeCardRow): ListItem {
@@ -75,6 +101,7 @@ export function toCard(r: NoticeCardRow): ListItem {
     houseType: r.supply_type ?? r.house_type,
     typeLabel: typeBadge({ supplyType: r.supply_type, houseType: r.house_type, title: r.title }),
     types: homeTypesOf({ supplyType: r.supply_type, houseType: r.house_type, title: r.title }),
+    reco: toReco(r),
     deposit: r.deposit_min,
     depositMax: r.deposit_max,
     rent: r.rent_min,
@@ -259,7 +286,6 @@ export interface PdfAmountRow {
   sort_order: number;
 }
 
-const num = (v: number | string | null) => (v === null ? null : Number(v));
 
 function fillWebAmounts(types: readonly HouseTypeRow[], units: readonly UnitRow[], web: readonly (WebAmount & { id: number })[]): readonly HouseTypeRow[] {
   if (web.length === 0) return types;

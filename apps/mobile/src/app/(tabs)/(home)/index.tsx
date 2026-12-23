@@ -1,5 +1,5 @@
-// 홈 (DESIGN.md 4절): 내 조건 + 이번 주 마감 날짜 줄 → 고른 날 마감 → 잘 맞는 집(옆으로 넘기는 그림 카드) → 곧 열리는 집.
-// 날짜를 누르면 그날 마감하는 집으로 바뀐다 (자주 누르는 토글이라 움직임 없음).
+// 홈 (DESIGN.md 4절): 내 조건 → 나와 잘 맞는 집(머리 영역에 걸친 목록) → 곧 마감(날짜 줄 + 고른 날) → 옆으로 넘기는 그림 카드 → 곧 열리는 집.
+// 날짜를 누르면 바로 아래 목록이 그날 마감하는 집으로 바뀐다 (자주 누르는 토글이라 움직임 없음).
 // 프로필이 없으면 온보딩으로 안내한다 (처음 한 번은 자동으로 띄운다). 판정은 참고용 문구를 늘 함께 보여 준다.
 import { isStrongMatch, RECO_DISCLAIMER, type RankedNotice } from '@homecoming/reco';
 import { closingDays, ddayInfo, duration, ease, HOUSEHOLD_OPTIONS, kstDay, layout, ONBOARDING_STEPS, optionLabel, radius, size, spacing, type ProfileAnswers } from '@homecoming/shared';
@@ -12,22 +12,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLD_START_EVENTS, useBehavior } from '@/data/behavior';
 import { dismissNotice, undoDismiss, useCollections } from '@/data/collections';
+import { fitProps, toFit } from '@/data/eligibility';
 import { useLikes } from '@/data/likes';
 import { useProfile } from '@/data/profile';
 import { useRecommendations, type RecoItem } from '@/data/recommend';
-import { AppText, Button, DismissedRow, Icon, NoticeRow, NoticeTile, PressableScale, useTokens } from '@/ui';
+import { AppText, Button, DismissedRow, Icon, NoticeCard, NoticeRow, NoticeTile, PressableScale, useTokens } from '@/ui';
 
 type Ranked = RankedNotice<RecoItem>;
 
 /** 묶음마다 처음에 보이는 수 */
+const LEAD_ROWS = 4;
 const DAY_ROWS = 5;
-const MATCH_ROWS = 6;
+const TILES = 6;
 const SOON_ROWS = 5;
 const MORE_ROWS = 10;
 /** 당겨서 새로고침할 때 머리 영역 위로 드러나는 자리 */
 const OVERSCROLL = 600;
-
-const MATCH = { label: '나와 잘 맞아요', kind: 'status' } as const;
+/** 첫 카드가 파란 머리 영역에 걸치는 높이 */
+const OVERLAP = spacing['4xl'];
 
 const openNotice = (id: string) => router.push({ pathname: '/notice/[id]', params: { id } });
 const toList = () => router.navigate('/(tabs)/(notices)');
@@ -59,6 +61,8 @@ export default function Home() {
   const likes = useLikes();
   const [justHidden, setJustHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [picked, setPicked] = useState<number | null>(null);
+  /** 잘 맞는 집을 모두 펼쳤는지 */
+  const [allLead, setAllLead] = useState(false);
   /** 고른 날의 공고를 모두 펼쳤는지 */
   const [allDay, setAllDay] = useState(false);
   const hidden = new Set(dismissed);
@@ -67,6 +71,13 @@ export default function Home() {
   const eligible = shown.filter((r) => r.eligibility.status === 'eligible');
   // 맞는 집이 있으면 그것만 세고 묶는다. 없으면 볼 만한 공고 전체
   const base = eligible.length > 0 ? eligible : shown;
+  // 맨 위 목록: 희망 조건까지 맞는 집. 없으면 자격이 맞아 보이는 집을 순위대로 (이때는 "잘 맞아요" 표시가 없다)
+  const strong = profile ? eligible.filter(isStrongMatch) : [];
+  const leadAll = !profile ? [] : strong.length > 0 ? strong : base.slice(0, LEAD_ROWS);
+  /** 희망 조건을 하나도 안 골랐다 → 잘 맞는지 알 수 없어서 고르도록 안내한다 */
+  const noWish = profile !== null && !profile.preferred_regions.length && !profile.preferred_types.length && profile.budget_deposit_max === null && profile.budget_rent_max === null;
+  const leadFolded = !allLead && leadAll.length > LEAD_ROWS + 1;
+  const lead = leadFolded ? leadAll.slice(0, LEAD_ROWS) : leadAll;
   const visible = base.filter((r) => !hidden.has(r.notice.id));
 
   const days = closingDays(
@@ -79,15 +90,16 @@ export default function Home() {
   // 하나만 남기고 접지 않는다
   const folded = !allDay && closingAll.length > DAY_ROWS + 1;
   const closing = folded ? closingAll.slice(0, DAY_ROWS) : closingAll;
-  const used = new Set(closingAll.map((r) => r.notice.id));
+  // 마감 목록은 날짜 아래 숫자와 맞아야 해서 맨 위 목록과 겹쳐도 그대로 둔다. 그 아래 묶음만 겹치지 않게
+  const used = new Set([...leadAll, ...closingAll].map((r) => r.notice.id));
   const take = (list: readonly Ranked[], n: number) => {
     const out = list.filter((r) => !used.has(r.notice.id)).slice(0, n);
     for (const r of out) used.add(r.notice.id);
     return out;
   };
-  const matches = take(
+  const tiles = take(
     base.filter((r) => phaseOf(r) !== 'upcoming'),
-    MATCH_ROWS,
+    TILES,
   );
   const soon = take(
     base.filter((r) => phaseOf(r) === 'upcoming').sort((a, b) => (a.notice.subscription_starts_at ?? '').localeCompare(b.notice.subscription_starts_at ?? '')),
@@ -115,7 +127,24 @@ export default function Home() {
           notice={r.notice.card}
           now={now}
           showStatus={showStatus}
-          note={profile && isStrongMatch(r) ? MATCH : null}
+          match={profile !== null && isStrongMatch(r)}
+          onPress={() => openNotice(r.notice.id)}
+          like={likes(r.notice.id)}
+          onDismiss={() => hide(r.notice.id)}
+        />
+      )}
+    </Animated.View>
+  );
+
+  const leadCard = (r: Ranked) => (
+    <Animated.View key={r.notice.id} layout={listLayout}>
+      {hidden.has(r.notice.id) ? (
+        <DismissedRow onUndo={() => undo(r.notice.id)} />
+      ) : (
+        <NoticeCard
+          notice={r.notice.card}
+          now={now}
+          {...fitProps(toFit(r))}
           onPress={() => openNotice(r.notice.id)}
           like={likes(r.notice.id)}
           onDismiss={() => hide(r.notice.id)}
@@ -134,7 +163,6 @@ export default function Home() {
         key={r.notice.id}
         notice={r.notice.card}
         now={now}
-        note={profile && isStrongMatch(r) ? MATCH : null}
         onPress={() => openNotice(r.notice.id)}
         like={likes(r.notice.id)}
         onDismiss={() => hide(r.notice.id)}
@@ -151,7 +179,6 @@ export default function Home() {
   };
 
   const loading = reco.status === 'loading' || profileState.status === 'loading';
-  const today = kstDay(now);
 
   return (
     <View style={styles.fill}>
@@ -178,50 +205,24 @@ export default function Home() {
           </View>
           <View accessible accessibilityRole="header">
             <AppText variant="headline" tone="onAccent">
-              {headline(profile, eligible.length)}
+              {loading ? ' ' : headline(profile, strong.length, eligible.length)}
             </AppText>
           </View>
-          <View style={styles.days}>
-            {days.map((d) => {
-              const on = d.key === day.key;
-              return (
-                <PressableScale
-                  key={d.key}
-                  containerStyle={styles.dayHit}
-                  onPress={() => {
-                    setPicked(d.key);
-                    setAllDay(false);
-                  }}
-                  accessibilityRole="togglebutton"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${d.month}월 ${d.date}일 ${d.weekday}요일, 마감 ${d.count}곳`}
-                  style={[styles.day, on && { backgroundColor: c.surface }]}>
-                  <AppText variant="footnoteBold" tone={on ? 'accentText' : 'onAccent'} maxFontSizeMultiplier={1.3}>
-                    {d.weekday}
-                  </AppText>
-                  <AppText variant="cardTitle" tone={on ? 'accentText' : 'onAccent'} numeric maxFontSizeMultiplier={1.3}>
-                    {d.date}
-                  </AppText>
-                  <AppText variant="footnoteBold" tone={on ? 'accentText' : 'onAccent'} numeric maxFontSizeMultiplier={1.3}>
-                    {d.count ? `${d.count}곳` : ' '}
-                  </AppText>
-                </PressableScale>
-              );
-            })}
-          </View>
-          <AppText variant="footnote" tone="onAccent">
-            날짜 아래 숫자는 그날 마감하는 집이에요
-          </AppText>
+          {!loading && noWish ? (
+            <AppText variant="footnote" tone="onAccent">
+              원하는 지역을 고르면 잘 맞는 집에 표시해 드려요
+            </AppText>
+          ) : null}
         </View>
 
         <View style={styles.sections}>
           {profile || profileState.status === 'loading' ? null : <Intro />}
           {loading ? (
-            <View style={styles.state}>
+            <View style={[styles.state, { backgroundColor: c.surface }]}>
               <ActivityIndicator color={c.textSecondary} />
             </View>
           ) : reco.status === 'error' ? (
-            <View style={styles.state}>
+            <View style={[styles.state, { backgroundColor: c.surface }]}>
               <AppText variant="headline">추천을 불러오지 못했어요</AppText>
               <AppText variant="subhead" tone="textSecondary" style={styles.center}>
                 인터넷 연결을 확인하고 다시 시도해 주세요
@@ -229,7 +230,7 @@ export default function Home() {
               <Button variant="secondary" compact label="다시 시도" onPress={reco.reload} />
             </View>
           ) : shown.length === 0 ? (
-            <View style={styles.state}>
+            <View style={[styles.state, { backgroundColor: c.surface }]}>
               <AppText variant="headline">지금은 맞는 공고가 없어요</AppText>
               <AppText variant="subhead" tone="textSecondary" style={styles.center}>
                 새 공고가 올라오면 여기에 먼저 보여 드릴게요
@@ -238,7 +239,44 @@ export default function Home() {
             </View>
           ) : (
             <>
-              <Section title={day.key === today ? '오늘 마감이에요' : `${day.month}월 ${day.date}일에 마감해요`}>
+              {lead.length ? (
+                <View style={[styles.lead, { backgroundColor: c.surface }]}>
+                  {lead.map(leadCard)}
+                  {leadFolded ? <Button variant="plain" label="더 보기" onPress={() => setAllLead(true)} /> : null}
+                  {noWish ? (
+                    <Button variant="secondary" label="원하는 지역 고르기" onPress={() => router.push({ pathname: '/onboarding', params: { step: 'regions', edit: '1' } })} />
+                  ) : null}
+                </View>
+              ) : null}
+              <Section title="곧 마감해요">
+                <View style={styles.days}>
+                  {days.map((d) => {
+                    const on = d.key === day.key;
+                    return (
+                      <PressableScale
+                        key={d.key}
+                        containerStyle={styles.dayHit}
+                        onPress={() => {
+                          setPicked(d.key);
+                          setAllDay(false);
+                        }}
+                        accessibilityRole="togglebutton"
+                        accessibilityState={{ selected: on }}
+                        accessibilityLabel={`${d.month}월 ${d.date}일 ${d.weekday}요일, 마감 ${d.count}곳`}
+                        style={[styles.day, on && { backgroundColor: c.ink }]}>
+                        <AppText variant="footnoteBold" tone={on ? 'onInk' : 'textSecondary'} maxFontSizeMultiplier={1.3}>
+                          {d.weekday}
+                        </AppText>
+                        <AppText variant="cardTitle" tone={on ? 'onInk' : 'text'} numeric maxFontSizeMultiplier={1.3}>
+                          {d.date}
+                        </AppText>
+                        <AppText variant="footnoteBold" tone={on ? 'onInk' : 'accentText'} numeric maxFontSizeMultiplier={1.3}>
+                          {d.count ? `${d.count}곳` : ' '}
+                        </AppText>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
                 {closing.length ? (
                   closing.map((r) => row(r, false))
                 ) : (
@@ -248,13 +286,13 @@ export default function Home() {
                 )}
                 {folded ? <Button variant="plain" label={`${closingAll.length - DAY_ROWS}곳 더 보기`} onPress={() => setAllDay(true)} /> : null}
               </Section>
-              {matches.length ? (
+              {tiles.length ? (
                 <View style={styles.shelf}>
                   <AppText variant="title3" accessibilityRole="header" style={styles.shelfTitle}>
                     {profile ? '이런 집은 어때요?' : '지금 받고 있어요'}
                   </AppText>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.tiles}>
-                    {matches.map(tile)}
+                    {tiles.map(tile)}
                   </ScrollView>
                 </View>
               ) : null}
@@ -280,8 +318,9 @@ function who(p: ProfileAnswers): string {
   return [p.birth_year ? `${p.birth_year}년생` : null, household ? (household.includes('가구') ? household : `${household} 가구`) : null].filter(Boolean).join(' · ') || '내 조건';
 }
 
-function headline(profile: ProfileAnswers | null, eligible: number): string {
+function headline(profile: ProfileAnswers | null, strong: number, eligible: number): string {
   if (!profile) return '지금 볼 수 있는 집';
+  if (strong > 0) return '나와 잘 맞는 집';
   return eligible > 0 ? '조건이 맞아 보이는 집' : '조건을 확인해 볼 집';
 }
 
@@ -316,8 +355,8 @@ const styles = StyleSheet.create({
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },
   hero: {
     paddingHorizontal: layout.screenPadding,
-    paddingBottom: spacing.xl,
-    gap: spacing.md,
+    paddingBottom: spacing.lg + OVERLAP,
+    gap: spacing.xs,
     borderBottomLeftRadius: radius.sheet,
     borderBottomRightRadius: radius.sheet,
     borderCurve: 'continuous',
@@ -326,10 +365,11 @@ const styles = StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   who: { minHeight: layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.xs / 2 },
   calendar: { width: layout.minTouch, height: layout.minTouch, alignItems: 'center', justifyContent: 'center', marginRight: -spacing.md },
-  days: { flexDirection: 'row' },
+  days: { flexDirection: 'row', marginTop: spacing.sm },
   dayHit: { flex: 1 },
   day: { alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radius.lg, borderCurve: 'continuous' },
-  sections: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.md },
+  sections: { paddingHorizontal: spacing.lg, marginTop: -OVERLAP, gap: spacing.md },
+  lead: { padding: spacing.lg, gap: spacing.xl, borderRadius: radius.xl, borderCurve: 'continuous' },
   section: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.sm, gap: spacing.xs, borderRadius: radius.xl, borderCurve: 'continuous' },
   shelf: { gap: spacing.md, paddingVertical: spacing.md },
   shelfTitle: { paddingHorizontal: spacing.lg },
@@ -338,6 +378,6 @@ const styles = StyleSheet.create({
   hiddenTile: { width: size.tile, justifyContent: 'center', padding: spacing.lg, borderRadius: radius.xl, borderCurve: 'continuous' },
   none: { paddingVertical: spacing.md },
   intro: { padding: spacing.xl, borderRadius: radius.xl, borderCurve: 'continuous', gap: spacing.md },
-  state: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing['4xl'] },
+  state: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing['4xl'], paddingHorizontal: spacing.lg, borderRadius: radius.xl, borderCurve: 'continuous' },
   center: { textAlign: 'center' },
 });

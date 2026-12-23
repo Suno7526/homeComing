@@ -12,7 +12,7 @@ import { PressableScale } from './pressable-scale';
 import { AppText } from './text';
 import { useTokens } from './tokens';
 
-export function NoticeTile({ notice, now, note, onPress, like, onDismiss }: Omit<NoticeRowProps, 'showStatus'>) {
+export function NoticeTile({ notice, now, onPress, like, onDismiss }: Omit<NoticeRowProps, 'showStatus' | 'match'>) {
   const { c } = useTokens();
   const status = statusText(ddayInfo({ startsAt: notice.startsAt, endsAt: notice.endsAt }, now), notice.startsAt);
   const area = areaView(notice.area, notice.areaMax);
@@ -32,7 +32,7 @@ export function NoticeTile({ notice, now, note, onPress, like, onDismiss }: Omit
         if (e.nativeEvent.actionName === 'dismiss') onDismiss();
       }}
       testID="notice-card"
-      accessibilityLabel={[note?.label, notice.typeLabel, name, status.text, meta, price.main, price.sub].filter(Boolean).join(', ')}
+      accessibilityLabel={[notice.typeLabel, name, status.text, meta, price.main, price.sub].filter(Boolean).join(', ')}
       style={[styles.tile, { backgroundColor: c.surface }]}>
       <TypeArt notice={notice} style={styles.art} />
       <View style={[styles.like, { backgroundColor: c.surface }]}>

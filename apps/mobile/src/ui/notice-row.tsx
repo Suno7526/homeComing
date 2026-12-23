@@ -7,6 +7,7 @@ import { askDismiss } from './dismiss-sheet';
 import { TypeArt } from './home-art';
 import type { Like } from './like-button';
 import type { NoticeCardData } from './notice-card';
+import { MATCH_LABEL, MatchBadge } from './match-badge';
 import { statusText } from './notice-status';
 import { PressableScale } from './pressable-scale';
 import { AppText } from './text';
@@ -16,14 +17,14 @@ export interface NoticeRowProps {
   now: Date;
   /** 두 번째 줄 앞에 접수 상태를 붙인다 (날짜로 묶인 목록에서는 뺀다) */
   showStatus?: boolean;
-  /** 한 마디. status("나와 잘 맞아요")만 액센트 색 */
-  note?: { label: string; kind: 'status' | 'fit' } | null;
+  /** 나와 잘 맞는 공고면 이름 위에 표시 */
+  match?: boolean;
   onPress: () => void;
   like: Like;
   onDismiss: () => void;
 }
 
-export function NoticeRow({ notice, now, showStatus = false, note, onPress, like, onDismiss }: NoticeRowProps) {
+export function NoticeRow({ notice, now, showStatus = false, match = false, onPress, like, onDismiss }: NoticeRowProps) {
   const info = ddayInfo({ startsAt: notice.startsAt, endsAt: notice.endsAt }, now);
   const status = statusText(info, notice.startsAt);
   const area = areaView(notice.area, notice.areaMax);
@@ -43,10 +44,11 @@ export function NoticeRow({ notice, now, showStatus = false, note, onPress, like
         if (e.nativeEvent.actionName === 'dismiss') onDismiss();
       }}
       testID="notice-card"
-      accessibilityLabel={[note?.label, notice.typeLabel, name, status.text, meta, price.main, price.sub].filter(Boolean).join(', ')}
+      accessibilityLabel={[match ? MATCH_LABEL : null, notice.typeLabel, name, status.text, meta, price.main, price.sub].filter(Boolean).join(', ')}
       style={styles.row}>
       <TypeArt notice={notice} style={styles.art} />
       <View style={styles.main}>
+        {match ? <MatchBadge /> : null}
         <AppText variant="rowTitle" numberOfLines={2}>
           {name}
         </AppText>
@@ -56,11 +58,6 @@ export function NoticeRow({ notice, now, showStatus = false, note, onPress, like
         {showStatus ? (
           <AppText variant="footnoteBold" tone={status.tone} numeric>
             {status.text}
-          </AppText>
-        ) : null}
-        {note ? (
-          <AppText variant={note.kind === 'status' ? 'footnoteBold' : 'footnote'} tone={note.kind === 'status' ? 'accentText' : 'textSecondary'} numberOfLines={1}>
-            {note.label}
           </AppText>
         ) : null}
       </View>

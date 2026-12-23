@@ -11,6 +11,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut } from 'react-native-rean
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { chanceTags } from '@/data/chance';
+import { fitProps, useFits } from '@/data/eligibility';
 import { useLikes } from '@/data/likes';
 import { useMapData, type MapSpot } from '@/data/map';
 import { useProfile } from '@/data/profile';
@@ -62,6 +63,8 @@ export default function MapScreen() {
   };
 
   const selectedIds = selected ? [...new Set(selected.spots.flatMap((s) => s.noticeIds))] : [];
+  const selectedCards = selectedIds.map((id) => data?.notices.get(id)).filter((n) => n !== undefined);
+  const fits = useFits(selectedCards, profile, now);
   const selectedTitle = selected
     ? selected.spots.length === 1
       ? selected.spots[0].approximate
@@ -139,11 +142,19 @@ export default function MapScreen() {
             <Button variant="plain" compact label="닫기" onPress={() => setSelected(null)} />
           </View>
           <ScrollView contentContainerStyle={styles.cards} showsVerticalScrollIndicator={false}>
-            {selectedIds.map((id) => {
-              const n = data?.notices.get(id);
-              return n ? (
-                <NoticeCard key={id} notice={n} now={now} tags={chanceTags(n, profile, now)} like={likes(id)} onPress={() => router.push({ pathname: '/notice/[id]', params: { id } })} />
-              ) : null;
+            {selectedCards.map((n) => {
+              const { match, tags } = fitProps(fits.get(n.id));
+              return (
+                <NoticeCard
+                  key={n.id}
+                  notice={n}
+                  now={now}
+                  match={match}
+                  tags={[...tags, ...chanceTags(n, profile, now)]}
+                  like={likes(n.id)}
+                  onPress={() => router.push({ pathname: '/notice/[id]', params: { id: n.id } })}
+                />
+              );
             })}
           </ScrollView>
         </Animated.View>

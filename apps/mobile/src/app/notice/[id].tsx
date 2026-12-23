@@ -1,7 +1,7 @@
 // 공고 상세 (DESIGN.md 4절): 집 그림 위로 올라온 시트 → 이름·위치 → 핵심 숫자 3개 → 나와 맞는지 → 접수 기간 띠·일정 → 금액·주택형 → 당첨 가능성 → 알림·첨부·문의.
 // 아래에 늘 보이는 바: 언제까지인지 + 지금 할 일 하나 (접수 중이면 신청, 접수 전이면 알림).
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
-import { CHANCE_LABEL, estimateChance, evaluateEligibility, GROUP_LABEL, RECO_DISCLAIMER, userKinds, type ChanceLevel, type ChanceResult } from '@homecoming/reco';
+import { CHANCE_LABEL, estimateChance, evaluateNotice, GROUP_LABEL, RECO_DISCLAIMER, userKinds, type ChanceLevel, type ChanceResult } from '@homecoming/reco';
 import {
   amountRange,
   areaView,
@@ -660,7 +660,7 @@ function Match({ d, now }: { d: NoticeDetail; now: Date }) {
   const profile = state.status === 'ready' ? state.profile : null;
   if (state.status === 'loading') return null;
   const surface = [styles.card, { backgroundColor: c.bg }];
-  const result = profile ? evaluateEligibility(toRecoProfile(profile), d.eligibility.length ? d.eligibility : null, now) : null;
+  const result = profile ? evaluateNotice(toRecoProfile(profile), { title: d.card.title, eligibility: d.eligibility.length ? d.eligibility : null }, now) : null;
   return (
     <View style={styles.section}>
       <View style={[!result && surface, styles.match]}>

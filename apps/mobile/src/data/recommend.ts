@@ -61,27 +61,15 @@ async function withEligibility(rows: Row[]): Promise<RecoItem[]> {
   const pending = fetchChances(rows.map((r) => r.id));
   const byNotice = await fetchEligibility(rows.map((r) => r.id));
   const chances = await pending;
-  return rows.map((r) => ({
-    id: r.id,
-    title: r.title,
-    category: r.category,
-    // 추천의 "희망 유형"은 공급 유형(행복주택·매입임대…)과 맞춘다
-    house_type: r.supply_type ?? r.house_type,
-    region_sido: r.region_sido,
-    region_sigungu: r.region_sigungu,
-    region_areas: r.region_areas ?? null,
-    price_deposit_min: num(r.deposit_min),
-    price_rent_min: num(r.rent_min),
-    price_sale_min: num(r.sale_min),
-    area_min: num(r.area_min),
-    area_max: num(r.area_max),
-    subscription_starts_at: r.subscription_starts_at,
-    subscription_ends_at: r.subscription_ends_at,
-    announce_date: r.announce_date,
-    eligibility: byNotice.get(r.id) ?? null,
-    card: { ...toCard(r), chance: chances.get(r.id) },
-    supply_count: num(r.supply_count_total),
-  }));
+  return rows.map((r) => {
+    const card = toCard(r);
+    return {
+      ...card.reco,
+      eligibility: byNotice.get(r.id) ?? null,
+      card: { ...card, chance: chances.get(r.id) },
+      supply_count: num(r.supply_count_total),
+    };
+  });
 }
 
 export type RecoState =

@@ -7,6 +7,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { chanceTags } from '@/data/chance';
 import { clearRecent, COMPARE_MAX, useCards, useCollections } from '@/data/collections';
+import { fitProps, useFits } from '@/data/eligibility';
 import { useLikes } from '@/data/likes';
 import { useProfile } from '@/data/profile';
 import { AppText, Button, Chip, HeaderButton, NoticeCard, PressableScale, useTokens } from '@/ui';
@@ -23,6 +24,7 @@ export default function SavedScreen() {
   const cards = useCards(ids);
   const profileState = useProfile();
   const profile = profileState.status === 'ready' ? profileState.profile : null;
+  const fits = useFits(cards.items, profile, now);
   const likes = useLikes();
   const { c } = useTokens();
 
@@ -79,9 +81,10 @@ export default function SavedScreen() {
         </View>
       ) : (
         <View style={styles.list}>
-          {cards.items.map((n) => (
-            <NoticeCard key={n.id} notice={n} now={now} tags={chanceTags(n, profile, now)} like={likes(n.id)} onPress={() => openNotice(n.id)} />
-          ))}
+          {cards.items.map((n) => {
+            const { match, tags } = fitProps(fits.get(n.id));
+            return <NoticeCard key={n.id} notice={n} now={now} match={match} tags={[...tags, ...chanceTags(n, profile, now)]} like={likes(n.id)} onPress={() => openNotice(n.id)} />;
+          })}
           {mode === 'recent' ? <Button variant="plain" label="최근 본 기록 지우기" onPress={clearRecent} /> : null}
         </View>
       )}
