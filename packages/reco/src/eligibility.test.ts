@@ -71,8 +71,30 @@ describe('evaluateEligibility', () => {
   });
 
   it('자동차가액 초과', () => {
-    const r = evaluateEligibility(profile({ car_value_bracket: 4_563 }), eligibility({ car_asset_limit: 37_080_000 }), NOW);
-    expect(level(r, 'car')).toBe('fail');
+    const car = (value: number | null, limit: number) => evaluateEligibility(profile({ car_value_bracket: value }), eligibility({ car_asset_limit: limit }), NOW);
+    expect(level(car(99_999_999, 45_420_000), 'car')).toBe('fail');
+    expect(level(car(4_542, 45_420_000), 'car')).toBe('ok');
+    expect(level(car(4_542, 37_080_000), 'car')).toBe('check');
+    // 행복주택 대학생: 차가 없어야 한다
+    expect(level(car(0, 0), 'car')).toBe('ok');
+    expect(level(car(4_542, 0), 'car')).toBe('fail');
+  });
+
+  it('자동차를 답하지 않았으면 조건만 알려 주고 판정은 그대로', () => {
+    const r = evaluateEligibility({ ...youth, car_value_bracket: null }, { ...youthRule, car_asset_limit: 45_420_000 }, NOW);
+    expect(r.status).toBe('eligible');
+    expect(r.reasons.find((x) => x.field === 'car')).toEqual({ field: 'car', level: 'info', message: '자동차가 있다면 4,542만 원 이하여야 해요' });
+  });
+
+  it('한도 금액은 반올림하지 않는다', () => {
+    const r = evaluateEligibility(profile({ total_assets_bracket: 34_500 }), eligibility({ asset_limit: 345_000_000 }), NOW);
+    expect(r.reasons.find((x) => x.field === 'assets')?.message).toBe('총자산 3억 4,500만 원 이하 · 조건 3억 4,500만 원 이하');
+  });
+
+  it('영구임대: 50% 기준에 1인 70%·2인 60%', () => {
+    const rule = eligibility({ income_limit_pct: 50, income_basis: 'urban_worker', income_small_plus: true });
+    const at = (household_size: number) => level(evaluateEligibility(profile({ household_size, monthly_income_bracket: 70 }), rule, NOW), 'income');
+    expect([at(1), at(2), at(3)]).toEqual(['ok', 'check', 'fail']);
   });
 
   it('무주택 아님 → ineligible', () => {
@@ -131,7 +153,7 @@ describe('evaluateEligibility', () => {
   it('정보 누락: 프로필이 비면 모든 조건이 확인 필요 → maybe', () => {
     const r = evaluateEligibility(profile(), youthRule, NOW);
     expect(r.status).toBe('maybe');
-    expect(r.reasons.every((x) => x.level === 'check')).toBe(true);
+    expect(r.reasons.every((x) => x.level === 'check' || (x.field === 'car' && x.level === 'info'))).toBe(true);
   });
 
   it('공고에 자격 정보가 없으면 maybe', () => {

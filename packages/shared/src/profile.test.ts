@@ -3,6 +3,7 @@ import { recoConfig } from '../../reco/src/reco.config';
 import {
   answeredCount,
   ASSET_OPTIONS,
+  CAR_OPTIONS,
   EMPTY_ANSWERS,
   INCOME_OPTIONS,
   incomeOptions,
@@ -19,6 +20,7 @@ describe('온보딩 선택지', () => {
   it('소득·자산 구간 값이 추천 설정의 구간 상한과 같다', () => {
     expect(INCOME_OPTIONS.map((o) => o.value)).toEqual([...recoConfig.eligibility.incomeBrackets]);
     expect(ASSET_OPTIONS.map((o) => o.value)).toEqual([...recoConfig.eligibility.assetBrackets]);
+    expect(CAR_OPTIONS.map((o) => o.value)).toEqual([...recoConfig.eligibility.carBrackets]);
   });
   it('소득 선택지: 가구원 수를 알면 금액, 값은 % 구간 그대로', () => {
     const one = incomeOptions(urbanWorkerIncome(1));
@@ -30,8 +32,8 @@ describe('온보딩 선택지', () => {
   it('시·도 값은 겹치지 않는다', () => {
     expect(new Set(SIDO_OPTIONS.map((o) => o.value)).size).toBe(SIDO_OPTIONS.length);
   });
-  it('질문은 12개, id가 겹치지 않는다', () => {
-    expect(new Set(ONBOARDING_STEPS.map((s) => s.id)).size).toBe(12);
+  it('질문은 13개, id가 겹치지 않는다', () => {
+    expect(new Set(ONBOARDING_STEPS.map((s) => s.id)).size).toBe(13);
   });
 });
 

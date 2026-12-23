@@ -200,6 +200,8 @@ export type RunStatus = 'ok' | 'partial' | 'failed';
 
 const MAX_ERRORS = 20;
 const DAY = 86_400_000;
+/** 한국 날짜 YYYY-MM-DD */
+const kstToday = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
 
 /** KST 기준 날짜 조각 */
 function kst(date: Date) {
@@ -663,6 +665,7 @@ export async function runIngest(
         title: input.title,
         houseType: input.house_type,
         supplyType: input.supply_type,
+        announceDate: input.announce_date,
         areas: input.house_types.map((h) => h.exclusive_area),
         ...(input.source === 'lh' ? { ranks: lhRankText(input.raw), sourceRef: 'LH 공고 상세' } : {}),
       });
@@ -762,7 +765,7 @@ export async function runGhPdf(board: ApiClient, store: IngestStore, log: Logger
       stats.failed += 1;
       continue;
     }
-    const rows = extractEligibility({ title: c.title, houseType: c.house_type, text, source: 'pdf', sourceRef: c.file_name });
+    const rows = extractEligibility({ title: c.title, houseType: c.house_type, text, source: 'pdf', sourceRef: c.file_name, announceDate: kstToday(clock()) });
     const r = await store.setEligibility({ source: 'gh', source_notice_id: c.source_notice_id, rows, pdf: { url: c.file_url, ok: true } });
     if (r.ok) stats.read += 1;
     else {
@@ -816,7 +819,7 @@ export async function runLocorpPdf(board: ApiClient, store: IngestStore, log: Lo
       continue;
     }
     // 후보는 최근 60일 공고라서 오늘 근처 날짜만 접수 기간으로 본다
-    const range = parseLocorpPeriod(text, new Date(clock() + 9 * 3_600_000).toISOString().slice(0, 10));
+    const range = parseLocorpPeriod(text, kstToday(clock()));
     if (range?.start) {
       const r = await store.setLocorpPeriod({
         source_notice_id: id,
@@ -826,7 +829,7 @@ export async function runLocorpPdf(board: ApiClient, store: IngestStore, log: Lo
       if (r.ok) stats.periods! += 1;
       else fail({ ...r.error, message: `locorp-pdf ${id}: ${r.error.message}` });
     }
-    const rows = extractEligibility({ title: c.title, houseType: c.house_type, text, source: 'pdf', sourceRef: c.file_name });
+    const rows = extractEligibility({ title: c.title, houseType: c.house_type, text, source: 'pdf', sourceRef: c.file_name, announceDate: kstToday(clock()) });
     const r = await store.setEligibility({ source: 'locorp', source_notice_id: id, rows, pdf: { url: c.file_url, ok: true } });
     if (r.ok) stats.read += 1;
     else {

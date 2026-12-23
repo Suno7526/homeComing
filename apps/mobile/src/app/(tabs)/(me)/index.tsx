@@ -3,6 +3,7 @@
 import {
   answeredCount,
   ASSET_OPTIONS,
+  CAR_OPTIONS,
   CHILDREN_OPTIONS,
   DEPOSIT_OPTIONS,
   formatWon,
@@ -47,6 +48,7 @@ const SHORT_TITLE: Record<StepId, string> = {
   homeless: '주택 소유',
   income: '소득',
   assets: '총자산',
+  car: '자동차',
   subscription: '청약통장',
   residence: '사는 곳',
   regions: '살고 싶은 곳',
@@ -71,7 +73,10 @@ function valueOf(id: StepId, a: ProfileAnswers): string | null {
     case 'income':
       return optionLabel(incomeOptions(a.household_size === null ? null : urbanWorkerIncome(a.household_size)), a.monthly_income_bracket);
     case 'assets':
-      return optionLabel(ASSET_OPTIONS, a.total_assets_bracket);
+      // 예전 구간(2억 5,400만 원)으로 저장한 프로필은 금액으로 보여 준다
+      return optionLabel(ASSET_OPTIONS, a.total_assets_bracket) ?? (a.total_assets_bracket === null ? null : `${formatWon(a.total_assets_bracket * 10_000)} 이하`);
+    case 'car':
+      return optionLabel(CAR_OPTIONS, a.car_value_bracket);
     case 'subscription':
       return a.has_subscription_account === false ? '없어요' : optionLabel(SUBSCRIPTION_OPTIONS, a.subscription_months);
     case 'residence':

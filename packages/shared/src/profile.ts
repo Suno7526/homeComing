@@ -11,6 +11,8 @@ export interface ProfileAnswers {
   is_homeless: boolean | null;
   monthly_income_bracket: number | null;
   total_assets_bracket: number | null;
+  /** 만 원. 0은 자동차 없음 */
+  car_value_bracket: number | null;
   has_subscription_account: boolean | null;
   subscription_months: number | null;
   residence_sido: string | null;
@@ -31,6 +33,7 @@ export const EMPTY_ANSWERS: ProfileAnswers = {
   is_homeless: null,
   monthly_income_bracket: null,
   total_assets_bracket: null,
+  car_value_bracket: null,
   has_subscription_account: null,
   subscription_months: null,
   residence_sido: null,
@@ -130,10 +133,17 @@ export const ASSET_OPTIONS: Option<number>[] = [
   { value: 5_000, label: '5천만 원 이하' },
   { value: 10_000, label: '1억 원 이하' },
   { value: 20_000, label: '2억 원 이하' },
-  { value: 25_400, label: '2억 5,400만 원 이하' },
+  { value: 24_500, label: '2억 4,500만 원 이하' },
   { value: 34_500, label: '3억 4,500만 원 이하' },
   { value: 50_000, label: '5억 원 이하' },
   { value: 99_999_999, label: '5억 원보다 많아요' },
+];
+
+/** 자동차 가액 구간 상한, 만 원 (reco carBrackets와 같다). 4,542만 원은 2026년 공공임대 공통 한도 */
+export const CAR_OPTIONS: Option<number>[] = [
+  { value: 0, label: '차가 없어요' },
+  { value: 4_542, label: '4,542만 원 이하예요' },
+  { value: 99_999_999, label: '4,542만 원보다 비싸요' },
 ];
 
 /** 청약통장 가입 기간. 0은 통장 없음, 나머지는 구간 하한(개월)이라 조건 비교가 보수적이다 */
@@ -194,6 +204,7 @@ export type StepId =
   | 'homeless'
   | 'income'
   | 'assets'
+  | 'car'
   | 'subscription'
   | 'residence'
   | 'regions'
@@ -216,6 +227,7 @@ export const ONBOARDING_STEPS: readonly Step[] = [
   { id: 'homeless', title: '지금 집이 있나요?', caption: '대부분 공공주택은 무주택이어야 해요' },
   { id: 'income', title: '가구 소득은 어느 정도예요?', caption: '함께 사는 가족 모두의 세전 월 소득을 더한 금액이에요. 잘 모르면 건너뛰어도 돼요' },
   { id: 'assets', title: '총자산은 어느 정도예요?', caption: '부동산·예금·자동차 등을 합친 금액이에요' },
+  { id: 'car', title: '자동차가 있어요?', caption: '가족이 가진 차 중 가장 비싼 차의 지금 가격으로 골라요' },
   { id: 'subscription', title: '청약통장은 얼마나 됐어요?' },
   { id: 'residence', title: '지금 어디에 살아요?', caption: '거주지 조건을 확인할 때 써요' },
   { id: 'regions', title: '어디에서 살고 싶어요?', caption: '여러 곳을 골라도 돼요' },
@@ -245,6 +257,7 @@ export function answeredCount(a: ProfileAnswers): number {
     a.is_homeless !== null,
     a.monthly_income_bracket !== null,
     a.total_assets_bracket !== null,
+    a.car_value_bracket !== null,
     a.has_subscription_account !== null,
     a.residence_sido !== null,
     a.preferred_regions.length > 0,

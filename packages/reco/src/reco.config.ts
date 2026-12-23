@@ -37,9 +37,9 @@ export const recoConfig: RecoConfig = {
     /** user_profiles.monthly_income_bracket 구간 상한(도시근로자 월평균소득 대비 %). 999는 150% 초과 */
     incomeBrackets: [50, 70, 100, 120, 150, 999],
     /** user_profiles.total_assets_bracket 구간 상한(만 원) */
-    assetBrackets: [5_000, 10_000, 20_000, 25_400, 34_500, 50_000, 99_999_999],
+    assetBrackets: [5_000, 10_000, 20_000, 24_500, 34_500, 50_000, 99_999_999],
     /** user_profiles.car_value_bracket 구간 상한(만 원) */
-    carBrackets: [0, 1_000, 2_000, 3_708, 4_563, 99_999_999],
+    carBrackets: [0, 4_542, 99_999_999],
   },
   score: {
     /** 합이 100 */

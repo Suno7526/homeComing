@@ -268,6 +268,7 @@ export function normalizeSh(item: ShListItem, detail: ShDetail | null): NoticePa
     eligibility: extractEligibility({
       title: item.title,
       houseType: shHouseType(item.title),
+      announceDate: item.posted,
       text: detail?.text ?? null,
       source: 'text',
       sourceRef: detail ? 'SH 상세 본문' : null,

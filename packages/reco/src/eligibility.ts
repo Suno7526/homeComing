@@ -9,7 +9,12 @@ import type { EligibilityReason, EligibilityResult, NoticeEligibility, ReasonFie
 type Config = RecoConfig['eligibility'];
 
 const won = (manwon: number) => manwon * 10_000;
-const eok = (v: number) => (v >= 100_000_000 ? `${Math.round(v / 10_000_000) / 10}억 원` : `${Math.round(v / 10_000).toLocaleString('ko-KR')}만 원`);
+/** 한도는 만 원 단위까지 그대로 보여 준다: "3억 4,500만 원" */
+const eok = (v: number) => {
+  const m = Math.round(v / 10_000);
+  const rest = m % 10_000;
+  return `${[m >= 10_000 ? `${Math.floor(m / 10_000)}억` : null, rest || m < 10_000 ? `${rest.toLocaleString('ko-KR')}만` : null].filter(Boolean).join(' ')} 원`;
+};
 
 const kstYear = (now: Date) => new Date(now.getTime() + 9 * 3_600_000).getUTCFullYear();
 
@@ -111,12 +116,28 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
   // 총자산·자동차가액 (구간은 만 원, 조건은 원)
   const money = (field: 'assets' | 'car', label: string, bracket: number | null, brackets: readonly number[], limit: number | null) => {
     if (limit === null) return;
+    if (bracket === null && field === 'car') {
+      // 자동차를 묻지 않은 프로필: 조건은 알려 주되 판정은 바꾸지 않는다 (차가 없는 사람이 많다)
+      add('car', 'info', limit === 0 ? '자동차가 없어야 해요' : `자동차가 있다면 ${eok(limit)} 이하여야 해요`);
+      return;
+    }
+    if (field === 'car' && bracket === 0) {
+      add('car', 'ok', '자동차 없음');
+      return;
+    }
+    if (field === 'car' && limit === 0) {
+      add('car', 'fail', '자동차가 없어야 해요');
+      return;
+    }
     if (bracket === null) {
       add(field, 'check', `${label} 조건(${eok(limit)} 이하)을 확인해 주세요`);
       return;
     }
     const level = bracketLevel(won(bracket), brackets.map(won), limit);
-    add(field, level, `${label} ${eok(won(bracket))} 이하 구간 · 조건 ${eok(limit)} 이하`);
+    // 맨 위 구간은 상한이 없다 ("…보다 비싸요")
+    const over = bracket >= 99_999_999;
+    const mine = over ? `${eok(won(brackets.at(-2) ?? 0))} 초과` : `${eok(won(bracket))} 이하`;
+    add(field, level, `${label} ${mine} · 조건 ${eok(limit)} 이하`);
   };
   money('assets', '총자산', profile.total_assets_bracket, config.assetBrackets, rule.asset_limit);
   money('car', '자동차가액', profile.car_value_bracket, config.carBrackets, rule.car_asset_limit);

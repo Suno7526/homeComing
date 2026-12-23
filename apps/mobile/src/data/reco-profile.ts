@@ -8,7 +8,7 @@ export function toRecoProfile(a: ProfileAnswers | null): RecoProfile {
     household_size: a?.household_size ?? null,
     monthly_income_bracket: a?.monthly_income_bracket ?? null,
     total_assets_bracket: a?.total_assets_bracket ?? null,
-    car_value_bracket: null,
+    car_value_bracket: a?.car_value_bracket ?? null,
     is_homeless: a?.is_homeless ?? null,
     marital_status: a?.marital_status ?? null,
     marriage_years: a?.marriage_years ?? null,

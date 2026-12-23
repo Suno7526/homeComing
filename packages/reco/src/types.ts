@@ -98,7 +98,8 @@ export interface RecoEvent {
 export type EligibilityStatus = 'eligible' | 'maybe' | 'ineligible';
 
 /** ok: 충족, check: 확인 필요, fail: 미충족 */
-export type ReasonLevel = 'ok' | 'check' | 'fail';
+/** info: 알려만 주고 판정에는 넣지 않는다 */
+export type ReasonLevel = 'ok' | 'check' | 'fail' | 'info';
 
 export type ReasonField =
   | 'notice'

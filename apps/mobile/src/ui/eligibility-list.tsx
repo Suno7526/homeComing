@@ -18,6 +18,7 @@ const ICON: Record<ReasonLevel, { name: IconName; tone: ColorToken; a11y: string
   ok: { name: 'checkmark.circle.fill', tone: 'accentText', a11y: '맞음' },
   check: { name: 'questionmark.circle.fill', tone: 'muted', a11y: '확인 필요' },
   fail: { name: 'xmark.circle.fill', tone: 'urgent', a11y: '맞지 않음' },
+  info: { name: 'questionmark.circle.fill', tone: 'muted', a11y: '참고' },
 };
 
 export interface EligibilityListProps {
@@ -30,7 +31,7 @@ export interface EligibilityListProps {
 export function EligibilityList({ status, reasons, basis }: EligibilityListProps) {
   const { c } = useTokens();
   // 확인할 것 → 맞지 않는 것 → 맞는 것 순으로 (행동할 것이 먼저)
-  const order: ReasonLevel[] = ['check', 'fail', 'ok'];
+  const order: ReasonLevel[] = ['check', 'fail', 'ok', 'info'];
   const sorted = [...reasons].sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level));
   return (
     <View style={styles.wrap}>

@@ -1,11 +1,12 @@
 // 유형별 법정 자격 기준 (기본값). 공고문에서 더 정확한 값을 읽으면 그 값이 우선한다.
 // 근거: 공공주택 특별법 시행규칙 [시행 2026. 11. 13.] [국토교통부령 제1637호] 별표 3·4·5·5의2(각 개정 2026. 6. 22.), 제18조.
-// 2026-12-20 국가법령정보센터 원문(별표 이미지)을 읽고 옮겼다. 연도마다 바뀌는 금액(소득 원 단위, 자산·자동차 한도)은 넣지 않는다.
+// 2026-12-20 국가법령정보센터 원문(별표 이미지)을 읽고 옮겼다. 연도마다 바뀌는 자산·자동차 한도는 limits.ts에 둔다.
 // 매입임대: 기존주택등 매입임대주택 업무처리지침 [시행 2026. 12. 8.] [국토교통부훈령 제2024호] 제3조·제9조~제14조.
 // 전세임대: 기존주택 전세임대 업무처리지침 [시행 2026. 12. 8.] [국토교통부훈령 제2025호] 제2조·제7조~제7조의4.
 // 안심주택: 서울특별시 안심주택 공급 지원에 관한 조례 [시행 2026. 1. 5.] [조례 제9960호] 제2조·제17조. 소득·자산은 시장이 따로 정해(운영기준) 넣지 않는다.
 // 셋 다 2026-12-20 국가법령정보센터 원문을 읽고 옮겼다. 장기안심주택(전세보증금 지원)은 다른 제도라 넣지 않았다.
 // 순위가 여럿이면 일반 신청자가 들어갈 수 있는 가장 넓은 소득 기준을 쓴다 (좁은 기준으로 맞는 공고를 빼지 않게).
+import type { AssetKind } from './limits.ts';
 import type { EligibilityRule, TargetGroup } from './types.ts';
 
 export interface LawEntry {
@@ -22,6 +23,10 @@ export interface LawEntry {
    * 여기 없는 계층은 법에 가산이 없거나, 1인 기준(50+20=70%)이 이미 groups의 값에 들어 있다.
    */
   smallPlus?: TargetGroup[];
+  /** 기준이 50%일 때만 가산하는 계층 (1인 70%·2인 60%). 공고문에서 70%를 읽었으면 다른 순위의 기준이라 더하지 않는다 */
+  fiftyPlus?: TargetGroup[];
+  /** 계층별 총자산·자동차 한도 종류 (limits.ts). 없으면 공고문에서만 알 수 있다 */
+  assets?: Partial<Record<TargetGroup, AssetKind>>;
   /** 전용면적이 모두 이 값(㎡) 이하인 공고에만 더하는 기준 */
   small?: { maxArea: number; groups: Partial<Record<TargetGroup, EligibilityRule>> };
 }
@@ -41,6 +46,7 @@ export const LAW: readonly LawEntry[] = [
     // 제19조⑦: 신혼희망타운 행복주택은 별표 5 제1호가목1)다)(신혼부부)만
     match: /행복\s*주택[^가-힣]{0,3}신혼희망|신혼희망타운[^가-힣]{0,3}행복\s*주택/,
     ref: '공공주택 특별법 시행규칙 제19조⑦·별표 5',
+    assets: { newlywed: 'national' },
     smallPlus: ['newlywed'],
     fallback: ['newlywed'],
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, subscription_account_required: true, ...urban(100) } },
@@ -49,6 +55,7 @@ export const LAW: readonly LawEntry[] = [
     // 별표 5의2: 소득은 기준 중위소득 대비 150% (1인 170%, 2인 160%는 smallPlus. 맞벌이 신혼 180%는 넣지 않는다)
     match: /통합\s*공공\s*임대/,
     ref: '공공주택 특별법 시행규칙 별표 5의2',
+    assets: { student: 'national', youth: 'national', newlywed: 'national', elderly: 'national', general: 'national' },
     smallPlus: ['student', 'youth', 'newlywed', 'elderly', 'general'],
     groups: {
       youth: { age_min: 18, age_max: 39, unmarried_required: true, homeless_required: true, ...median(150) },
@@ -61,6 +68,7 @@ export const LAW: readonly LawEntry[] = [
     // 별표 5 제1호가목(일반형): 100% (1인 120%, 2인 110%는 smallPlus). 대학생은 본인+부모 소득
     match: /행복\s*주택/,
     ref: '공공주택 특별법 시행규칙 별표 5',
+    assets: { student: 'happyStudent', youth: 'happyYouth', newlywed: 'national', elderly: 'national' },
     smallPlus: ['student', 'youth', 'newlywed', 'elderly', 'general'],
     groups: {
       student: { unmarried_required: true, homeless_required: true, ...urban(100) },
@@ -73,18 +81,21 @@ export const LAW: readonly LawEntry[] = [
     // 별표 4: 전용 50㎡ 미만 50%(남으면 70%), 50~60㎡ 70%, 60㎡ 초과 100%. 셋 다 1인 +20%p·2인 +10%p. 가장 흔한 70%를 기본으로 둔다
     match: /국민\s*(\(\s*매입\s*\))?\s*임대/,
     ref: '공공주택 특별법 시행규칙 별표 4',
+    assets: { student: 'national', youth: 'national', newlywed: 'national', elderly: 'national', general: 'national' },
     smallPlus: ['student', 'youth', 'newlywed', 'elderly', 'general'],
     groups: { general: { homeless_required: true, ...urban(70) } },
   },
   {
-    // 별표 3 (2026-12-22 원문 확인): 1순위 유공자·장애인 등 70%, 2순위 50%(1인 70%·2인 60%). 1인 가구가 들어갈 수 있는 70%를 쓴다.
+    // 별표 3 (2026-12-22 원문 확인): 1순위 유공자·장애인 등 70%, 2순위 50%(1인 70%·2인 60%). 누구나 넣을 수 있는 2순위를 쓴다.
     // 고령자복지주택(별표 6의4 제1호)도 별표 3의 가·나·차목이라 같다
     match: /영구\s*임대/,
     ref: '공공주택 특별법 시행규칙 별표 3',
+    fiftyPlus: ['general', 'elderly'],
+    assets: { general: 'permanent', elderly: 'permanent' },
     fallback: ['general'],
     groups: {
-      general: { homeless_required: true, ...urban(70) },
-      elderly: { age_min: 65, homeless_required: true, ...urban(70) },
+      general: { homeless_required: true, ...urban(50) },
+      elderly: { age_min: 65, homeless_required: true, ...urban(50) },
     },
   },
   {
@@ -113,6 +124,7 @@ export const LAW: readonly LawEntry[] = [
     // 신혼·신생아 Ⅱ(제12조): 130%(맞벌이 200%). Ⅰ보다 먼저 맞춘다
     match: /매입\s*임대\s*(?:주택)?\s*(Ⅱ|II)/,
     ref: '기존주택등 매입임대주택 업무처리지침 제12조',
+    assets: { newlywed: 'national' },
     smallPlus: ['newlywed'],
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(130) } },
   },
@@ -120,6 +132,7 @@ export const LAW: readonly LawEntry[] = [
     // 신혼·신생아 Ⅰ(제11조): 70%(맞벌이 90%)
     match: /매입\s*임대\s*(?:주택)?\s*(Ⅰ|I(?!I))/,
     ref: '기존주택등 매입임대주택 업무처리지침 제11조',
+    assets: { newlywed: 'national' },
     smallPlus: ['newlywed'],
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(70) } },
   },
@@ -127,31 +140,36 @@ export const LAW: readonly LawEntry[] = [
     // 제3조: 청년 19~39세(대학생·취업준비생 포함), 신혼 7년, 고령자 65세.
     // 청년(제10조): 미혼 무주택, 2순위 본인+부모 100%·3순위 본인 100%.
     // 신혼(제11·12조): Ⅰ 70%·Ⅱ 130% — 어느 쪽인지 모르면 넓은 130%.
-    // 일반·고령자(제9·14조): 2순위 50%, 1인 70%·2인 60%(시행규칙 제20조), 일반 3순위 70% → 70%. 장애인 2순위 100%는 따로 두지 않는다
-    // 제14조의3①: 제9조~제14조와 특화형(제38조)에 1인 +20%p·2인 +10%p. 일반·고령자 70%는 1인 기준까지 넣은 값이라 다시 더하지 않는다
+    // 일반·고령자(제9·14조): 2순위 50%, 1인 70%·2인 60%(시행규칙 제20조), 고령자는 2순위 50%, 일반은 3순위 70%까지 있어 70%. 장애인 2순위 100%는 따로 두지 않는다
+    // 제14조의3①: 제9조~제14조와 특화형(제38조)에 1인 +20%p·2인 +10%p. 일반 70%는 1인 기준까지 넣은 값이라 다시 더하지 않는다.
+    // 자산: 청년은 2순위 국민임대 기준이 가장 넓다. 일반 3순위 자산 기준은 확인하지 못해 비워 둔다
     match: /매입\s*임대/,
     ref: '기존주택등 매입임대주택 업무처리지침 제3조·제9조~제14조',
     smallPlus: ['youth', 'newlywed'],
+    fiftyPlus: ['elderly'],
+    assets: { youth: 'national', newlywed: 'national', elderly: 'permanent' },
     fallback: ['general'],
     groups: {
       youth: { age_min: 19, age_max: 39, unmarried_required: true, homeless_required: true, ...urban(100) },
       newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(130) },
-      elderly: { age_min: 65, homeless_required: true, ...urban(70) },
+      elderly: { age_min: 65, homeless_required: true, ...urban(50) },
       general: { homeless_required: true, ...urban(70) },
     },
   },
   {
     // 제2조: 청년 19~39세, 신혼 7년. 청년(제7조의3): 미혼 무주택, 2·3순위 100%.
-    // 신혼·신생아(제7조의4): Ⅰ 70%·Ⅱ 130% → 130%. 일반(제7조): 2순위 50%, 1인 70%·2인 60%(시행규칙 제21조) → 70%
-    // 제7조의6: 1인 +20%p·2인 +10%p. 일반 70%는 1인 기준까지 넣은 값이라 다시 더하지 않는다
+    // 신혼·신생아(제7조의4): Ⅰ 70%·Ⅱ 130% → 130%. 일반(제7조): 2순위 50%, 1인 70%·2인 60%(시행규칙 제21조) → 50% + 가산
+    // 제7조의6: 1인 +20%p·2인 +10%p
     match: /전세\s*임대/,
     ref: '기존주택 전세임대 업무처리지침 제2조·제7조~제7조의4',
     smallPlus: ['youth', 'newlywed'],
+    fiftyPlus: ['general'],
+    assets: { youth: 'national', newlywed: 'national', general: 'permanent' },
     fallback: ['general'],
     groups: {
       youth: { age_min: 19, age_max: 39, unmarried_required: true, homeless_required: true, ...urban(100) },
       newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(130) },
-      general: { homeless_required: true, ...urban(70) },
+      general: { homeless_required: true, ...urban(50) },
     },
   },
   {
@@ -188,7 +206,9 @@ export const LAW: readonly LawEntry[] = [
 
 /** 1인·2인 가산을 더할 공고인지. 매입·전세임대 일반은 70%를 넘는 기준을 글에서 읽었을 때만 (70%에는 1인 기준이 이미 들어 있다) */
 export function smallPlusFor(law: LawEntry | null, group: TargetGroup, pct: number | null): boolean {
-  if (!law?.smallPlus || pct === null) return false;
+  if (!law || pct === null) return false;
+  if (law.fiftyPlus?.includes(group) && pct === 50) return true;
+  if (!law.smallPlus) return false;
   return law.smallPlus.includes(group) || pct > 70;
 }
 

@@ -90,7 +90,8 @@ describe('extractEligibility', () => {
     expect(plus('통합공공임대주택 입주자 모집')).toEqual([true, true, true, true]);
     expect(plus('청년 매입임대주택 입주자 모집')).toEqual([true]);
     expect(plus('청년 전세임대 입주자 모집')).toEqual([true]);
-    expect(plus('영구임대주택 예비입주자 모집')).toEqual([null]);
+    // 50% 기준에 1인 70%·2인 60%
+    expect(plus('영구임대주택 예비입주자 모집')).toEqual([true]);
     expect(plus('일반 매입임대 입주자 모집')).toEqual([null]);
     expect(plus('공공분양주택 입주자모집공고', { areas: [59.8] })).toEqual([null]);
     expect(plus('국민임대주택 입주자격완화 모집')).toEqual([null]);
@@ -132,9 +133,10 @@ describe('extractEligibility', () => {
 describe('유형별 소득 기준 보완', () => {
   const one = (title: string, more: Partial<Parameters<typeof extractEligibility>[0]> = {}) => extractEligibility({ title, houseType: null, ...more });
 
-  it('영구임대·일반 매입임대는 1인 가구 기준까지 넣은 70%, 자격완화 공고는 비워 둔다', () => {
-    expect(one('○○ 영구임대주택 예비입주자 모집')).toMatchObject([{ target_group: 'general', income_limit_pct: 70 }]);
-    expect(one('고령자 매입임대주택 예비입주자 모집')).toMatchObject([{ target_group: 'elderly', income_limit_pct: 70, age_min: 65 }]);
+  it('영구임대·고령자 매입임대는 2순위 50%, 일반 매입임대는 70%, 자격완화 공고는 비워 둔다', () => {
+    expect(one('○○ 영구임대주택 예비입주자 모집')).toMatchObject([{ target_group: 'general', income_limit_pct: 50, income_small_plus: true }]);
+    expect(one('고령자 매입임대주택 예비입주자 모집')).toMatchObject([{ target_group: 'elderly', income_limit_pct: 50, income_small_plus: true, age_min: 65 }]);
+    expect(one('일반 매입임대주택 예비입주자 모집')).toMatchObject([{ target_group: 'general', income_limit_pct: 70, income_small_plus: null }]);
     expect(one('○○ 영구임대주택 입주자격완화 예비입주자 모집')).toMatchObject([{ income_limit_pct: null, homeless_required: true }]);
     expect(one('○○시 국민(매입)임대주택 입주자 모집')).toMatchObject([{ income_limit_pct: 70 }]);
   });
@@ -162,5 +164,36 @@ describe('유형별 소득 기준 보완', () => {
     const dorm = one('기숙사형 청년주택 예비입주자 모집', { ranks: '무주택자인 미혼 청년\n19세 이상 39세 이하인 사람' });
     expect(dorm.map((r) => r.target_group)).toEqual(['student', 'youth']);
     expect(dorm[1]).toMatchObject({ income_limit_pct: 100, age_min: 19, age_max: 39, unmarried_required: true });
+  });
+});
+
+describe('총자산·자동차 한도 (2026년도 적용기준)', () => {
+  const at = (title: string, announceDate: string | null = '2026-12-01', more = {}) =>
+    Object.fromEntries(extractEligibility({ title, houseType: null, announceDate, ...more }).map((r) => [r.target_group, [r.asset_limit, r.car_asset_limit]]));
+
+  it('행복주택은 계층마다 다르다', () => {
+    expect(at('○○ 행복주택 입주자 모집')).toEqual({
+      student: [108_000_000, 0],
+      youth: [251_000_000, 45_420_000],
+      newlywed: [345_000_000, 45_420_000],
+      elderly: [345_000_000, 45_420_000],
+    });
+  });
+  it('국민임대·영구임대·전세임대', () => {
+    expect(at('○○ 국민임대 예비입주자 모집')).toEqual({ general: [345_000_000, 45_420_000] });
+    expect(at('○○ 영구임대 예비입주자 모집')).toEqual({ general: [245_000_000, 45_420_000] });
+    expect(at('청년 전세임대 입주자 모집')).toEqual({ youth: [345_000_000, 45_420_000] });
+  });
+  it('공고일이 적용 기간 밖이거나 모르면, 자격 완화 공고면 비워 둔다', () => {
+    const none = { general: [null, null] };
+    expect(at('○○ 국민임대 모집', '2026-02-26')).toEqual(none);
+    expect(at('○○ 국민임대 모집', '2027-02-27')).toEqual(none);
+    expect(at('○○ 국민임대 모집', null)).toEqual(none);
+    expect(at('○○ 국민임대 입주자격완화 모집')).toEqual(none);
+    expect(at('○○ 장기전세 모집')).toEqual(none);
+  });
+  it('공고문에서 읽은 값이 우선한다', () => {
+    const text = '총자산가액 33,700만원 이하, 자동차가액 4,563만원 이하';
+    expect(at('○○ 국민임대 모집', '2026-12-01', { text })).toEqual({ general: [337_000_000, 45_630_000] });
   });
 });

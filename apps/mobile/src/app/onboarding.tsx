@@ -5,6 +5,7 @@
 // Reanimated 레이아웃 애니메이션, 등장 240ms·퇴장 180ms ease.out, transform·opacity만. 동작 줄이기면 페이드만.
 import {
   ASSET_OPTIONS,
+  CAR_OPTIONS,
   CHILDREN_OPTIONS,
   DEPOSIT_OPTIONS,
   duration,
@@ -31,7 +32,7 @@ import { urbanWorkerIncome } from '@homecoming/reco';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInLeft, FadeInRight, FadeOut, FadeOutLeft, FadeOutRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -56,6 +57,8 @@ function answered(id: StepId, a: ProfileAnswers): boolean {
       return a.monthly_income_bracket !== null;
     case 'assets':
       return a.total_assets_bracket !== null;
+    case 'car':
+      return a.car_value_bracket !== null;
     case 'subscription':
       return a.subscription_months !== null || a.has_subscription_account !== null;
     case 'residence':
@@ -69,11 +72,29 @@ function answered(id: StepId, a: ProfileAnswers): boolean {
   }
 }
 
+/** 저장된 답을 다 불러온 뒤에만 질문을 연다. 먼저 열면 저장할 때 다른 답이 빈칸으로 덮인다 */
 export default function Onboarding() {
+  const state = useProfile();
+  const { c } = useTokens();
+  if (state.status === 'ready') return <Questions initial={state.profile ?? EMPTY_ANSWERS} />;
+  return (
+    <View style={[styles.waiting, { backgroundColor: c.bg }]}>
+      {state.status === 'loading' ? (
+        <ActivityIndicator color={c.textSecondary} />
+      ) : (
+        <>
+          <AppText variant="headline">내 조건을 불러오지 못했어요</AppText>
+          <Button variant="secondary" compact label="다시 시도" onPress={state.reload} />
+          <Button variant="plain" label="닫기" onPress={() => router.back()} />
+        </>
+      )}
+    </View>
+  );
+}
+
+function Questions({ initial }: { initial: ProfileAnswers }) {
   const params = useLocalSearchParams<{ step?: string; edit?: string }>();
   const edit = params.edit === '1';
-  const profileState = useProfile();
-  const initial = profileState.status === 'ready' && profileState.profile ? profileState.profile : EMPTY_ANSWERS;
   const startIndex = Math.max(0, ONBOARDING_STEPS.findIndex((s) => s.id === params.step));
   const steps = edit ? [ONBOARDING_STEPS[startIndex]!] : ONBOARDING_STEPS;
 
@@ -228,6 +249,8 @@ function StepBody({
       );
     case 'assets':
       return <Choices options={ASSET_OPTIONS} value={a.total_assets_bracket} onChange={(v) => patch({ total_assets_bracket: v })} />;
+    case 'car':
+      return <Choices options={CAR_OPTIONS} value={a.car_value_bracket} onChange={(v) => patch({ car_value_bracket: v })} />;
     case 'subscription': {
       const value = a.subscription_months ?? (a.has_subscription_account === false ? 0 : null);
       return (
@@ -325,6 +348,7 @@ function BirthStep({ value, onChange, onSubmit }: { value: number | null; onChan
 }
 
 const styles = StyleSheet.create({
+  waiting: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   screen: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingHorizontal: layout.screenPadding, minHeight: layout.minTouch },
   topButton: { minWidth: layout.minTouch, minHeight: layout.minTouch, justifyContent: 'center' },

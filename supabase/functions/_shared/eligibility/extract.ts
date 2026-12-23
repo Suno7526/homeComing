@@ -1,6 +1,7 @@
 // 공고 자격 조건 추출: 유형별 법정 기준(law.ts) + 공고 본문/공고문 PDF 글자에서 읽은 값.
 // 규칙 기반이다. 읽은 근거가 많을수록 parse_confidence가 오르고, 낮으면 추천에서 "미충족"을 "확인 필요"로 낮춘다.
 // PDF 글자는 표 순서가 섞여 "세 이상 세 이하인19 39", "이하일 것100%"처럼 숫자가 뒤로 밀리기도 한다.
+import { assetLimitFor } from './limits.ts';
 import { lawFor, smallPlusFor, type LawEntry } from './law.ts';
 import type { EligibilityPayload, EligibilityRule, EligibilitySource, IncomeBasis, TargetGroup } from './types.ts';
 
@@ -21,6 +22,8 @@ export interface ExtractInput {
   areas?: ReadonlyArray<number | null>;
   /** 순위별 신청자격 글(LH 상세). 어느 순위로든 들어갈 수 있는 가장 넓은 소득 기준을 쓴다. 장애인 줄은 뺀다 */
   ranks?: string | null;
+  /** 공고일 YYYY-MM-DD. 그해의 총자산·자동차 한도를 고를 때 쓴다 */
+  announceDate?: string | null;
 }
 
 const GROUP_WORDS: Array<[TargetGroup, RegExp]> = [
@@ -162,9 +165,10 @@ function lawRuleFor(law: LawEntry | null, group: TargetGroup, input: ExtractInpu
   const small = law?.small && areas.length > 0 && areas.every((a) => a <= law.small!.maxArea) ? law.small.groups[group] : undefined;
   const rule = law?.groups[group];
   if (!rule) return small;
-  const merged = { ...rule, ...small };
+  const limit = assetLimitFor(law?.assets?.[group], input.announceDate);
+  const merged = { ...rule, ...small, ...(limit ? { asset_limit: limit.asset, car_asset_limit: limit.car } : {}) };
   const open = RELAXED.test(input.title) || (/분양/.test(`${input.title} ${input.supplyType ?? ''}`) && LEFTOVER.test(input.title));
-  return open ? { ...merged, income_limit_pct: null, income_basis: null } : merged;
+  return open ? { ...merged, income_limit_pct: null, income_basis: null, asset_limit: null, car_asset_limit: null } : merged;
 }
 
 /** 순위별 자격 글의 가장 넓은 소득 기준 */
@@ -189,7 +193,7 @@ function fromRanks(input: ExtractInput, law: LawEntry | null, ranks: string): El
   return chooseGroups(input.title, null, law).map((group) => {
     const row: Required<EligibilityRule> = { ...EMPTY, ...lawRuleFor(law, group, input) };
     // 공급 유형("매입임대")만 보고 고른 기준인데 글에 소득 얘기가 없으면 따로 정한 사업이다 (장애인 자립특화형 등)
-    if (!income && !/소득/.test(ranks) && !lawFor(input.houseType, input.title)) row.income_limit_pct = row.income_basis = null;
+    if (!income && !/소득/.test(ranks) && !lawFor(input.houseType, input.title)) row.income_limit_pct = row.income_basis = row.asset_limit = row.car_asset_limit = null;
     // 글에는 3인 이상 기준(50%)만 적고 1인 가산은 공고문 표에 두는 공고가 많아, 법정 기준이 더 넓으면 그대로 둔다
     if (income && (row.income_limit_pct == null || row.income_basis !== income.basis || income.pct > row.income_limit_pct)) {
       row.income_limit_pct = income.pct;
@@ -238,7 +242,7 @@ export function extractEligibility(input: ExtractInput): EligibilityPayload[] {
       // 계층마다 자산 한도가 다른 공고가 많아 계층이 하나일 때만 넣는다
       if (groups.length === 1 && facts.asset !== null) {
         row.asset_limit = facts.asset;
-        row.car_asset_limit = facts.car;
+        row.car_asset_limit = facts.car ?? row.car_asset_limit;
         found += 1;
       }
       if (facts.homeless) {
@@ -255,7 +259,7 @@ export function extractEligibility(input: ExtractInput): EligibilityPayload[] {
       }
     }
     // 법에 가산이 없는 유형도 공고문에 적혀 있으면 더한다. 1인 기준이 이미 들어간 70%(영구·매입 일반)는 빼고
-    if (row.income_limit_pct !== null && (smallPlusFor(law, group, row.income_limit_pct) || (facts?.smallPlus && !(lawRule?.income_limit_pct === 70 && row.income_limit_pct === 70)))) {
+    if (row.income_limit_pct !== null && (smallPlusFor(law, group, row.income_limit_pct) || (facts?.smallPlus && !(row.income_limit_pct === 70 && (lawRule?.income_limit_pct === 70 || law?.fiftyPlus?.includes(group)))))) {
       row.income_small_plus = true;
     }
     const base = law ? 0.7 : 0.5;

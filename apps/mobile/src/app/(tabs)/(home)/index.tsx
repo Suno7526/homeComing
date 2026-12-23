@@ -2,7 +2,7 @@
 // 날짜를 누르면 그날 마감하는 집으로 바뀐다 (자주 누르는 토글이라 움직임 없음).
 // 프로필이 없으면 온보딩으로 안내한다 (처음 한 번은 자동으로 띄운다). 판정은 참고용 문구를 늘 함께 보여 준다.
 import { isStrongMatch, RECO_DISCLAIMER, type RankedNotice } from '@homecoming/reco';
-import { closingDays, ddayInfo, duration, ease, HOUSEHOLD_OPTIONS, kstDay, layout, optionLabel, radius, size, spacing, type ProfileAnswers } from '@homecoming/shared';
+import { closingDays, ddayInfo, duration, ease, HOUSEHOLD_OPTIONS, kstDay, layout, ONBOARDING_STEPS, optionLabel, radius, size, spacing, type ProfileAnswers } from '@homecoming/shared';
 import { router, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -281,7 +281,7 @@ function Intro() {
     <View style={[styles.intro, { backgroundColor: c.surface }]}>
       <AppText variant="title3">나에게 맞는 공고만 골라 드려요</AppText>
       <AppText variant="subhead" tone="textSecondary">
-        질문 12개, 1분이면 끝나요. 소득·자산은 대략적인 구간만 물어봐요.
+        질문 {ONBOARDING_STEPS.length}개, 1분이면 끝나요. 소득·자산은 대략적인 구간만 물어봐요.
       </AppText>
       <Button label="내 조건 알려 주기" onPress={() => router.push('/onboarding')} />
     </View>
