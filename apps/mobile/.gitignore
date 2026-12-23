@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase 설정 (EAS 파일 변수로 올린다)
+google-services.json

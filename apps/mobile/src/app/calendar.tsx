@@ -1,6 +1,6 @@
-// 일정 캘린더 (M8): 달력(날짜마다 일정 점) + 고른 날의 일정 목록. 전체 / 관심만.
+// 일정 캘린더 (M8): 달력(날짜마다 일정 점) + 고른 날의 일정 목록. 주택 유형, 전체 / 관심만.
 // 날짜 고르기·달 넘기기는 자주 누르므로 애니메이션 없음 (선택 표시만 바로 바뀐다). 날짜를 바꾸면 선택 햅틱.
-import { kstParts, layout, monthGrid, noticeName, radius, size, spacing, type CalendarTone } from '@homecoming/shared';
+import { HOME_TYPES, kstParts, layout, monthGrid, noticeName, radius, size, spacing, type CalendarTone, type HomeType } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
@@ -8,7 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 
 import { useCalendarMonth } from '@/data/calendar';
 import { useCollections } from '@/data/collections';
-import { AppText, Button, Chip, HeaderButton, PressableScale, useTokens } from '@/ui';
+import { AppText, Button, Chip, Dropdown, HeaderButton, PressableScale, useTokens } from '@/ui';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const TONES: { tone: CalendarTone; label: string }[] = [
@@ -23,8 +23,9 @@ export default function CalendarScreen() {
   const [ym, setYm] = useState({ y: today.y, m: today.m });
   const [day, setDay] = useState<number>(today.d);
   const [onlySaved, setOnlySaved] = useState(false);
+  const [types, setTypes] = useState<HomeType[]>([]);
   const { bookmarks } = useCollections();
-  const month = useCalendarMonth(ym.y, ym.m, onlySaved ? bookmarks : null);
+  const month = useCalendarMonth(ym.y, ym.m, onlySaved ? bookmarks : null, types);
 
   const move = (delta: number) => {
     const t = new Date(Date.UTC(ym.y, ym.m - 1 + delta, 1));
@@ -54,10 +55,11 @@ export default function CalendarScreen() {
         <HeaderButton icon="chevron.right" label="다음 달" fallback="›" onPress={() => move(1)} />
       </View>
 
-      <View style={styles.chips}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chips}>
+        <Dropdown name="주택 유형" multiple options={HOME_TYPES} selected={types} onChange={setTypes} />
         <Chip label="전체 공고" selected={!onlySaved} onPress={() => setOnlySaved(false)} />
         <Chip label="관심만" count={bookmarks.length} selected={onlySaved} onPress={() => setOnlySaved(true)} />
-      </View>
+      </ScrollView>
 
       <View style={[styles.card, { backgroundColor: c.surface }]}>
         <View style={styles.week}>
@@ -121,7 +123,7 @@ export default function CalendarScreen() {
         </View>
       ) : list.length === 0 ? (
         <AppText variant="subhead" tone="textSecondary" style={styles.empty}>
-          {onlySaved && bookmarks.length === 0 ? '관심 공고를 담으면 그 일정만 모아 볼 수 있어요' : '이날은 일정이 없어요'}
+          {onlySaved && bookmarks.length === 0 ? '관심 공고를 담으면 그 일정만 모아 볼 수 있어요' : types.length ? '이날은 고른 유형의 일정이 없어요' : '이날은 일정이 없어요'}
         </AppText>
       ) : (
         <View style={[styles.list, { backgroundColor: c.surface }]}>
@@ -154,7 +156,8 @@ const DOT = size.dot;
 const styles = StyleSheet.create({
   content: { padding: layout.screenPadding, gap: spacing.lg, paddingBottom: spacing['4xl'] },
   monthBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chips: { flexDirection: 'row', gap: spacing.sm },
+  bleed: { marginHorizontal: -layout.screenPadding },
+  chips: { minHeight: layout.minTouch, alignItems: 'center', gap: spacing.sm, paddingHorizontal: layout.screenPadding },
   card: { borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.sm },
   week: { flexDirection: 'row' },
   cell: { flex: 1, minHeight: layout.minTouch + spacing.md, alignItems: 'center', paddingVertical: spacing.xs, gap: spacing.xs / 2 },

@@ -1,4 +1,4 @@
-import { homeTypeFilter, agencyShort, areasLabel, regionLabel, roundLabel, sidoNames, sidoShort } from './labels';
+import { homeTypeFilter, homeTypesOf, agencyShort, areasLabel, mergeRounds, regionLabel, roundLabel, sidoNames, sidoShort, typeBadge } from './labels';
 
 describe('labels', () => {
   it('기관 이름을 줄인다', () => {
@@ -34,6 +34,23 @@ describe('labels', () => {
     expect(areasLabel(null)).toBeNull();
     expect(regionLabel('경기도', areasLabel(['부천시 소사구', '부천시 원미구']))).toBe('경기 부천시');
   });
+  it('유형 배지와 필터 유형', () => {
+    const n = (supplyType: string | null, houseType: string | null, title = '모집공고') => ({ supplyType, houseType, title });
+    expect(typeBadge(n('임대주택', '장기전세'))).toBe('장기전세');
+    expect(typeBadge(n('행복주택(신혼희망)', '아파트'))).toBe('신혼희망');
+    expect(typeBadge(n('통합공공임대', '아파트'))).toBe('통합임대');
+    expect(typeBadge(n(null, null, '○○ 국민임대 예비입주자 모집'))).toBe('국민임대');
+    expect(typeBadge(n(null, null))).toBeNull();
+    expect(homeTypesOf(n('임대주택', '장기전세'))).toEqual(['jeonse']);
+    expect(homeTypesOf(n('분양주택', '아파트'))).toEqual(['sale']);
+    expect(homeTypesOf(n(null, null, '○○ 행복주택 모집'))).toEqual(['happy']);
+  });
+
+  it('날짜 없는 일정은 합치지 않는다', () => {
+    const r = { kind: 'winner' as const, label: null, starts_at: null, ends_at: null };
+    expect(mergeRounds([r, r])).toHaveLength(2);
+  });
+
   it('회차 이름', () => {
     expect(roundLabel('subscription')).toBe('청약 접수');
     expect(roundLabel('subscription', '1순위')).toBe('청약 접수 · 1순위');

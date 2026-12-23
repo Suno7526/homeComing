@@ -1,4 +1,4 @@
-// 홈 (DESIGN.md 4절): 내 조건에 맞는 집이 몇 곳인지 큰 숫자 + 이번 주 마감 날짜 줄 → 고른 날 마감 → 잘 맞는 집 → 곧 열리는 집.
+// 홈 (DESIGN.md 4절): 내 조건 + 이번 주 마감 날짜 줄 → 고른 날 마감 → 잘 맞는 집(옆으로 넘기는 그림 카드) → 곧 열리는 집.
 // 날짜를 누르면 그날 마감하는 집으로 바뀐다 (자주 누르는 토글이라 움직임 없음).
 // 프로필이 없으면 온보딩으로 안내한다 (처음 한 번은 자동으로 띄운다). 판정은 참고용 문구를 늘 함께 보여 준다.
 import { isStrongMatch, RECO_DISCLAIMER, type RankedNotice } from '@homecoming/reco';
@@ -15,7 +15,7 @@ import { dismissNotice, undoDismiss, useCollections } from '@/data/collections';
 import { useLikes } from '@/data/likes';
 import { useProfile } from '@/data/profile';
 import { useRecommendations, type RecoItem } from '@/data/recommend';
-import { AppText, Button, DismissedRow, Icon, NoticeRow, PressableScale, useTokens } from '@/ui';
+import { AppText, Button, DismissedRow, Icon, NoticeRow, NoticeTile, PressableScale, useTokens } from '@/ui';
 
 type Ranked = RankedNotice<RecoItem>;
 
@@ -124,6 +124,23 @@ export default function Home() {
     </Animated.View>
   );
 
+  const tile = (r: Ranked) =>
+    hidden.has(r.notice.id) ? (
+      <View key={r.notice.id} style={[styles.hiddenTile, { backgroundColor: c.surface }]}>
+        <DismissedRow onUndo={() => undo(r.notice.id)} />
+      </View>
+    ) : (
+      <NoticeTile
+        key={r.notice.id}
+        notice={r.notice.card}
+        now={now}
+        note={profile && isStrongMatch(r) ? MATCH : null}
+        onPress={() => openNotice(r.notice.id)}
+        like={likes(r.notice.id)}
+        onDismiss={() => hide(r.notice.id)}
+      />
+    );
+
   const refresh = () => {
     setRefreshing(true);
     setJustHidden(new Set());
@@ -159,13 +176,9 @@ export default function Home() {
               <Icon name="calendar" size={size.icon} tintColor={c.onAccent} weight="semibold" />
             </PressableScale>
           </View>
-          <View accessible accessibilityRole="header" accessibilityLabel={loading ? '불러오는 중' : `${headline(profile, eligible.length)} ${visible.length}곳`}>
+          <View accessible accessibilityRole="header">
             <AppText variant="headline" tone="onAccent">
               {headline(profile, eligible.length)}
-            </AppText>
-            {/* 큰 글씨 설정에서도 한 줄에 들어가게 숫자만 배율을 제한한다 */}
-            <AppText variant="display" tone="onAccent" numeric numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-              {loading || reco.status === 'error' ? '–' : `${visible.length.toLocaleString('ko-KR')}곳`}
             </AppText>
           </View>
           <View style={styles.days}>
@@ -235,7 +248,16 @@ export default function Home() {
                 )}
                 {folded ? <Button variant="plain" label={`${closingAll.length - DAY_ROWS}곳 더 보기`} onPress={() => setAllDay(true)} /> : null}
               </Section>
-              {matches.length ? <Section title={profile ? '이런 집은 어때요?' : '지금 받고 있어요'}>{matches.map((r) => row(r, true))}</Section> : null}
+              {matches.length ? (
+                <View style={styles.shelf}>
+                  <AppText variant="title3" accessibilityRole="header" style={styles.shelfTitle}>
+                    {profile ? '이런 집은 어때요?' : '지금 받고 있어요'}
+                  </AppText>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.tiles}>
+                    {matches.map(tile)}
+                  </ScrollView>
+                </View>
+              ) : null}
               {soon.length ? <Section title="곧 열려요">{soon.map((r) => row(r, true))}</Section> : null}
               {more.length ? <Section title="조건을 한 번 확인해 보세요">{more.map((r) => row(r, true))}</Section> : null}
               <Button variant="secondary" label="전체 공고 보기" onPress={toList} />
@@ -309,6 +331,11 @@ const styles = StyleSheet.create({
   day: { alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radius.lg, borderCurve: 'continuous' },
   sections: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.md },
   section: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.sm, gap: spacing.xs, borderRadius: radius.xl, borderCurve: 'continuous' },
+  shelf: { gap: spacing.md, paddingVertical: spacing.md },
+  shelfTitle: { paddingHorizontal: spacing.lg },
+  bleed: { marginHorizontal: -spacing.lg },
+  tiles: { gap: spacing.md, paddingHorizontal: spacing.lg },
+  hiddenTile: { width: size.tile, justifyContent: 'center', padding: spacing.lg, borderRadius: radius.xl, borderCurve: 'continuous' },
   none: { paddingVertical: spacing.md },
   intro: { padding: spacing.xl, borderRadius: radius.xl, borderCurve: 'continuous', gap: spacing.md },
   state: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing['4xl'] },

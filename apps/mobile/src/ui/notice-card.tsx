@@ -3,7 +3,7 @@
 import { areaView, ddayInfo, noticeName, priceText, radius, size, spacing } from '@homecoming/shared';
 import { StyleSheet, View } from 'react-native';
 
-import { HomeArt } from './home-art';
+import { TypeArt } from './home-art';
 import { LikeButton, type Like } from './like-button';
 import { statusText } from './notice-status';
 import { PressableScale } from './pressable-scale';
@@ -17,6 +17,8 @@ export interface NoticeCardData {
   /** "서울 관악구" */
   region: string | null;
   houseType: string | null;
+  /** 그림 위 유형 배지: "행복주택" */
+  typeLabel?: string | null;
   /** 원. 주택형마다 다르면 최소~최대 (최대가 없으면 하나만 보여 준다) */
   deposit: number | null;
   depositMax?: number | null;
@@ -56,9 +58,9 @@ export function NoticeCard({ notice, now, tags = [], onPress, like }: NoticeCard
       onAccessibilityAction={(e) => e.nativeEvent.actionName === 'like' && like?.onToggle()}
       // E2E(.maestro)에서 첫 카드를 고를 때 쓴다
       testID="notice-card"
-      accessibilityLabel={[status.text, name, notice.agency, meta, price.main, price.sub, ...tags.map((t) => t.label)].filter(Boolean).join(', ')}
+      accessibilityLabel={[notice.typeLabel, status.text, name, notice.agency, meta, price.main, price.sub, ...tags.map((t) => t.label)].filter(Boolean).join(', ')}
       style={styles.card}>
-      <HomeArt notice={notice} style={styles.art} />
+      <TypeArt notice={notice} style={styles.art} />
       <View style={styles.body}>
         <View style={styles.top}>
           <AppText variant="footnoteBold" tone={status.tone} numeric style={styles.grow}>

@@ -2,7 +2,7 @@
 // 묶음을 누르면 그 묶음이 다 보이게 확대하고, 한 자리면 아래 패널에 공고 카드를 띄운다.
 // 위치: 정확한 단지 좌표(채운 원) / 같은 시군구 단지들의 평균 자리(점선 원, "대략") / 둘 다 없으면 "위치 미정" 수만 센다.
 // 모션: 패널은 가끔 여는 것이라 짧은 등장(FadeInDown 240ms ease-out, 퇴장 180ms). 동작 줄이기면 페이드만. 지도 이동은 지도 자체 애니메이션.
-import { clusterPoints, duration, ease, homeCount, KOREA_REGION, layout, radius, regionFor, spacing, type MapRegion } from '@homecoming/shared';
+import { clusterPoints, duration, ease, HOME_TYPES, homeCount, KOREA_REGION, layout, radius, regionFor, spacing, type HomeType, type MapRegion } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
@@ -14,7 +14,7 @@ import { chanceTags } from '@/data/chance';
 import { useLikes } from '@/data/likes';
 import { useMapData, type MapSpot } from '@/data/map';
 import { useProfile } from '@/data/profile';
-import { AppText, Button, cardShadow, MapCanvas, NoticeCard, useTokens, type MapCanvasHandle, type MapMarker } from '@/ui';
+import { AppText, Button, cardShadow, Dropdown, MapCanvas, NoticeCard, useTokens, type MapCanvasHandle, type MapMarker } from '@/ui';
 
 const easeOut = Easing.bezier(...ease.out);
 
@@ -22,7 +22,8 @@ export default function MapScreen() {
   const { c, scheme, reduceMotion } = useTokens();
   const insets = useSafeAreaInsets();
   const [now] = useState(() => new Date());
-  const { state, retry } = useMapData(now, []);
+  const [types, setTypes] = useState<HomeType[]>([]);
+  const { state, retry } = useMapData(now, [], types);
   const likes = useLikes();
   const profileState = useProfile();
   const profile = profileState.status === 'ready' ? profileState.profile : null;
@@ -83,6 +84,16 @@ export default function MapScreen() {
 
       {/* 위쪽 요약: 몇 개를 정확히·대략 놓았고 몇 개는 위치를 모르는지 */}
       <View style={styles.top} pointerEvents="box-none">
+        <Dropdown
+          name="주택 유형"
+          multiple
+          options={HOME_TYPES}
+          selected={types}
+          onChange={(next) => {
+            setSelected(null);
+            setTypes(next);
+          }}
+        />
         {state.status === 'loading' ? (
           <View style={[styles.pill, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }]}>
             <ActivityIndicator color={c.textSecondary} />
@@ -102,9 +113,9 @@ export default function MapScreen() {
 
       {data && data.spots.length === 0 ? (
         <Animated.View entering={FadeIn.duration(duration.small)} style={[styles.empty, { backgroundColor: c.surface, boxShadow: cardShadow(scheme) }]}>
-          <AppText variant="headline">단지 위치를 준비하고 있어요</AppText>
+          <AppText variant="headline">{types.length ? '고른 유형의 공고가 없어요' : '단지 위치를 준비하고 있어요'}</AppText>
           <AppText variant="subhead" tone="textSecondary">
-            공고 주소를 좌표로 바꾸는 중이에요. 그동안 공고 목록에서 지역으로 찾아 주세요.
+            {types.length ? '다른 유형을 골라 보세요.' : '공고 주소를 좌표로 바꾸는 중이에요. 그동안 공고 목록에서 지역으로 찾아 주세요.'}
           </AppText>
           <Button variant="secondary" compact label="공고 목록 보기" onPress={() => router.back()} />
         </Animated.View>
@@ -163,7 +174,7 @@ function Summary({ counts }: { counts: { exact: number; approximate: number; unp
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: { position: 'absolute', top: spacing.md, left: layout.screenPadding, right: layout.screenPadding, alignItems: 'center' },
+  top: { position: 'absolute', top: spacing.md, left: layout.screenPadding, right: layout.screenPadding, alignItems: 'center', gap: spacing.sm },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

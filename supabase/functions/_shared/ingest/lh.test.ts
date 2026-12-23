@@ -133,13 +133,46 @@ describe('normalizeLh', () => {
     expect(n.providers).toEqual(['lh_list', 'lh_detail', 'lh_supply']);
   });
 
-  it('상세 일정이 여러 줄이면 단지명(없으면 n회차)으로 구분한다', () => {
+  it('상세 일정이 여러 줄이면 단지명(없으면 n차)으로 구분한다', () => {
     if (!detail.ok) throw new Error('fixture');
     const row = detail.value.dsSplScdl?.[0] ?? {};
     const twoRows = { ...detail.value, dsSplScdl: [{ ...row, SBD_LGO_NM: '' }, { ...row, SBD_LGO_NM: '', ACP_DTTM: '' }] };
     const subs = normalizeLh(target(), twoRows, null).rounds.filter((r) => r.kind === 'subscription');
-    expect(subs.map((r) => r.label)).toEqual(['1회차', '2회차']);
+    expect(subs.map((r) => r.label)).toEqual(['1차', '2차']);
     expect(subs[1]?.starts_at).toBe('2026-09-30T00:00:00+09:00');
+  });
+
+  it('분양 일정은 신청 대상마다 한 줄이라, 날짜가 같으면 하나로 합친다', () => {
+    if (!detail.ok) throw new Error('fixture');
+    const row = (HS_SBSC_ACP_TRG_CD_NM: string, day: string) => ({
+      HS_SBSC_ACP_TRG_CD_NM,
+      ACP_DTTM: `${day} 10:00 ~ ${day} 17:00`,
+      PZWR_ANC_DT: '20270115',
+      PZWR_PPR_SBM_ST_DT: '20270122',
+      PZWR_PPR_SBM_ED_DT: '20270126',
+      CTRT_ST_DT: '20270406',
+      CTRT_ED_DT: '20270408',
+    });
+    const rounds = (rows: ReturnType<typeof row>[]) => normalizeLh(target(), { ...detail.value, dsSplScdl: rows }, null).rounds.map((r) => [r.kind, r.label, r.starts_at?.slice(0, 10)]);
+    expect(
+      rounds([
+        row('사전청약당첨자', '2026.12.21'),
+        row('다자녀특별(85㎡이하)', '2027.01.04'),
+        row('신혼부부특별', '2027.01.04'),
+        row('기관추천', '2027.01.04'),
+        row('일반공급(우선)', '2027.01.05'),
+        row('신생아 우선공급', '2027.01.05'),
+      ]),
+    ).toEqual([
+      ['subscription', '사전청약 당첨자', '2026-12-21'],
+      ['documents', null, '2027-01-22'],
+      ['winner', null, '2027-01-15'],
+      ['contract', null, '2027-04-06'],
+      ['subscription', '특별공급', '2027-01-04'],
+      ['subscription', '일반공급', '2027-01-05'],
+    ]);
+    // 같은 갈래가 다른 날이면 원래 이름으로
+    expect(rounds([row('일반공급 1순위', '2027.01.05'), row('일반공급 2순위', '2027.01.06')]).filter((r) => r[0] === 'subscription').map((r) => r[1])).toEqual(['일반공급 1순위', '일반공급 2순위']);
   });
 });
 

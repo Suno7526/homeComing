@@ -80,31 +80,89 @@ export function lhDetailParams(item: LhListItem): Record<string, string> {
   };
 }
 
-function scheduleRounds(rows: Row[]): RoundPayload[] {
-  const out: Omit<RoundPayload, 'sort_order'>[] = [];
+/** 분양 일정 줄의 신청 대상 → 화면에 쓸 큰 갈래. "다자녀특별(85㎡이하)" → "특별공급" */
+function targetGroup(name: string): string {
+  if (/사전청약/.test(name)) return '사전청약 당첨자';
+  if (/특별|기관추천|협의양도/.test(name)) return '특별공급';
+  if (/^일반|신생아\s*우선/.test(name)) return '일반공급';
+  return name;
+}
+
+interface DatedRound {
+  kind: RoundKind;
+  starts_at: string | null;
+  ends_at: string | null;
+  raw_text: string | null;
+}
+
+/**
+ * 분양 공고는 신청 대상(다자녀특별·신혼부부특별·일반공급 …)마다 한 줄이고 날짜는 대부분 같다.
+ * 종류와 날짜가 같은 줄을 하나로 합치고, 날짜가 갈리는 일정에만 "특별공급"처럼 대상 이름을 붙인다.
+ */
+function mergeTargets(rows: { target: string | null; rounds: DatedRound[] }[]): Omit<RoundPayload, 'sort_order'>[] {
+  const merged = new Map<string, DatedRound & { targets: string[] }>();
+  for (const { target, rounds } of rows) {
+    for (const r of rounds) {
+      const key = `${r.kind}|${r.starts_at}|${r.ends_at}`;
+      const m = merged.get(key) ?? { ...r, targets: [] };
+      if (target && !m.targets.includes(target)) m.targets.push(target);
+      merged.set(key, m);
+    }
+  }
+  const all = [...merged.values()];
+  const groupsOf = (m: { targets: string[] }) => [...new Set(m.targets.map(targetGroup))].join('·');
   const used = new Set<string>();
-  rows.forEach((row, i) => {
-    let label: string | null = null;
-    if (rows.length > 1) {
-      label = cleanText(row.SBD_LGO_NM) ?? `${i + 1}회차`;
+  return all.map(({ targets, ...r }) => {
+    const same = all.filter((x) => x.kind === r.kind);
+    if (same.length === 1) return { ...r, label: null };
+    const group = groupsOf({ targets });
+    // 갈래 이름이 겹치면(1순위·2순위가 다른 날) 원래 이름을 쓴다
+    const clash = same.filter((x) => groupsOf(x) === group).length > 1;
+    let label = (clash ? targets.join('·') : group) || `${same.findIndex((x) => x.starts_at === r.starts_at && x.ends_at === r.ends_at) + 1}차`;
+    for (let n = 2, first = label; used.has(`${r.kind}|${label}`); n += 1) label = `${first} (${n})`;
+    used.add(`${r.kind}|${label}`);
+    return { ...r, label };
+  });
+}
+
+function rowRounds(row: Row): DatedRound[] {
+  const out: DatedRound[] = [];
+  const push = (kind: RoundKind, starts_at: string | null, ends_at: string | null, raw_text: string | null = null) => {
+    if (starts_at || ends_at) out.push({ kind, starts_at, ends_at, raw_text });
+  };
+  const acp = parseDateTimeRange(row.ACP_DTTM);
+  if (acp) {
+    push('subscription', kstStart(acp.start.date, acp.start.time), kstEnd(acp.end.date, acp.end.time), cleanText(row.ACP_DTTM));
+  } else {
+    push('subscription', kstStart(parseDate(row.SBSC_ACP_ST_DT)), kstEnd(parseDate(row.SBSC_ACP_CLSG_DT)));
+  }
+  push('document_target_announce', kstStart(parseDate(row.PPR_SBM_OPE_ANC_DT)), null);
+  // 임대는 서류접수기간, 분양은 당첨자서류제출기간
+  push(
+    'documents',
+    kstStart(parseDate(row.PPR_ACP_ST_DT) ?? parseDate(row.PZWR_PPR_SBM_ST_DT)),
+    kstEnd(parseDate(row.PPR_ACP_CLSG_DT) ?? parseDate(row.PZWR_PPR_SBM_ED_DT)),
+  );
+  push('winner', kstStart(parseDate(row.PZWR_ANC_DT)), null);
+  push('contract', kstStart(parseDate(row.CTRT_ST_DT)), kstEnd(parseDate(row.CTRT_ED_DT)));
+  return out;
+}
+
+function scheduleRounds(rows: Row[]): RoundPayload[] {
+  const number = (list: Omit<RoundPayload, 'sort_order'>[]) => list.map((r, i) => ({ ...r, sort_order: i }));
+  // 단지 이름이 있으면 단지별 일정 (화면이 이 이름으로 단지를 나눈다)
+  if (!rows.some((r) => cleanText(r.SBD_LGO_NM)) || rows.length < 2) {
+    return number(mergeTargets(rows.map((r) => ({ target: cleanText(r.HS_SBSC_ACP_TRG_CD_NM), rounds: rowRounds(r) }))));
+  }
+  const used = new Set<string>();
+  return number(
+    rows.flatMap((row, i) => {
+      let label = cleanText(row.SBD_LGO_NM) ?? `${i + 1}차`;
       if (used.has(label)) label = `${label} (${i + 1})`;
       used.add(label);
-    }
-    const push = (kind: RoundKind, starts: string | null, ends: string | null, raw: string | null = null) => {
-      if (starts || ends) out.push({ kind, label, starts_at: starts, ends_at: ends, raw_text: raw });
-    };
-    const acp = parseDateTimeRange(row.ACP_DTTM);
-    if (acp) {
-      push('subscription', kstStart(acp.start.date, acp.start.time), kstEnd(acp.end.date, acp.end.time), cleanText(row.ACP_DTTM));
-    } else {
-      push('subscription', kstStart(parseDate(row.SBSC_ACP_ST_DT)), kstEnd(parseDate(row.SBSC_ACP_CLSG_DT)));
-    }
-    push('document_target_announce', kstStart(parseDate(row.PPR_SBM_OPE_ANC_DT)), null);
-    push('documents', kstStart(parseDate(row.PPR_ACP_ST_DT)), kstEnd(parseDate(row.PPR_ACP_CLSG_DT)));
-    push('winner', kstStart(parseDate(row.PZWR_ANC_DT)), null);
-    push('contract', kstStart(parseDate(row.CTRT_ST_DT)), kstEnd(parseDate(row.CTRT_ED_DT)));
-  });
-  return out.map((r, i) => ({ ...r, sort_order: i }));
+      return rowRounds(row).map((r) => ({ ...r, label }));
+    }),
+  );
 }
 
 function fileKind(name: string | null, label: string | null): FileKind {

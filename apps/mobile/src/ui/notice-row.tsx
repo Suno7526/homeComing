@@ -4,7 +4,7 @@ import { areaView, ddayInfo, layout, noticeName, priceColumn, radius, size, spac
 import { StyleSheet, View } from 'react-native';
 
 import { askDismiss } from './dismiss-sheet';
-import { HomeArt } from './home-art';
+import { TypeArt } from './home-art';
 import type { Like } from './like-button';
 import type { NoticeCardData } from './notice-card';
 import { statusText } from './notice-status';
@@ -43,9 +43,9 @@ export function NoticeRow({ notice, now, showStatus = false, note, onPress, like
         if (e.nativeEvent.actionName === 'dismiss') onDismiss();
       }}
       testID="notice-card"
-      accessibilityLabel={[note?.label, name, status.text, meta, price.main, price.sub].filter(Boolean).join(', ')}
+      accessibilityLabel={[note?.label, notice.typeLabel, name, status.text, meta, price.main, price.sub].filter(Boolean).join(', ')}
       style={styles.row}>
-      <HomeArt notice={notice} style={styles.art} />
+      <TypeArt notice={notice} style={styles.art} />
       <View style={styles.main}>
         <AppText variant="rowTitle" numberOfLines={2}>
           {name}

@@ -62,8 +62,6 @@ export const typography = {
   chip: { fontSize: 15, lineHeight: 20, fontWeight: '700', letterSpacing: -0.2 },
   footnoteBold: { fontSize: 13, lineHeight: 18, fontWeight: '700', letterSpacing: -0.1 },
   caption: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0 },
-  /** 홈의 집 개수 하나에만 */
-  display: { fontSize: 72, lineHeight: 80, fontWeight: '800', letterSpacing: -3 },
   /** 카드의 집 이름·금액 */
   cardTitle: { fontSize: 17, lineHeight: 23, fontWeight: '800', letterSpacing: -0.4 },
   rowTitle: { fontSize: 16, lineHeight: 21, fontWeight: '700', letterSpacing: -0.3 },
@@ -85,7 +83,7 @@ export const radius = { sm: 10, md: 14, lg: 20, xl: 24, sheet: 32, pill: 999 } a
 export const layout = { screenPadding: spacing.xl, minTouch: 44 } as const;
 
 /** 작은 요소 치수 (상태 점·타임라인 선·칩·버튼 높이) */
-export const size = { dot: 8, dotCurrent: 12, rail: 2, chip: 40, button: 54, buttonCompact: 44, progress: 4, choice: 60, icon: 22, marker: 32, markerMd: 40, markerLg: 48, menu: 224, menuMax: 420, thumb: 52, art: 118, hero: 330, search: 54, day: 44 } as const;
+export const size = { dot: 8, dotCurrent: 12, rail: 2, chip: 40, button: 54, buttonCompact: 44, progress: 4, choice: 60, icon: 22, marker: 32, markerMd: 40, markerLg: 48, menu: 224, menuMax: 420, thumb: 76, art: 118, tile: 244, tileArt: 148, hero: 330, search: 54, day: 44 } as const;
 
 /** 라이트 모드 카드 그림자 (다크 모드는 그림자 대신 surface 명도로 구분) */
 export const shadow = {

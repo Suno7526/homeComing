@@ -1,6 +1,6 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
 import type { ChanceRow, NoticeEligibility } from '@homecoming/reco';
-import { agencyShort, areasLabel, homeTypeFilter, openNoticesFilter, regionLabel, sidoNames, webAmountFor, webRowsForUnit, withPdfWinner, type HomeType, type RoundKind, type WebAmount } from '@homecoming/shared';
+import { agencyShort, areasLabel, homeTypeFilter, homeTypesOf, openNoticesFilter, regionLabel, sidoNames, typeBadge, webAmountFor, webRowsForUnit, withPdfWinner, type HomeType, type RoundKind, type WebAmount } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NoticeCardData } from '@/ui';
@@ -60,6 +60,8 @@ export interface NoticeCardRow {
 
 export interface ListItem extends NoticeCardData {
   id: string;
+  /** 주택 유형 필터용 */
+  types: readonly HomeType[];
   /** 당첨 가능성 계산 재료 (자료가 있는 공고만) */
   chance?: ChanceRow[];
 }
@@ -71,6 +73,8 @@ export function toCard(r: NoticeCardRow): ListItem {
     agency: agencyShort(r.source, r.agency_name),
     region: regionLabel(r.region_sido, r.region_sigungu ?? areasLabel(r.region_areas)),
     houseType: r.supply_type ?? r.house_type,
+    typeLabel: typeBadge({ supplyType: r.supply_type, houseType: r.house_type, title: r.title }),
+    types: homeTypesOf({ supplyType: r.supply_type, houseType: r.house_type, title: r.title }),
     deposit: r.deposit_min,
     depositMax: r.deposit_max,
     rent: r.rent_min,

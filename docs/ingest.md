@@ -95,7 +95,7 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 
 **표 권한**: 새 프로젝트는 public 표 권한을 자동으로 주지 않는다. 새 표·뷰를 만들면 앱에 필요한 권한을 마이그레이션에 직접 적는다(서버 역할은 기본으로 받는다). 앱이 upsert하는 표는 UPDATE도 필요하다. `019_grants.test.sql`이 빠진 권한을 잡는다.
 
-**앱 연결**: `apps/mobile/.env.local`이 운영을 가리킨다(로컬용은 `.env.local.bak`). 설치용 APK는 EAS 환경 `preview`의 값을 쓴다: `npx eas-cli build -p android --profile preview`. 구글 지도 키와 FCM을 넣으면 `app.json`의 `extra.androidMaps`·`androidPush`를 켠다.
+**앱 연결**: `apps/mobile/.env.local`이 운영을 가리킨다(로컬용은 `.env.local.bak`). 설치용 APK는 EAS 환경 `preview`의 값을 쓴다: `npx eas-cli build -p android --profile preview`. 구글 지도 키(`GOOGLE_MAPS_ANDROID_KEY`)와 Firebase 설정(`google-services.json` 또는 EAS 파일 변수 `GOOGLE_SERVICES_JSON`)이 있으면 `app.config.js`가 지도·알림을 저절로 켠다.
 
 **APK와 R8**: SDK 58은 릴리스 빌드에서 R8(코드 압축)을 기본으로 켠다. `react-native-maps`가 쓰는 WorkManager의 생성자가 지워져 앱이 켜지자마자 꺼지는 사례가 있어 `expo-build-properties`로 껐다. 다시 켤 때는 실제 폰에서 실행을 확인한다.
 

@@ -15,6 +15,7 @@ import {
   layout,
   noticeName,
   offsetSummary,
+  mergeRounds,
   periodText,
   periodWeeks,
   priceView,
@@ -135,8 +136,8 @@ function PdfAmounts({ rows }: { rows: readonly PdfAmountRow[] }) {
  * 접수 일정은 있는데 당첨자 발표가 없으면 "공고문에서 확인" 단계를 넣어 빠진 게 아님을 보여 준다.
  */
 function steps(d: NoticeDetail, rounds: readonly RoundRow[], grouped: boolean): TimelineInput[] {
-  const list: TimelineInput[] = [...rounds]
-    .sort((a, b) => a.sort_order - b.sort_order)
+  // 신청 대상마다 되풀이되는 같은 날짜는 한 단계로
+  const list: TimelineInput[] = mergeRounds([...rounds].sort((a, b) => a.sort_order - b.sort_order))
     .map((r) => ({ label: roundLabel(r.kind, grouped ? null : r.label), startsAt: r.starts_at, endsAt: r.ends_at, note: roundNote(r) }));
   if (rounds.some((r) => r.kind === 'subscription') && !rounds.some((r) => r.kind === 'winner')) {
     list.push({ label: roundLabel('winner'), startsAt: null, endsAt: null, note: '공고문에서 확인해 주세요' });

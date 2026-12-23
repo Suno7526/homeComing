@@ -11,6 +11,7 @@ export * from './dday-badge';
 export * from './money';
 export * from './notice-card';
 export * from './notice-row';
+export * from './notice-tile';
 export * from './notice-status';
 export * from './home-art';
 export * from './search-field';

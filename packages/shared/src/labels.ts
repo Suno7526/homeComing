@@ -115,6 +115,31 @@ export function roundLabel(kind: RoundKind, label?: string | null): string {
   return label ? `${base} · ${label}` : base;
 }
 
+interface Scheduled {
+  kind: RoundKind;
+  label: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+/**
+ * 같은 종류·같은 날짜의 일정이 신청 대상이나 단지마다 되풀이되면 하나로 합친다 (한 공고 안에서만 쓴다).
+ * 이름이 여럿이면 "A 외 2". 예전에 저장한 "3회차"는 LH가 준 이름이 아니라 줄 번호라서 버린다.
+ */
+export function mergeRounds<R extends Scheduled>(rounds: readonly R[], keyOf: (r: R) => string = (r) => `${r.starts_at}|${r.ends_at}`): R[] {
+  const groups = new Map<string, { first: R; names: Set<string> }>();
+  rounds.forEach((r, i) => {
+    const key = r.starts_at || r.ends_at ? `${r.kind}|${keyOf(r)}` : `undated|${i}`;
+    const g = groups.get(key) ?? { first: r, names: new Set<string>() };
+    if (r.label && !/^\d+회차$/.test(r.label)) g.names.add(r.label);
+    groups.set(key, g);
+  });
+  return [...groups.values()].map(({ first, names }) => {
+    const [name] = names;
+    return { ...first, label: name === undefined ? null : names.size > 1 ? `${name} 외 ${names.size - 1}` : name };
+  });
+}
+
 /** 목록 필터의 지역 (짧은 이름) */
 export const REGION_OPTIONS = ['서울', '경기', '인천', '부산', '대구', '광주·전남', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '경북', '경남', '제주'] as const;
 
@@ -130,6 +155,35 @@ export const HOME_TYPES = [
   { key: 'sale', label: '공공분양', words: ['공공분양', '분양주택', '신혼희망타운'] },
 ] as const;
 export type HomeType = (typeof HOME_TYPES)[number]['key'];
+
+/** 앱 안에서 거를 때(캘린더·지도) 쓰는 유형. 공급 유형·주택 종류로 알 수 없으면 제목에서 찾는다 */
+export function homeTypesOf(n: { supplyType: string | null; houseType: string | null; title: string }): HomeType[] {
+  const hit = (s: string) => HOME_TYPES.filter((t) => t.words.some((w) => s.includes(w))).map((t) => t.key);
+  const own = hit(`${n.supplyType ?? ''} ${n.houseType ?? ''}`);
+  return own.length ? own : hit(n.title);
+}
+
+/** 그림 위 배지에 쓰는 네 글자 안팎의 유형 이름. 위에서부터 먼저 맞는 것 */
+const TYPE_BADGES: readonly [RegExp, string][] = [
+  [/미리내집|장기전세주택2/, '미리내집'],
+  [/장기전세/, '장기전세'],
+  [/신혼희망/, '신혼희망'],
+  [/행복주택/, '행복주택'],
+  [/국민임대/, '국민임대'],
+  [/영구임대/, '영구임대'],
+  [/통합공공임대/, '통합임대'],
+  [/전세임대/, '전세임대'],
+  [/매입임대|수요자맞춤형|희망하우징/, '매입임대'],
+  [/공공임대/, '공공임대'],
+  [/청년안심/, '청년안심'],
+  [/민간임대/, '민간임대'],
+  [/분양/, '공공분양'],
+];
+
+export function typeBadge(n: { supplyType: string | null; houseType: string | null; title: string }): string | null {
+  const find = (s: string) => TYPE_BADGES.find(([re]) => re.test(s))?.[1] ?? null;
+  return find(`${n.supplyType ?? ''} ${n.houseType ?? ''}`) ?? find(n.title);
+}
 
 /** PostgREST or() 조건. 고른 유형이 없으면 null */
 export function homeTypeFilter(keys: readonly HomeType[]): string | null {
