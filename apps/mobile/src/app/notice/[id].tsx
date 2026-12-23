@@ -1,5 +1,5 @@
 // 공고 상세 (DESIGN.md 4절): 집 그림 위로 올라온 시트 → 이름·위치 → 핵심 숫자 3개 → 나와 맞는지 → 접수 기간 띠·일정 → 금액·주택형 → 당첨 가능성 → 알림·첨부·문의.
-// 아래에 늘 보이는 바: 언제까지인지 + 지금 할 일 하나 (접수 중이면 신청, 접수 전이면 알림).
+// 아래에 늘 보이는 바: 언제까지인지 + 기관 사이트로 가기 + 알림 받기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
 import { CHANCE_LABEL, estimateChance, evaluateNotice, GROUP_LABEL, RECO_DISCLAIMER, userKinds, type ChanceLevel, type ChanceResult } from '@homecoming/reco';
 import {
@@ -15,6 +15,7 @@ import {
   layout,
   noticeName,
   offsetSummary,
+  remainingOffsets,
   mergeRounds,
   periodText,
   periodWeeks,
@@ -419,7 +420,7 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
 
       <Chance d={d} now={now} />
 
-      {info.phase === 'closed' ? null : <Alerts id={d.card.id} />}
+      {info.phase === 'closed' ? null : <Alerts id={d.card.id} startsAt={card.startsAt} endsAt={card.endsAt} now={now} />}
 
       <Files title={null} files={commonFiles} />
       {group ? <Files title={group.name} files={group.files} /> : null}
@@ -479,15 +480,16 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   );
 }
 
-/** 아래에 늘 보이는 바. 접수 전이고 알림을 켤 수 있으면 알림, 그 밖에는 기관 사이트로 */
+/** 아래에 늘 보이는 바: 언제까지인지 한 줄, 그 아래 [알림 받기][신청하러 가기]. 접수 전에는 알림이, 그 뒤에는 신청이 주 행동(파랑) */
 function ActionBar({ id, info, startsAt, endsAt, sourceUrl }: { id: string; info: DdayInfo; startsAt: string | null; endsAt: string | null; sourceUrl: string | null }) {
   const { c } = useTokens();
   const insets = useSafeAreaInsets();
-  const { on, busy, turnOn } = useAlerts(id);
+  const { on, busy, error, turnOn } = useAlerts(id);
   const status = statusText(info, startsAt);
-  const alertFirst = info.phase === 'upcoming' && !PUSH_UNAVAILABLE && !on;
+  const canAlert = info.phase !== 'closed' && !PUSH_UNAVAILABLE;
+  const alertFirst = canAlert && !on && (info.phase === 'upcoming' || !sourceUrl);
   const when = info.phase === 'upcoming' && info.days ? `${info.days}일 뒤 시작` : status.text;
-  if (!alertFirst && !sourceUrl) return null;
+  if (!canAlert && !sourceUrl) return null;
   return (
     <View style={[styles.action, { backgroundColor: c.surface, borderTopColor: c.separator, paddingBottom: insets.bottom + spacing.md }]}>
       <View style={styles.actionText}>
@@ -500,20 +502,37 @@ function ActionBar({ id, info, startsAt, endsAt, sourceUrl }: { id: string; info
           </AppText>
         ) : null}
       </View>
-      <View style={styles.grow}>
-        {alertFirst ? (
-          <Button label={busy ? '켜는 중…' : '시작하면 알려주기'} disabled={busy} onPress={() => void turnOn()} />
-        ) : (
-          <Button
-            label={info.phase === 'open' || info.phase === 'urgent' ? '신청하러 가기' : '공고 원문 보기'}
-            accessibilityHint="기관 사이트에서 열려요"
-            onPress={() => {
-              if (!sourceUrl) return;
-              open(sourceUrl);
-              void logEvent(id, 'apply_click');
-            }}
-          />
-        )}
+      {error ? (
+        <AppText variant="footnote" tone="urgent" accessibilityLiveRegion="polite">
+          {error}
+        </AppText>
+      ) : null}
+      <View style={styles.actionButtons}>
+        {canAlert ? (
+          <View style={styles.grow}>
+            <Button
+              variant={alertFirst ? 'primary' : 'secondary'}
+              icon={on ? 'bell.fill' : 'bell'}
+              label={busy ? '켜는 중…' : on ? '알림 켜짐' : '알림 받기'}
+              accessibilityHint={on ? '알림 시점을 고르거나 꺼요' : undefined}
+              disabled={busy}
+              onPress={() => (on ? router.push({ pathname: '/alerts', params: { id } }) : void turnOn())}
+            />
+          </View>
+        ) : null}
+        {sourceUrl ? (
+          <View style={styles.grow}>
+            <Button
+              variant={alertFirst ? 'secondary' : 'primary'}
+              label={info.phase === 'open' || info.phase === 'urgent' ? '신청하러 가기' : '공고 원문 보기'}
+              accessibilityHint="기관 사이트에서 열려요"
+              onPress={() => {
+                open(sourceUrl);
+                void logEvent(id, 'apply_click');
+              }}
+            />
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -638,12 +657,13 @@ function useAlerts(id: string) {
   return { on: push.subs.has(id), push, busy, error, turnOn };
 }
 
-function Alerts({ id }: { id: string }) {
+function Alerts({ id, startsAt, endsAt, now }: { id: string; startsAt: string | null; endsAt: string | null; now: Date }) {
   const { on, push, busy, error, turnOn } = useAlerts(id);
+  const left = remainingOffsets(effectiveOffsets(push, id), startsAt, endsAt, now);
   return (
     <AlertCard
       on={on}
-      summary={offsetSummary(effectiveOffsets(push, id))}
+      summary={left.length ? `${offsetSummary(left)}에 알려 드려요` : '접수 일정이 바뀌면 알려 드려요'}
       unavailable={PUSH_UNAVAILABLE}
       busy={busy}
       error={error}
@@ -794,8 +814,9 @@ const styles = StyleSheet.create({
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
   facts: { flexDirection: 'row', paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth * 2, borderBottomWidth: StyleSheet.hairlineWidth * 2 },
   fact: { flex: 1, alignItems: 'center', gap: spacing.xs / 2, paddingHorizontal: spacing.xs },
-  action: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingHorizontal: layout.screenPadding, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
-  actionText: { gap: spacing.xs / 2 },
+  action: { gap: spacing.sm, paddingHorizontal: layout.screenPadding, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  actionText: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  actionButtons: { flexDirection: 'row', gap: spacing.md },
   head: { gap: spacing.sm },
   pill: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2, borderRadius: radius.pill, borderCurve: 'continuous' },
   card: { borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.xl, gap: spacing.sm },

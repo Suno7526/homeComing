@@ -96,27 +96,25 @@ function CountMarker({ marker: m, onPress }: { marker: MapMarker; onPress(key: s
         onPress(m.key);
       }}
       accessibilityLabel={m.label}>
-      <Bubble count={m.count} approximate={m.approximate} />
+      <Bubble count={m.count} />
     </Marker>
   );
 }
 
-function Bubble({ count, approximate }: { count: number; approximate: boolean }) {
+function Bubble({ count }: { count: number }) {
   const { c } = useTokens();
   // 많이 묶일수록 큰 원. 너비를 고정해 두어야 지도가 잘린 그림을 찍지 않는다
   const side = count >= 30 ? size.markerLg : count >= 10 ? size.markerMd : size.marker;
-  // 정확한 위치: 액센트로 채운 원. 시군구 자리: 점선 테두리 원 (위치가 대략이라는 뜻)
+  // 모두 같은 파란 원 (2026-12-23 사용자 요청). 위치가 대략인 자리는 눌렀을 때 패널이 글자로 알려 준다
   return (
     <View
       collapsable={false}
       style={[
         styles.bubble,
         { width: side, height: side },
-        approximate
-          ? { backgroundColor: c.surfaceRaised, borderColor: c.accentText, borderStyle: 'dashed' }
-          : { backgroundColor: c.accent, borderColor: c.surface },
+        { backgroundColor: c.accent, borderColor: c.onAccent },
       ]}>
-      <AppText variant={count >= 10 ? 'headline' : 'footnote'} numeric style={{ color: approximate ? c.accentText : c.onAccent }} allowFontScaling={false}>
+      <AppText variant={count >= 10 ? 'headline' : 'footnote'} numeric tone="onAccent" allowFontScaling={false}>
         {count > 999 ? '999+' : count}
       </AppText>
     </View>

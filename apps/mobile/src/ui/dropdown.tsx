@@ -33,13 +33,15 @@ export interface DropdownProps<K extends string> {
   icon?: IconName;
   /** 테두리 없는 글자 버튼 (정렬) */
   plain?: boolean;
+  /** 고르기 전에도 늘 파란 버튼 (지도 위에서 까맣게 보이지 않게) */
+  accent?: boolean;
 }
 
 // 모달 안에서는 entering(레이아웃 애니메이션)이 시작되지 않아 상자가 숨은 채 남는 일이 있다 → CSS 키프레임
 const grow: CSSAnimationKeyframes = { from: { opacity: 0, transform: [{ scale: 0.95 }] }, to: { opacity: 1, transform: [{ scale: 1 }] } };
 const fade: CSSAnimationKeyframes = { from: { opacity: 0 }, to: { opacity: 1 } };
 
-export function Dropdown<K extends string>({ name, options, selected, onChange, multiple = false, clearable = true, note, icon, plain = false }: DropdownProps<K>) {
+export function Dropdown<K extends string>({ name, options, selected, onChange, multiple = false, clearable = true, note, icon, plain = false, accent = false }: DropdownProps<K>) {
   const { c, scheme, reduceMotion } = useTokens();
   const win = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -49,6 +51,8 @@ export function Dropdown<K extends string>({ name, options, selected, onChange, 
   const chosen = options.filter((o) => selected.includes(o.key));
   const value = chosen.length === 0 ? name : chosen.length === 1 ? chosen[0].label : `${chosen[0].label} 외 ${chosen.length - 1}`;
   const active = clearable && chosen.length > 0;
+  const filled = active || accent;
+  const [fill, on] = accent ? (['accent', 'onAccent'] as const) : (['ink', 'onInk'] as const);
 
   const open = () => anchor.current?.measureInWindow((x, y, w, h) => setAt({ x, y, w, h }));
   const close = () => setAt(null);
@@ -73,12 +77,12 @@ export function Dropdown<K extends string>({ name, options, selected, onChange, 
         accessibilityHint="고르는 상자를 열어요"
         accessibilityState={{ expanded: at !== null }}
         hitSlop={(layout.minTouch - size.chip) / 2}
-        style={[styles.trigger, plain && styles.plain, active ? { backgroundColor: c.ink, borderColor: c.ink } : plain ? { backgroundColor: c.surface, borderColor: c.surface } : { backgroundColor: c.surface, borderColor: c.separator }]}>
+        style={[styles.trigger, plain && styles.plain, filled ? { backgroundColor: c[fill], borderColor: c[fill] } : plain ? { backgroundColor: c.surface, borderColor: c.surface } : { backgroundColor: c.surface, borderColor: c.separator }]}>
         {icon ? <Icon name={icon} size={spacing.lg} tintColor={c.textSecondary} /> : null}
-        <AppText variant="chip" tone={active ? 'onInk' : plain ? 'textSecondary' : 'text'} numberOfLines={1}>
+        <AppText variant="chip" tone={filled ? on : plain ? 'textSecondary' : 'text'} numberOfLines={1}>
           {value}
         </AppText>
-        <Icon name="chevron.down" size={spacing.lg} tintColor={active ? c.onInk : c.textSecondary} weight="semibold" />
+        <Icon name="chevron.down" size={spacing.lg} tintColor={filled ? c[on] : c.textSecondary} weight="semibold" />
       </PressableScale>
 
       <Modal visible={at !== null} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>

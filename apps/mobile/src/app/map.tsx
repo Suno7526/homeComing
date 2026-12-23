@@ -1,6 +1,6 @@
 // 공고 지도 (M8): 열린·예정 공고의 단지 위치를 묶음(클러스터)으로 보여 준다. 공고 탭 오른쪽 위에서 들어온다.
 // 묶음을 누르면 그 묶음이 다 보이게 확대하고, 한 자리면 아래 패널에 공고 카드를 띄운다.
-// 위치: 정확한 단지 좌표(채운 원) / 같은 시군구 단지들의 평균 자리(점선 원, "대략") / 둘 다 없으면 "위치 미정" 수만 센다.
+// 위치: 정확한 단지 좌표 / 같은 시군구 단지들의 평균 자리(패널에 "위치는 대략이에요") / 둘 다 없으면 "위치 미정" 수만 센다.
 // 모션: 패널은 가끔 여는 것이라 짧은 등장(FadeInDown 240ms ease-out, 퇴장 180ms). 동작 줄이기면 페이드만. 지도 이동은 지도 자체 애니메이션.
 import { clusterPoints, duration, ease, HOME_TYPES, homeCount, KOREA_REGION, layout, radius, regionFor, spacing, type HomeType, type MapRegion } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
@@ -90,6 +90,7 @@ export default function MapScreen() {
         <Dropdown
           name="주택 유형"
           multiple
+          accent
           options={HOME_TYPES}
           selected={types}
           onChange={(next) => {

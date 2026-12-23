@@ -20,6 +20,25 @@ export function offsetSummary(offsets: readonly PushOffset[]): string {
   return picked.length ? picked.map((o) => o.short).join(' · ') : '알림 없음';
 }
 
+const DAY = 86_400_000;
+const KST = 9 * 3_600_000;
+/** KST 날짜에서 며칠 뒤 몇 시 */
+const kstAt = (iso: string, days: number, hour: number) => (Math.floor((new Date(iso).getTime() + KST) / DAY) + days) * DAY - KST + hour * 3_600_000;
+
+/** 고른 시점 가운데 아직 보낼 것이 남은 것. 서버 private.recompute_pushes와 같은 규칙 */
+export function remainingOffsets(offsets: readonly PushOffset[], startsAt: string | null, endsAt: string | null, now: Date): PushOffset[] {
+  const at: Record<PushOffset, number | null> = {
+    d3: startsAt ? kstAt(startsAt, -3, 10) : null,
+    d1: startsAt ? kstAt(startsAt, -1, 10) : null,
+    d0: startsAt ? kstAt(startsAt, 0, 9) : null,
+    close_d1: endsAt ? kstAt(endsAt, -1, 10) : null,
+  };
+  return normalizeOffsets(offsets).filter((o) => {
+    const t = at[o];
+    return t !== null && t > now.getTime() && !(o === 'close_d1' && startsAt !== null && t < new Date(startsAt).getTime());
+  });
+}
+
 /** 정해진 순서로 정렬하고 중복을 없앤다 */
 export function normalizeOffsets(offsets: readonly string[]): PushOffset[] {
   return PUSH_OFFSETS.map((o) => o.value).filter((v) => offsets.includes(v));

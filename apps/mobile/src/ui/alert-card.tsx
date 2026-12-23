@@ -10,7 +10,7 @@ import { useTokens } from './tokens';
 
 export interface AlertCardProps {
   on: boolean;
-  /** "전날 · 당일 · 마감 전날" */
+  /** 언제 알려 주는지 한 문장 */
   summary: string;
   /** 켤 수 없는 이유 (웹 등). 있으면 버튼 대신 안내만 */
   unavailable?: string | null;
@@ -31,7 +31,7 @@ export function AlertCard({ on, summary, unavailable, busy, error, onTurnOn, onC
         <View style={styles.text}>
           <AppText variant="headline">{on ? '알림 받는 중' : '놓치지 않게 알려 드릴게요'}</AppText>
           <AppText variant="subhead" tone="textSecondary">
-            {on ? summary : `${summary}에 알려 드려요`}
+            {summary}
           </AppText>
         </View>
         {on ? <Button variant="plain" compact label="바꾸기" onPress={onChange} accessibilityHint="알림 시점을 고르거나 꺼요" /> : null}
