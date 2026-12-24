@@ -98,6 +98,22 @@ describe('내 조건 당첨 확률', () => {
     expect(estimateOdds([row({ program: '행복주택 신혼희망' })], single, now)?.method).toBe('lottery');
   });
 
+  it('순위별 신청 수가 있으면 앞 순위가 먼저 뽑히고 남은 자리로 순위별 확률을 낸다', () => {
+    const rows = [
+      row({ program: '매입임대 청년', supply: 4, requests: 100, rank_requests: [2, 48, 50] }),
+      row({ program: '매입임대 청년', complex_name: '다라마을', supply: 1, requests: 60, rank_requests: [8, 2, 50] }),
+      row({ program: '매입임대 청년', round_title: '예전', result_date: '2025-01-01', requests: 30, rank_requests: [30, 0, 0] }),
+    ];
+    expect(estimateOdds(rows, single, now)?.ranks).toEqual([
+      { rank: 1, requests: 10, percent: 30 },
+      { rank: 2, requests: 50, percent: 4 },
+      { rank: 3, requests: 100, percent: 0 },
+    ]);
+    expect(estimateOdds([row()], single, now)).toMatchObject({ ranks: [], rankRound: null });
+    // 이 공고 결과에 순위가 없으면 지난 회차의 순위별 확률을 회차 이름과 함께 준다
+    expect(estimateOdds([row({ phase: 'self', round_title: '이번' }), ...rows], single, now)).toMatchObject({ basis: 'self', rankRound: { title: '2차 행복주택', source: 'sh' }, ranks: [{ percent: 30 }, {}, {}] });
+  });
+
   it('접수 중 신청 현황은 확률로 쓰지 않고 따로 준다', () => {
     const live = [row({ phase: 'live', requests: 5 }), row({ phase: 'live', complex_name: '빈집', requests: 0 })];
     expect(estimateOdds(live, single, now)).toBeNull();

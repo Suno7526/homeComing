@@ -30,6 +30,15 @@ export interface PastRow {
   cutoff?: string | null;
   cutoff_rank?: number | null;
   cutoff_score?: number | null;
+  /** 순위별 신청 수 [1순위, 2순위, 3순위]. 나눠 발표한 표만 */
+  rank_requests?: readonly number[] | null;
+}
+
+export interface RankOdds {
+  rank: number;
+  /** 0~100. 앞 순위가 먼저 뽑히고 남은 자리를 같은 순위끼리 나눴다면 */
+  percent: number;
+  requests: number;
 }
 
 export interface CutoffLine {
@@ -72,6 +81,10 @@ export interface Odds {
   sameHome: boolean;
   /** 집·평형별 가장 최근 합격선. 들어가기 쉬웠던 순 */
   cutoffs: CutoffLine[];
+  /** 순위별 확률. 순위별 신청 수를 발표한 가장 최근 회차로 */
+  ranks: RankOdds[];
+  /** 순위별 확률이 나온 회차. 이 공고의 결과가 아니라 비슷한 지난 회차일 수 있다 */
+  rankRound: { title: string; source: string } | null;
   /** lottery 추첨 · score 순위와 점수 · unknown */
   method: 'lottery' | 'score' | 'unknown';
   /** 유리한(경쟁률이 낮은) 순 */
@@ -142,6 +155,29 @@ function cutoffsOf(rows: readonly PastRow[]): CutoffLine[] {
   }
   const ease = (r: PastRow) => (r.cutoff === '미달' ? -1000 : (r.cutoff_score ?? 0) - (r.cutoff_rank ?? 1) * 100);
   return [...latest.values()].sort((a, b) => ease(a) - ease(b)).map((r) => ({ label: r.complex_name!, detail: homeDetail(r), text: r.cutoff!, short: r.cutoff === '미달' }));
+}
+
+/** 집마다 앞 순위부터 자리를 채운다. 순위 안에서는 가점을 모르므로 똑같이 나눈다 */
+function ranksOf(rows: readonly PastRow[]): Pick<Odds, 'ranks' | 'rankRound'> {
+  const ranked = rows.filter((r) => r.rank_requests?.length);
+  const last = [...ranked].sort((a, b) => (b.result_date ?? '').localeCompare(a.result_date ?? ''))[0];
+  if (!last) return { ranks: [], rankRound: null };
+  const out = last.rank_requests!.map((_, i) => ({ rank: i + 1, requests: 0, won: 0 }));
+  for (const r of ranked) {
+    if (roundKey(r) !== roundKey(last)) continue;
+    let left = r.supply;
+    for (const o of out) {
+      const n = r.rank_requests![o.rank - 1] ?? 0;
+      const won = Math.min(left, n);
+      o.requests += n;
+      o.won += won;
+      left -= won;
+    }
+  }
+  return {
+    ranks: out.filter((o) => o.requests > 0).map((o) => ({ rank: o.rank, requests: o.requests, percent: Math.round((o.won / o.requests) * 1000) / 10 })),
+    rankRound: { title: last.round_title, source: last.source },
+  };
 }
 
 const roundKey = (r: PastRow) => `${r.source}|${r.round_title}|${r.result_date}`;
@@ -239,6 +275,8 @@ export function estimateOdds(
     near: nearOnly,
     sameHome,
     cutoffs: cutoffsOf(pool),
+    // 순위를 나눠 발표하는 기관이 드물어, 이 묶음에 없으면 같은 유형의 다른 지난 회차에서 찾는다
+    ...ranksOf(pool.some((r) => r.rank_requests?.length) ? pool : usable.filter((r) => r.target === picked.label)),
     method: methodOf(pool),
     targets,
     areas,

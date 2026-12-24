@@ -3,7 +3,9 @@
 alter table public.past_results
   add column cutoff text,
   add column cutoff_rank smallint,
-  add column cutoff_score smallint;
+  add column cutoff_score smallint,
+  -- 순위별 신청 수 [1순위, 2순위, 3순위] (나눠 발표한 표만)
+  add column rank_requests integer[];
 
 create table public.ingest_lh_score_attempts (
   sido text primary key,
@@ -150,7 +152,8 @@ returns table (
   same_home boolean,
   cutoff text,
   cutoff_rank smallint,
-  cutoff_score smallint
+  cutoff_score smallint,
+  rank_requests integer[]
 )
 language sql
 stable
@@ -202,12 +205,12 @@ as $$
     select r.phase, r.source::text, r.title, r.result_date, r.program,
            exists (select 1 from unnest(t.areas) a where p.sigungu = a or p.sigungu like a || ' %' or a like p.sigungu || ' %'),
            p.sigungu, p.complex_name, p.area, p.target, p.supply, p.requests, p.priority_supply, p.priority_requests,
-           coalesce(public.home_key(p.complex_name) = any (t.homes), false), p.cutoff, p.cutoff_rank, p.cutoff_score
+           coalesce(public.home_key(p.complex_name) = any (t.homes), false), p.cutoff, p.cutoff_rank, p.cutoff_score, p.rank_requests
     from rounds r join public.past_results p on p.round_id = r.id cross join t
     where p.supply > 0
     union all
     select h.phase, 'applyhome', h.title, h.announce_date, null, coalesce(h.region_sigungu = any (t.areas), false), h.region_sigungu, h.title,
-           nullif(substring(h.house_type from '^0*([1-9][0-9]{1,2}(?:\.[0-9]+)?)')::numeric, 0), h.kind, h.supply, h.requests, null, null, false, null, null, null
+           nullif(substring(h.house_type from '^0*([1-9][0-9]{1,2}(?:\.[0-9]+)?)')::numeric, 0), h.kind, h.supply, h.requests, null, null, false, null, null, null, null
     from home_rows h cross join t
     where h.supply > 0
   ) x

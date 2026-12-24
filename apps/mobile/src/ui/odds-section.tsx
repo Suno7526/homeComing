@@ -133,6 +133,8 @@ export function OddsSection({ rows, profile, now, areasKnown, typeAreas, noticeS
         )}
       </View>
 
+      {odds?.ranks.length ? <Ranks odds={odds} youth={rows.some((r) => r.program === '매입임대 청년')} /> : null}
+
       {odds?.cutoffs.length ? <Cutoffs lines={odds.cutoffs} sameHome={odds.sameHome} self={odds.basis === 'self'} /> : null}
 
       {odds?.tips.length ? (
@@ -163,6 +165,43 @@ export function OddsSection({ rows, profile, now, areasKnown, typeAreas, noticeS
 
       {odds ? <Breakdown odds={odds} /> : null}
     </>
+  );
+}
+
+/** 순위로 먼저 가르는 유형: 평균 확률은 누구에게도 맞지 않아 순위마다 보여 준다 */
+function Ranks({ odds, youth }: { odds: Odds; youth: boolean }) {
+  const { c } = useTokens();
+  const last = odds.ranks.length - 1;
+  return (
+    <View style={styles.section}>
+      <AppText variant="title3" accessibilityRole="header">
+        내 순위라면
+      </AppText>
+      <View style={[styles.card, { backgroundColor: c.bg }]}>
+        <View style={styles.figures}>
+          {odds.ranks.map((r) => {
+            const text = r.percent >= 100 ? '미달' : r.percent < 0.1 ? '거의 0%' : `약 ${r.percent >= 10 ? Math.round(r.percent) : r.percent}%`;
+            return (
+              <View key={r.rank} style={styles.figure} accessible accessibilityLabel={`${r.rank}순위 당첨 확률 ${text}, ${r.requests}명 신청`}>
+                <AppText variant="footnote" tone="textSecondary">{`${r.rank}순위`}</AppText>
+                <AppText variant="cardTitle" numeric tone={r.rank === 1 ? 'accentText' : 'text'}>
+                  {text}
+                </AppText>
+                <AppText variant="caption" tone="textTertiary" numeric>{`${count(r.requests)}명 신청`}</AppText>
+              </View>
+            );
+          })}
+        </View>
+        {youth && last === 2 ? (
+          <AppText variant="footnote" tone="textSecondary">
+            1순위는 수급자·차상위계층·한부모가족, 2순위는 본인과 부모 소득이 기준 안, 3순위는 본인 소득이 기준 안인 청년이에요
+          </AppText>
+        ) : null}
+        <AppText variant="footnote" tone="textTertiary">
+          {`${odds.rankRound ? `${odds.rankRound.title}(${AGENCY[odds.rankRound.source] ?? '기관'})의 순위별 신청 수로 어림했어요. ` : ''}앞 순위부터 뽑고, 같은 순위에서는 가점이 높은 사람이 먼저예요`}
+        </AppText>
+      </View>
+    </View>
   );
 }
 
