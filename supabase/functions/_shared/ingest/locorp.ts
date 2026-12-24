@@ -1,10 +1,11 @@
-// 광역 지방공사 임대 공고 게시판 어댑터 (대구·울산·대전·경북·경남·충남·인천·안양·전북·강원). 근거: docs/coverage-audit.md "지방공사 임대 공고 점검".
+// 광역 지방공사 임대 공고 게시판 어댑터 (대구·울산·대전·경북·경남·충남·인천·안양). 근거: docs/coverage-audit.md "지방공사 임대 공고 점검".
 // 목록 1~몇 쪽의 제목·게시일·원문 링크를 읽는다. 상세 페이지를 회차당 몇 건씩 읽어 본문의 접수 기간(대구·경북·경남)이나
 // 첨부 공고문 링크(울산·대전·인천)를 얻는다. 이 공고문 PDF는 ingest-pdf가 한 건씩 받아 접수 기간을 읽는다 (runLocorpPdf).
 // 본문·PDF 글자는 저장하지 않는다. 충남은 첨부 링크가 세션에 묶여 있어(직접 요청 시 '잘못된 접근') 일정은 원문 확인(tbd).
 // robots.txt (2026-12-20 확인): 대구·울산 Allow: /, 인천(iH) `*` Allow: /(Googlebot만 게시판 금지, 2026-12-21), 대전·경북·경남·충남은 robots.txt 없음. 게시판 경로를 막는 곳은 넣지 않았다.
-// 안양(청약센터)·강원 robots.txt 없음, 전북은 이미지·xls·/mypage/·/customer/만 금지 (2026-12-24). 강원·전북 약관은 상업적 이용을 막으므로 제목·날짜·링크 같은 사실만 쓴다.
-// 광명도시공사(약관: 승낙 없이 얻은 정보를 남에게 제공 금지)·광주(robots가 게시판을 막는 취지)는 넣지 않았다 → 마이홈 API로만.
+// 안양(청약센터) robots.txt 없음 (2026-12-24).
+// 직접 읽지 않는 곳 (마이홈·청약홈 API로만): 전북·강원개발공사(약관이 상업적 이용을 제한, 2026-12-24 사용자 결정으로 제외),
+// 광명도시공사(약관: 승낙 없이 얻은 정보를 남에게 제공 금지), 광주(robots가 게시판을 막는 취지).
 // 부산도시공사는 robots.txt는 허용이지만 식별 User-Agent에 403을 돌려줘서 넣지 않았다 (우회하지 않는다).
 import { cleanText, inferSchedule, kstEnd, kstStart, parseDate } from './parse.ts';
 import { htmlText, parseSocoRange, type SocoRange } from './soco.ts';
@@ -12,7 +13,7 @@ import type { EndpointName } from './client.ts';
 import { fileKind } from './gh.ts';
 import type { FilePayload, NoticePayload } from './types.ts';
 
-export type LocorpId = 'daegu' | 'ulsan' | 'daejeon' | 'gyeongbuk' | 'gyeongnam' | 'chungnam' | 'incheon' | 'anyang' | 'jeonbuk' | 'gangwon';
+export type LocorpId = 'daegu' | 'ulsan' | 'daejeon' | 'gyeongbuk' | 'gyeongnam' | 'chungnam' | 'incheon' | 'anyang';
 
 interface LocorpBoard {
   agency: string;
@@ -46,7 +47,6 @@ interface LocorpBoard {
 const fileOf = (name: string, url: string): FilePayload => ({ kind: fileKind(name), name: cleanText(name), url });
 
 const GB_BBS = '4c9b3e75-2935-4bcd-96be-62fb07903949';
-const JB_BBS = 'BBSMSTR_000000000011';
 const GN_BBS = 'B491A490314446318099F9D828047900';
 
 export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
@@ -182,38 +182,6 @@ export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
       [...html.matchAll(/file_download\('(\d+)'\s*,\s*'(\d+)'\)[\s\S]*?class="file-name">([^<]+)</g)].map((m) =>
         fileOf(htmlText(m[3]!), `https://auchome.auc.or.kr/jsp/admin/fileDownload.jsp?file_id=${m[1]}&detail_file_id=${m[2]}`),
       ),
-  },
-  jeonbuk: {
-    agency: '전북개발공사',
-    sido: '전북특별자치도',
-    endpoint: 'locorp_jeonbuk_list',
-    format: 'html',
-    params: (page) => ({ pageIndex: String(page) }),
-    pages: 1,
-    rowId: /setView\('(\d+)'\)/,
-    // 구분 칸: 임대·분양 (분양은 청약홈으로 들어온다)
-    isRent: (row) => /^\d+\s+임대\s/.test(row),
-    viewUrl: (id) => `https://www.jbdc.co.kr/sale_lease/sale_lease.do?bbsId=${JB_BBS}&nttId=${encodeURIComponent(id)}&mode=view&display_mode=jbdc`,
-    detail: { endpoint: 'locorp_jeonbuk_detail', params: (id) => ({ bbsId: JB_BBS, nttId: id, mode: 'view', display_mode: 'jbdc' }) },
-    files: (html) =>
-      [...html.matchAll(/fn_egov_downFile\('([A-Z0-9_]+)','(\d+)'\)"[^>]*>([^<]+)<\/a>/g)].map((m) =>
-        fileOf(htmlText(m[3]!), `https://www.jbdc.co.kr/cmm/fms/FileDown.do?atchFileId=${m[1]}&fileSn=${m[2]}`),
-      ),
-    sigungu: ['전주시', '군산시', '익산시', '정읍시', '남원시', '김제시', '완주군', '진안군', '무주군', '장수군', '임실군', '순창군', '고창군', '부안군'],
-  },
-  gangwon: {
-    agency: '강원개발공사',
-    sido: '강원특별자치도',
-    endpoint: 'locorp_gangwon_list',
-    format: 'html',
-    // 채용·입찰이 섞인 공지사항이라 제목 조건만 본다. 한 쪽 30건(약 3개월). 공고문은 hwp라 본문의 접수기간만 읽는다
-    params: (page) => ({ strBoardID: 'NOTI', page: String(page), pageSize: '30' }),
-    pages: 1,
-    rowId: /intSeq=(\d+)/,
-    isRent: () => true,
-    viewUrl: (id) => `https://www.gdco.co.kr/customer/notice_view.php?strBoardID=NOTI&intSeq=${encodeURIComponent(id)}`,
-    detail: { endpoint: 'locorp_gangwon_detail', params: (id) => ({ strBoardID: 'NOTI', intSeq: id }) },
-    sigungu: ['춘천시', '원주시', '강릉시', '동해시', '태백시', '속초시', '삼척시', '홍천군', '횡성군', '영월군', '평창군', '정선군', '철원군', '화천군', '양구군', '인제군', '양양군'],
   },
 };
 

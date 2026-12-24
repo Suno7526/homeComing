@@ -101,7 +101,7 @@ describe('createApiClient', () => {
     const waits: number[] = [];
     const client = createApiClient({ serviceKey: '', fetch: f.fn, now: () => 1000, sleep: async (ms) => void waits.push(ms), minIntervalMs: 2000 });
     await client.getText('locorp_anyang_list', {});
-    await client.getText('locorp_gangwon_list', {});
+    await client.getText('locorp_ulsan_list', {});
     expect(waits).toEqual([]);
     await client.getText('locorp_anyang_detail', {});
     expect(waits).toEqual([2000]);

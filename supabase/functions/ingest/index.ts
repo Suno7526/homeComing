@@ -10,7 +10,6 @@ import {
   err,
   intIn,
   ok,
-  relayFetch,
   safeEqual,
   runIngest,
   type IngestStore,
@@ -112,12 +111,6 @@ Deno.serve(async (req) => {
           minIntervalMs: 2_000,
           retries: 1,
           timeoutMs: 20_000,
-          // 옛 암호 방식만 받는 사이트(전북개발공사)는 DB가 미리 받아 둔 것을 쓴다
-          fetch: relayFetch(async (target, userAgent) => {
-            const r = await db.rpc('ingest_relay_get', { p_url: target, p_user_agent: userAgent });
-            if (r.error) throw new Error(r.error.message);
-            return r.data as { status: number; content: string } | null;
-          }),
           userAgent: 'jibalim-ingest/0.1 (public housing notice alerts; low frequency; honors robots.txt)',
         });
     const { status, stats } = await runIngest(client, store, log, {

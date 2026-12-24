@@ -50,10 +50,6 @@ const ghHtml: Record<string, string> = {
   locorp_incheon_list: loadTextFixture('locorp-incheon.html'),
   locorp_anyang_list: loadTextFixture('locorp-anyang.html'),
   locorp_anyang_detail: loadTextFixture('locorp-anyang-detail.html'),
-  locorp_jeonbuk_list: loadTextFixture('locorp-jeonbuk.html'),
-  locorp_jeonbuk_detail: loadTextFixture('locorp-jeonbuk-detail.html'),
-  locorp_gangwon_list: loadTextFixture('locorp-gangwon.html'),
-  locorp_gangwon_detail: loadTextFixture('locorp-gangwon-detail.html'),
   locorp_daegu_detail: loadTextFixture('locorp-daegu-detail.html'),
   locorp_ulsan_detail: loadTextFixture('locorp-ulsan-detail.html'),
   locorp_daejeon_detail: loadTextFixture('locorp-daejeon-detail.html'),
@@ -267,14 +263,14 @@ describe('청약홈·청년안심주택 단계', () => {
     expect(sources.has('elyes')).toBe(true);
     expect(board.log.filter((c) => c.endpoint === 'elyes_list').map((c) => c.params.i_iNowPageNo)).toEqual(['1', '2', '3']);
     expect(stats.elyes_items).toBe(store.saved.filter((n) => n.source === 'elyes').length);
-    // 지방공사 10곳: 기본 1쪽(충남 3쪽·안양 2쪽), 모집 글만 (울산 5 + 대구 3 + 대전 3 + 경북 5 + 경남 7 + 인천 3 + 안양 1 + 전북 4)
+    // 지방공사 8곳: 기본 1쪽(충남 3쪽·안양 2쪽), 모집 글만 (울산 5 + 대구 3 + 대전 3 + 경북 5 + 경남 7 + 인천 3 + 안양 1)
     expect(board.log.filter((c) => /^locorp_.*_list$/.test(c.endpoint)).map((c) => c.endpoint)).toEqual([
       'locorp_daegu_list', 'locorp_ulsan_list', 'locorp_daejeon_list', 'locorp_gyeongbuk_list', 'locorp_gyeongnam_list',
       'locorp_chungnam_list', 'locorp_chungnam_list', 'locorp_chungnam_list', 'locorp_incheon_list',
-      'locorp_anyang_list', 'locorp_anyang_list', 'locorp_jeonbuk_list', 'locorp_gangwon_list',
+      'locorp_anyang_list', 'locorp_anyang_list',
     ]);
-    expect(stats.locorp_items).toBe(31);
-    expect(store.saved.filter((n) => n.source === 'locorp')).toHaveLength(31);
+    expect(stats.locorp_items).toBe(27);
+    expect(store.saved.filter((n) => n.source === 'locorp')).toHaveLength(27);
     // 상세는 충남을 뺀 게시판의 최근 모집 글 6건만 (기본 상한): 대전 12.17, 울산·대구 12.4 …
     expect(stats.locorp_detailed).toBe(6);
     const detailCalls = board.log.filter((c) => /^locorp_.*_detail$/.test(c.endpoint)).map((c) => c.endpoint);

@@ -59,13 +59,9 @@ export const ENDPOINTS = {
   locorp_daejeon_detail: 'https://www.dcco.kr/web/board/view.do',
   locorp_incheon_list: 'https://www.ih.co.kr/main/bbs/bbsMsgList.do',
   locorp_incheon_detail: 'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do',
-  /** 안양도시공사 청약센터·전북개발공사 분양임대소식·강원개발공사 공지사항 (2026-12-24 추가) */
+  /** 안양도시공사 청약센터 (2026-12-24 추가) */
   locorp_anyang_list: 'https://auchome.auc.or.kr/jsp/guser/notice_list.jsp',
   locorp_anyang_detail: 'https://auchome.auc.or.kr/jsp/guser/notice_view.jsp',
-  locorp_jeonbuk_list: 'https://www.jbdc.co.kr/sale_lease/sale_lease.do',
-  locorp_jeonbuk_detail: 'https://www.jbdc.co.kr/sale_lease/sale_lease.do',
-  locorp_gangwon_list: 'https://www.gdco.co.kr/customer/notice_list.php',
-  locorp_gangwon_detail: 'https://www.gdco.co.kr/customer/notice_view.php',
   locorp_gyeongbuk_detail: 'https://www.gbdc.co.kr/boardview/boardview.do',
   locorp_gyeongnam_detail: 'https://www.gndc.co.kr/boardview/boardview.do',
 } as const;
@@ -119,10 +115,6 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   locorp_incheon_detail: null,
   locorp_anyang_list: null,
   locorp_anyang_detail: null,
-  locorp_jeonbuk_list: null,
-  locorp_jeonbuk_detail: null,
-  locorp_gangwon_list: null,
-  locorp_gangwon_detail: null,
   locorp_gyeongbuk_detail: null,
   locorp_gyeongnam_detail: null,
 };
