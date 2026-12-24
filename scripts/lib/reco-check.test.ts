@@ -1,0 +1,25 @@
+import { eligibility, notice } from '../../packages/reco/src/testing';
+import type { RankedNotice, RecoNotice } from '../../packages/reco/src/types';
+import { PERSONAS, checkRanked, titleConflicts, violations } from './reco-check';
+
+const single = PERSONAS.find((p) => p.name === '서울 27세 미혼')!;
+const ranked = (over: Partial<RecoNotice>, status: 'eligible' | 'ineligible', match = 50) =>
+  ({ notice: notice(over), score: match, match, eligibility: { status, group: null, reasons: [] }, explanations: [] }) as RankedNotice<RecoNotice>;
+
+describe('추천 결과 검사', () => {
+  it('미혼에게 신혼 공고가 맞다고 나오면 잡는다', () => {
+    const rule = eligibility({ target_group: 'newlywed' });
+    expect(violations(single, rule)).toContain('신혼 계층이 아님');
+    expect(checkRanked(single, ranked({ title: '제9차 장기전세주택2(미리내집)', eligibility: [rule] }, 'eligible')).length).toBeGreaterThan(0);
+  });
+  it('원하는 지역이 아닌데 "잘 맞아요"면 잡는다', () => {
+    expect(checkRanked(single, ranked({ region_sido: '부산광역시', eligibility: [eligibility()] }, 'eligible', 80)).join()).toContain('원하는 지역이 아님');
+  });
+  it('맞는 계층이 있는데 숨기면 잡는다', () => {
+    expect(checkRanked(single, ranked({ eligibility: [eligibility({ target_group: 'youth', age_min: 19, age_max: 39 })] }, 'ineligible'))).toHaveLength(1);
+  });
+  it('제목과 조건의 대상이 다르면 잡는다', () => {
+    expect(titleConflicts({ title: '청년 매입임대', eligibility: [eligibility({ target_group: 'elderly', age_min: 65 })] })).toHaveLength(1);
+    expect(titleConflicts({ title: '청년 매입임대', eligibility: [eligibility({ target_group: 'youth' })] })).toEqual([]);
+  });
+});

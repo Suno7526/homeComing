@@ -79,14 +79,29 @@ export function specialTarget(profile: Pick<RecoProfile, 'children_count'>, titl
   return /다자녀/.test(title) && (profile.children_count ?? 0) < 2 ? '자녀가 둘 이상인 가구가 대상이에요' : null;
 }
 
+/**
+ * 소득 기준을 숫자로 읽지 못한 공공임대(장기전세·입주자격완화 등): 기준이 없는 것이 아니라 공고문에만 있다.
+ * 소득이 월평균 100%를 넘으면 "맞음"이라고 하지 않고, 그 아래면 알려 주기만 한다.
+ */
+function withUnknownIncome(profile: RecoProfile, notice: { category?: 'rent' | 'sale'; eligibility: readonly NoticeEligibility[] | null }, result: EligibilityResult): EligibilityResult {
+  const rule = notice.eligibility?.find((e) => e.target_group === result.group);
+  if (notice.category !== 'rent' || result.status !== 'eligible' || !rule?.homeless_required || rule.income_limit_pct !== null) return result;
+  const high = (profile.monthly_income_bracket ?? 0) > 100;
+  return {
+    ...result,
+    status: high ? 'maybe' : 'eligible',
+    reasons: [...result.reasons, { field: 'income', level: high ? 'check' : 'info', message: '소득 기준은 공고문에서 확인해 주세요' }],
+  };
+}
+
 /** 공고 하나의 판정: 자격 조건 + 제목의 특정 대상. 특정 대상 공고는 나머지가 다 맞아도 "확인 필요"까지만 */
 export function evaluateNotice(
   profile: RecoProfile,
-  notice: { title: string; eligibility: readonly NoticeEligibility[] | null },
+  notice: { title: string; category?: 'rent' | 'sale'; eligibility: readonly NoticeEligibility[] | null },
   now: Date,
   config: Config = recoConfig.eligibility,
 ): EligibilityResult {
-  const result = evaluateEligibility(profile, notice.eligibility, now, config);
+  const result = withUnknownIncome(profile, notice, evaluateEligibility(profile, notice.eligibility, now, config));
   const special = specialTarget(profile, notice.title);
   if (!special) return result;
   return {
@@ -206,13 +221,19 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
   }
 
   // 혼인 기간 (신혼부부). 예비신혼부부는 충족으로 본다
-  if (rule.marriage_years_max !== null) {
-    const max = rule.marriage_years_max;
+  // 신혼 계층인데 기간을 못 읽었으면 법정 기준(7년)으로 본다. 비워 두면 미혼도 맞는 공고가 된다
+  const marriageMax = rule.marriage_years_max ?? (rule.target_group === 'newlywed' ? 7 : null);
+  if (marriageMax !== null) {
+    const max = marriageMax;
     const s = profile.marital_status;
+    // 신혼 계층에는 한부모와 어린 자녀가 있는 가구도 들어간다. 자녀 나이를 묻지 않으므로 확인 필요로 둔다
+    const withChild = rule.target_group === 'newlywed' && (profile.children_count ?? 0) > 0;
     if (s === 'engaged') add('marriage', 'ok', '예비신혼부부');
     else if (s === 'married' && profile.marriage_years !== null) {
-      add('marriage', profile.marriage_years <= max ? 'ok' : 'fail', `혼인 ${profile.marriage_years}년 · 조건 ${max}년 이내`);
-    } else if (s === 'single' || s === 'other') add('marriage', 'fail', `혼인 ${max}년 이내(예비 포함) 대상이에요`);
+      const over = withChild ? 'check' : 'fail';
+      add('marriage', profile.marriage_years <= max ? 'ok' : over, `혼인 ${profile.marriage_years}년 · 조건 ${max}년 이내${withChild && profile.marriage_years > max ? ' (어린 자녀가 있으면 될 수 있어요)' : ''}`);
+    } else if ((s === 'single' || s === 'other') && withChild) add('marriage', 'check', '어린 자녀가 있는 한부모 가구면 신청할 수 있어요. 자녀 나이 조건을 확인해 주세요');
+    else if (s === 'single' || s === 'other') add('marriage', 'fail', `혼인 ${max}년 이내(예비 포함) 대상이에요`);
     else add('marriage', 'check', `혼인 기간(${max}년 이내)을 확인해 주세요`);
   }
 
@@ -230,8 +251,12 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
     else add('children', profile.children_count >= min ? 'ok' : 'fail', `자녀 ${profile.children_count}명 · 조건 ${min}명 이상`);
   }
 
-  // 대학생 계층은 재학·휴학 여부를 묻지 않으므로 늘 확인 필요 (청년 계층이 맞으면 그쪽이 먼저 고른다)
-  if (rule.target_group === 'student') add('notice', 'check', '대학생(재학·휴학) 계층이에요. 해당하는지 확인해 주세요');
+  // 대학생 계층은 재학·휴학 여부를 묻지 않으므로 확인 필요 (청년 계층이 맞으면 그쪽이 먼저 고른다).
+  // 나이 상한은 없지만 40세부터는 거의 해당하지 않아, 행복주택마다 추천하지 않도록 안 맞음으로 본다
+  if (rule.target_group === 'student') {
+    const old = profile.birth_year !== null && possibleAges(profile.birth_year, now)[0] >= 40;
+    add('notice', old ? 'fail' : 'check', old ? '대학생(재학·휴학) 계층이에요. 재학 중이면 신청할 수 있어요' : '대학생(재학·휴학) 계층이에요. 해당하는지 확인해 주세요');
+  }
 
   // 추출 확신도가 낮으면 미충족을 확인 필요로 (잘못 뽑힌 조건으로 공고를 숨기지 않는다)
   if (rule.parse_confidence !== null && rule.parse_confidence < config.minConfidence) {

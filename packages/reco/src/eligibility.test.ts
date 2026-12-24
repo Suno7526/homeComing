@@ -1,4 +1,4 @@
-import { evaluateEligibility, possibleAges } from './eligibility';
+import { evaluateEligibility, evaluateNotice, possibleAges } from './eligibility';
 import { NOW, eligibility, profile, youth, youthRule } from './testing';
 import type { EligibilityResult, ReasonField } from './types';
 
@@ -270,5 +270,39 @@ describe('계층이 여럿인 공고', () => {
     expect(r.reasons.find((x) => x.field === 'income')?.message).toBe('소득 월 266만 원 이하 · 조건 월 381만 원(100%) 이하');
     const unknown = evaluateEligibility({ ...youth, household_size: null }, youthRule, NOW);
     expect(unknown.reasons.find((x) => x.field === 'income')?.message).toBe('소득 70% 이하 · 조건 100% 이하');
+  });
+});
+
+describe('추천 점검에서 찾은 잘못된 판정', () => {
+  const open = { age_min: null, age_max: null, income_limit_pct: null, asset_limit: null, car_asset_limit: null, unmarried_required: false, subscription_account_required: false, residence_region_required: null, marriage_years_max: null, homeless_required: true } as const;
+  const mirinae = eligibility({ ...open, target_group: 'newlywed' });
+
+  it('신혼 계층은 혼인 기간을 못 읽었어도 미혼에게 맞지 않는다 (미리내집)', () => {
+    const one = (p: Parameters<typeof profile>[0]) => evaluateEligibility(profile({ is_homeless: true, ...p }), mirinae, NOW).status;
+    expect(one({ marital_status: 'single', children_count: 0 })).toBe('ineligible');
+    expect(one({ marital_status: 'engaged', children_count: 0 })).toBe('eligible');
+    expect(one({ marital_status: 'married', marriage_years: 3, children_count: 0 })).toBe('eligible');
+    expect(one({ marital_status: 'married', marriage_years: 9, children_count: 0 })).toBe('ineligible');
+  });
+
+  it('자녀가 있는 한부모·오래된 부부는 숨기지 않고 확인 필요로 둔다', () => {
+    const one = (p: Parameters<typeof profile>[0]) => evaluateEligibility(profile({ is_homeless: true, ...p }), mirinae, NOW).status;
+    expect(one({ marital_status: 'other', children_count: 1 })).toBe('maybe');
+    expect(one({ marital_status: 'married', marriage_years: 9, children_count: 1 })).toBe('maybe');
+  });
+
+  it('대학생 계층 때문에 40세 이상에게 행복주택을 추천하지 않는다', () => {
+    const student = eligibility({ ...open, target_group: 'student' });
+    const year = new Date(NOW.getTime() + 9 * 3_600_000).getUTCFullYear();
+    expect(evaluateEligibility(profile({ is_homeless: true, birth_year: year - 45 }), student, NOW).status).toBe('ineligible');
+    expect(evaluateEligibility(profile({ is_homeless: true, birth_year: year - 22 }), student, NOW).status).toBe('maybe');
+  });
+
+  it('소득 기준을 못 읽은 임대는 고소득자에게 맞다고 하지 않는다', () => {
+    const rule = [eligibility({ ...open, target_group: 'general' })];
+    const one = (bracket: number, category: 'rent' | 'sale') => evaluateNotice(profile({ is_homeless: true, monthly_income_bracket: bracket }), { title: '장기전세주택', category, eligibility: rule }, NOW).status;
+    expect(one(999, 'rent')).toBe('maybe');
+    expect(one(70, 'rent')).toBe('eligible');
+    expect(one(999, 'sale')).toBe('eligible');
   });
 });

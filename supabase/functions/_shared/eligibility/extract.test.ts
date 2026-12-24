@@ -160,7 +160,7 @@ describe('유형별 소득 기준 보완', () => {
     expect(one('일반 매입임대 입주자 모집', { ranks: ranks + '\n전년도 도시근로자 가구당 월평균소득의 100% 이하인 자' })).toMatchObject([{ income_limit_pct: 100 }]);
     expect(one('특화형 주택 입주자 모집', { supplyType: '매입임대', ranks: '1인 가구 무주택자' })).toMatchObject([{ income_limit_pct: null }]);
     expect(one('신혼·신생아 매입임대주택Ⅰ 예비입주자 모집')).toMatchObject([{ income_limit_pct: 70 }]);
-    expect(one('제9차 장기전세주택2(미리내집) 입주자 모집')).toMatchObject([{ target_group: 'newlywed' }]);
+    expect(one('제9차 장기전세주택2(미리내집) 입주자 모집')).toMatchObject([{ target_group: 'newlywed', marriage_years_max: 7 }]);
     const dorm = one('기숙사형 청년주택 예비입주자 모집', { ranks: '무주택자인 미혼 청년\n19세 이상 39세 이하인 사람' });
     expect(dorm.map((r) => r.target_group)).toEqual(['student', 'youth']);
     expect(dorm[1]).toMatchObject({ income_limit_pct: 100, age_min: 19, age_max: 39, unmarried_required: true });

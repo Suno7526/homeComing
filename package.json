@@ -11,7 +11,10 @@
     "mobile": "npm --workspace mobile run start",
     "probe": "node --env-file=.env scripts/probe-apis.mjs",
     "test:db": "supabase test db",
-    "audit:coverage": "node --env-file=.env scripts/coverage-audit.ts"
+    "audit:coverage": "node --no-warnings --env-file=.env scripts/coverage-audit.ts",
+    "audit:data": "node --no-warnings --env-file=.env scripts/data-audit.ts",
+    "audit:reco": "node --no-warnings --import ./scripts/lib/ts-resolve.mjs scripts/reco-audit.ts",
+    "audit:daily": "node --no-warnings --env-file=.env scripts/daily-audit.mjs"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

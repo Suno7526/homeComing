@@ -204,6 +204,7 @@ function fromRanks(input: ExtractInput, law: LawEntry | null, ranks: string): El
     if (group === 'youth' && facts.age) [row.age_min, row.age_max] = facts.age;
     if ((group === 'youth' || group === 'student') && /미혼/.test(flat)) row.unmarried_required = true;
     if (group === 'newlywed' && facts.marriageYears !== null) row.marriage_years_max = facts.marriageYears;
+    if (group === 'newlywed') row.marriage_years_max ??= 7;
     return {
       target_group: group,
       ...row,
@@ -258,6 +259,8 @@ export function extractEligibility(input: ExtractInput): EligibilityPayload[] {
         found += 1;
       }
     }
+    // 신혼 계층인데 유형 기준에도 글에도 혼인 기간이 없으면(미리내집·수요자맞춤형) 공공임대 공통 기준 7년
+    if (group === 'newlywed') row.marriage_years_max ??= 7;
     // 법에 가산이 없는 유형도 공고문에 적혀 있으면 더한다. 1인 기준이 이미 들어간 70%(영구·매입 일반)는 빼고
     if (row.income_limit_pct !== null && (smallPlusFor(law, group, row.income_limit_pct) || (facts?.smallPlus && !(row.income_limit_pct === 70 && (lawRule?.income_limit_pct === 70 || law?.fiftyPlus?.includes(group)))))) {
       row.income_small_plus = true;

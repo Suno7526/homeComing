@@ -1,15 +1,20 @@
 // 수집 누락 점검 (읽기 전용). 기관 게시판·청약홈 원본 목록을 다시 읽어 우리 DB(notices)와 대조한다.
-// 실행: node --env-file=.env scripts/coverage-audit.ts [--days 28] [--skip-boards] [--fail-on-missing]
-//  - DB는 환경 변수 SUPABASE_URL·SUPABASE_ANON_KEY, 없으면 apps/mobile/.env.local의 Supabase 주소·anon 키로 읽는다 (공고는 공개 읽기)
+// 실행: node --env-file=.env scripts/coverage-audit.ts [--remote] [--days 28] [--skip-boards] [--fail-on-missing]
+//  - DB 연결은 lib/db.ts (공고는 공개 읽기). --remote면 운영 서버
 //  - 매일 점검: .github/workflows/coverage-audit.yml (결과는 Actions 요약 화면, 빠짐이 있으면 실패로 끝나 알림)
 //  - 게시판은 수집과 같은 User-Agent, 요청 간격 2초, 기간 안의 쪽만 읽는다. 저장·재게시하지 않는다
 //  - 결과: 출처별 "원본 n건 / DB에 있음 m건 / 빠짐" + 빠진 공고 목록, 수집 범위 밖(민간 분양 등) 요약
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 
 import { parseApplyhomeResponse, type ApplyhomeItem } from '../supabase/functions/_shared/ingest/applyhome.ts';
 import { GH_BASE, GH_BOARDS, ghKey, parseGhList, type GhBoard, type GhListItem } from '../supabase/functions/_shared/ingest/gh.ts';
 import { SH_BOARD, SH_LIST_FORM, isShRecruit, parseShList, type ShListItem } from '../supabase/functions/_shared/ingest/sh.ts';
+import { ENDPOINTS, type EndpointName } from '../supabase/functions/_shared/ingest/client.ts';
+import { parseLhList } from '../supabase/functions/_shared/ingest/lh.ts';
+import { LOCORP_BOARDS, LOCORP_IDS, isLocorpRecruit, locorpKey, parseLocorpHtml, parseLocorpJson, type LocorpItem } from '../supabase/functions/_shared/ingest/locorp.ts';
+import { parseMyhomeResponse, type MyhomeItem } from '../supabase/functions/_shared/ingest/myhome.ts';
 import { parseSocoList, type SocoItem } from '../supabase/functions/_shared/ingest/soco.ts';
+import { connect, rows } from './lib/db.ts';
 
 const UA = 'jibalim-ingest/0.1 (public housing notice alerts; low frequency; honors robots.txt)';
 const args = process.argv.slice(2);
@@ -19,12 +24,22 @@ const since = new Date(Date.now() - DAYS * 86_400_000).toISOString().slice(0, 10
 const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-let lastBoardCall = 0;
+/** 기관(호스트)마다 요청 사이 2초. 기관끼리는 함께 읽는다 */
+const nextCall = new Map<string, number>();
 async function board(url: string, init: RequestInit = {}): Promise<string> {
-  const wait = lastBoardCall + 2000 - Date.now();
-  if (wait > 0) await sleep(wait);
-  lastBoardCall = Date.now();
-  const res = await fetch(url, { ...init, headers: { 'User-Agent': UA, ...(init.headers ?? {}) } });
+  // 게시판이 잠깐 끊기는 일이 있어 연결 실패만 한 번 더 해 본다
+  return boardOnce(url, init).catch(async (e: unknown) => {
+    if (/HTTP 4/.test(String(e))) throw e;
+    await sleep(5000);
+    return boardOnce(url, init);
+  });
+}
+async function boardOnce(url: string, init: RequestInit): Promise<string> {
+  const host = new URL(url).host;
+  const at = Math.max(Date.now(), nextCall.get(host) ?? 0);
+  nextCall.set(host, at + 2000);
+  await sleep(at - Date.now());
+  const res = await fetch(url, { signal: AbortSignal.timeout(40_000), ...init, headers: { 'User-Agent': UA, ...(init.headers ?? {}) } });
   if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
   return res.text();
 }
@@ -47,27 +62,10 @@ interface DbNotice {
   source_notice_id: string;
   title: string;
   agency_name: string;
+  lh_pan_id: string | null;
+  myhome: { pblancId?: string }[] | null;
 }
-function mobileEnv(): { url: string; key: string } {
-  // GitHub Actions(매일 점검)는 환경 변수로 받는다
-  if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) return { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_ANON_KEY };
-  const s = readFileSync(new URL('../apps/mobile/.env.local', import.meta.url), 'utf8');
-  const g = (k: string) => new RegExp(`^${k}=(.*)$`, 'm').exec(s)?.[1]?.trim() ?? '';
-  return { url: g('EXPO_PUBLIC_SUPABASE_URL'), key: g('EXPO_PUBLIC_SUPABASE_ANON_KEY') };
-}
-async function dbNotices(): Promise<DbNotice[]> {
-  const { url, key } = mobileEnv();
-  const out: DbNotice[] = [];
-  for (let from = 0; ; from += 1000) {
-    const res = await fetch(`${url}/rest/v1/notices?select=source,source_notice_id,title,agency_name&order=id`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}`, Range: `${from}-${from + 999}` },
-    });
-    if (!res.ok) throw new Error(`DB 읽기 실패 HTTP ${res.status}`);
-    const rows = (await res.json()) as DbNotice[];
-    out.push(...rows);
-    if (rows.length < 1000) return out;
-  }
-}
+const dbNotices = () => rows<DbNotice>(connect(), 'notices?select=source,source_notice_id,title,agency_name,lh_pan_id,myhome:raw->myhome&order=id');
 
 // ───────── 보고 ─────────
 interface Section {
@@ -281,13 +279,107 @@ async function auditApplyhome(db: DbNotice[]) {
   }
 }
 
+// ───────── LH·마이홈 (공식 API 목록) ─────────
+async function api(endpoint: EndpointName, params: Record<string, string>, keyName = 'serviceKey'): Promise<unknown> {
+  const u = new URL(ENDPOINTS[endpoint]);
+  for (const [k, v] of Object.entries({ ...params, [keyName]: serviceKey() })) u.searchParams.set(k, v);
+  for (let attempt = 0; ; attempt += 1) {
+    const res = await fetch(u, { signal: AbortSignal.timeout(30_000) });
+    if (res.ok) return res.json();
+    if (attempt >= 2) throw new Error(`${endpoint} HTTP ${res.status}`);
+    await sleep(1000 * (attempt + 1));
+  }
+}
+
+async function auditLh(db: DbNotice[]) {
+  const ids = new Set(db.flatMap((n) => [n.lh_pan_id, n.source === 'lh' ? n.source_notice_id : null]));
+  const dot = (d: string) => d.replace(/-/g, '.');
+  const items = new Map<string, { title: string; at: string | null; type: string }>();
+  // 05 분양주택, 06 임대주택, 13 주거복지(매입·전세), 39 신혼희망타운
+  await Promise.all(
+    ['05', '06', '13', '39'].map(async (type) => {
+      for (let page = 1; page <= 10; page += 1) {
+        const parsed = parseLhList(await api('lh_list', { UPP_AIS_TP_CD: type, PAN_NT_ST_DT: dot(since), CLSG_DT: '2099.12.31', PG_SZ: '100', PAGE: String(page) }, 'ServiceKey'));
+        if (!parsed.ok) throw new Error(parsed.error.message);
+        for (const it of parsed.value.items) items.set(it.PAN_ID, { title: it.PAN_NM, at: day(it.PAN_NT_ST_DT), type: it.AIS_TP_CD_NM ?? '' });
+        if (parsed.value.items.length < 100) break;
+      }
+    }),
+  );
+  const list = [...items].filter(([, it]) => (it.at ?? '9') >= since);
+  const missing = list.filter(([id]) => !ids.has(id));
+  report({ name: 'LH 청약플러스 (공식 API)', total: list.length, found: list.length - missing.length, missing: missing.map(([, it]) => `${it.at} ${it.title} [${it.type}]`), notes: [] });
+}
+
+/** 우리가 게시판·API로 직접 받는 기관. 여기 없는 마이홈 사업주체가 새 출처 후보다 */
+const DIRECT_AGENCY = /한국토지주택|^LH|경기주택|경기도시|GH|서울주택|^SH|인천도시|iH|대구도시|울산도시|대전도시|경상북도개발|경북개발|경상남도개발|경남개발|충청남도개발|충남개발/;
+
+async function auditMyhome(db: DbNotice[]) {
+  const ids = new Set(db.flatMap((n) => [...(Array.isArray(n.myhome) ? n.myhome : []).map((m) => String(m.pblancId ?? '')), ...(n.source === 'myhome' ? [n.source_notice_id.split(':').pop() ?? ''] : [])]));
+  const agencies = new Map<string, number>();
+  await Promise.all(
+    (['myhome_rent', 'myhome_sale'] as const).map(async (endpoint) => {
+      const items: MyhomeItem[] = [];
+      for (let page = 1; page <= 10; page += 1) {
+        const parsed = parseMyhomeResponse(await api(endpoint, { yearMtBegin: since.slice(0, 7).replace('-', ''), yearMtEnd: today.slice(0, 7).replace('-', ''), numOfRows: '500', pageNo: String(page) }));
+        if (!parsed.ok) throw new Error(parsed.error.message);
+        items.push(...parsed.value.items);
+        if (!parsed.value.items.length || items.length >= parsed.value.totalCount) break;
+      }
+      const byId = new Map(items.filter((it) => (day(it.rcritPblancDe) ?? '') >= since).map((it) => [String(it.pblancId), it]));
+      for (const it of byId.values()) agencies.set(it.suplyInsttNm, (agencies.get(it.suplyInsttNm) ?? 0) + 1);
+      // 마이홈 번호가 달라도 기관 게시판에서 받은 같은 공고가 있으면 빠진 것이 아니다
+      const titles = new Set(db.map((n) => squash(n.title)));
+      const missing = [...byId.values()].filter((it) => !ids.has(String(it.pblancId)) && !titles.has(squash(it.pblancNm)));
+      report({ name: `마이홈 ${endpoint === 'myhome_rent' ? '임대' : '분양'} (공식 API)`, total: byId.size, found: byId.size - missing.length, missing: missing.map((it) => `${day(it.rcritPblancDe)} ${it.pblancNm} (${it.suplyInsttNm})`), notes: [] });
+    }),
+  );
+  const fresh = [...agencies].filter(([a]) => !DIRECT_AGENCY.test(a.replace(/\s/g, '')));
+  candidates.push(...fresh.map(([a, n]) => `${a} — 마이홈에 ${n}건. 자체 게시판은 아직 직접 읽지 않는다`));
+}
+
+/** 새 출처 후보: 다른 목록에는 나오는데 우리가 직접 읽지 않는 기관 */
+const candidates: string[] = [];
+
+async function auditLocorp(ids: Set<string>) {
+  await Promise.all(
+    LOCORP_IDS.map(async (id) => {
+      const cfg = LOCORP_BOARDS[id];
+      try {
+        const items: LocorpItem[] = [];
+        for (let page = 1; page <= Math.max(2, cfg.pages); page += 1) {
+          const u = new URL(ENDPOINTS[cfg.endpoint]);
+          for (const [k, v] of Object.entries(cfg.params(page))) u.searchParams.set(k, v);
+          const body = await board(u.toString());
+          const list = cfg.format === 'json' ? (parseLocorpJson(JSON.parse(body), id)?.items ?? []) : parseLocorpHtml(body, id);
+          if (!list.length && page === 1) throw new Error('목록을 읽지 못했다 (형식이 바뀐 듯하다)');
+          items.push(...list);
+          if (!list.length || list.every((r) => (r.posted ?? '9') < since)) break;
+        }
+        const target = items.filter((r) => (r.posted ?? '9') >= since && r.rent && isLocorpRecruit(r.title));
+        const missing = target.filter((r) => !ids.has(locorpKey(r)));
+        report({ name: cfg.agency, total: target.length, found: target.length - missing.length, missing: missing.map((r) => `${r.posted} ${r.title}`), notes: [`기간 안 글 ${items.filter((r) => (r.posted ?? '9') >= since).length}건`] });
+      } catch (e) {
+        failed(cfg.agency, e);
+      }
+    }),
+  );
+}
+
 // ───────── 실행 ─────────
+/** 못 읽은 출처. 조용히 넘기면 "빠짐 0"으로 보인다 */
+const failures: string[] = [];
+function failed(name: string, e: unknown) {
+  failures.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+}
 console.log(`# 수집 누락 점검 — 최근 ${DAYS}일 (${since} ~ ${today})`);
 const db = await dbNotices();
 const idsBy = (source: string) => new Set(db.filter((n) => n.source === source).map((n) => n.source_notice_id));
 console.log(`DB 공고 ${db.length}건`);
 const tasks: [string, () => Promise<void>][] = [
   ['청약홈', () => auditApplyhome(db)],
+  ['LH', () => auditLh(db)],
+  ['마이홈', () => auditMyhome(db)],
   ...(SKIP_BOARDS
     ? []
     : ([
@@ -295,18 +387,17 @@ const tasks: [string, () => Promise<void>][] = [
         ['SH', () => auditSh(idsBy('sh'))],
         ['청년안심주택', () => auditSoco(idsBy('seoul_youth'))],
         ['롯데 엘리스', () => auditElyes(idsBy('elyes'))],
+        ['지방공사', () => auditLocorp(idsBy('locorp'))],
       ] as [string, () => Promise<void>][])),
 ];
-for (const [name, run] of tasks) {
-  try {
-    await run();
-  } catch (e) {
-    console.log(`\n## ${name}: 점검 실패 — ${e instanceof Error ? e.message : String(e)}`);
-  }
-}
+await Promise.all(tasks.map(([name, run]) => run().catch((e: unknown) => failed(name, e))));
 const total = sections.filter((s) => !s.name.includes('범위 밖'));
-const missingCount = total.reduce((a, s) => a + s.missing.length, 0);
-const summary = `범위 안 원본 ${total.reduce((a, s) => a + s.total, 0)}건 중 빠짐 ${missingCount}건`;
+// 오늘 올라온 글은 다음 수집 회차에 들어온다. 빠짐과 따로 센다
+const waiting = total.reduce((a, s) => a + s.missing.filter((m) => m.startsWith(today)).length, 0);
+const missingCount = total.reduce((a, s) => a + s.missing.length, 0) - waiting;
+const summary = `범위 안 원본 ${total.reduce((a, s) => a + s.total, 0)}건 중 빠짐 ${missingCount}건, 오늘 올라와 수집을 기다리는 글 ${waiting}건, 못 읽은 출처 ${failures.length}곳`;
+if (failures.length) console.log(`\n## 못 읽은 출처\n${failures.map((f) => `  - ${f}`).join('\n')}`);
+if (candidates.length) console.log(`\n## 새 출처 후보 (수집 전 robots.txt·약관 검토와 사용자 승인)\n${candidates.map((c) => `  - ${c}`).join('\n')}`);
 console.log(`\n# 요약: ${summary}`);
 
 // GitHub Actions 요약 화면: 출처별 표 + 빠진 공고(그대로 다음 수집·새 출처 검토 목록이 된다)
@@ -320,9 +411,11 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     '| --- | ---: | ---: | ---: |',
     ...sections.map((s) => `| ${s.name} | ${s.total} | ${s.found} | ${s.missing.length} |`),
     '',
+    ...(failures.length ? ['### 못 읽은 출처', ...failures.map((f) => `- ${f}`), ''] : []),
+    ...(candidates.length ? ['### 새 출처 후보', ...candidates.map((c) => `- ${c}`), ''] : []),
     ...total.filter((s) => s.missing.length).flatMap((s) => [`### ${s.name}`, ...s.missing.slice(0, 40).map((m) => `- ${m}`), '']),
   ];
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
 }
 // 매일 점검은 빠진 게 있으면 실패로 끝나 저장소 주인에게 알림이 간다
-if (args.includes('--fail-on-missing') && missingCount > 0) process.exitCode = 1;
+if (args.includes('--fail-on-missing') && (missingCount > 0 || failures.length > 0)) process.exitCode = 1;

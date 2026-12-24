@@ -731,7 +731,7 @@ function Match({ d, now }: { d: NoticeDetail; now: Date }) {
   const profile = state.status === 'ready' ? state.profile : null;
   if (state.status === 'loading') return null;
   const surface = [styles.card, { backgroundColor: c.bg }];
-  const result = profile ? evaluateNotice(toRecoProfile(profile), { title: d.card.title, eligibility: d.eligibility.length ? d.eligibility : null }, now) : null;
+  const result = profile ? evaluateNotice(toRecoProfile(profile), { title: d.card.title, category: d.card.category, eligibility: d.eligibility.length ? d.eligibility : null }, now) : null;
   return (
     <View style={styles.section}>
       <View style={[!result && surface, styles.match]}>

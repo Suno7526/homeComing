@@ -54,4 +54,18 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           AUDIT_DAYS: ${{ github.event.inputs.days || '7' }}
           NODE_NO_WARNINGS: '1'
-        run: node scripts/coverage-audit.ts --days "$AUDIT_DAYS" --fail-on-missing
+        run: |
+          node scripts/coverage-audit.ts --days "$AUDIT_DAYS" --fail-on-missing
+      - name: 데이터 진위 점검
+        if: steps.cfg.outputs.ready == 'true' && !cancelled()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: node scripts/data-audit.ts --fail-on-mismatch
+      - name: 추천 품질 점검
+        if: steps.cfg.outputs.ready == 'true' && !cancelled()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: node --import ./scripts/lib/ts-resolve.mjs scripts/reco-audit.ts --fail-on-problem

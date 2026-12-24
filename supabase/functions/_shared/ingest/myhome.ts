@@ -71,7 +71,7 @@ function toUnit(item: MyhomeItem, category: NoticeCategory, key: string): UnitPa
     pnu: cleanText(item.pnu),
     heating: cleanText(item.heatMthdNm),
     total_households: parseNumber(item.totHshldCo),
-    supply_count: parseNumber(item.sumSuplyCo),
+    supply_count: parseNumber(item.sumSuplyCo) || null, // 수시모집은 0으로 온다. "0세대"로 보이지 않게 비운다
     supply_unit: '세대',
     move_in_expected: null,
     min_deposit: category === 'rent' ? knownAmount(item.rentGtn) : null,
