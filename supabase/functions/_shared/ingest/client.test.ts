@@ -96,6 +96,17 @@ describe('createApiClient', () => {
     expect(waits).toEqual([150]);
   });
 
+  it('간격은 사이트마다 따로 센다', async () => {
+    const f = fakeFetch([{ status: 200, body: 'a' }, { status: 200, body: 'b' }, { status: 200, body: 'c' }]);
+    const waits: number[] = [];
+    const client = createApiClient({ serviceKey: '', fetch: f.fn, now: () => 1000, sleep: async (ms) => void waits.push(ms), minIntervalMs: 2000 });
+    await client.getText('locorp_anyang_list', {});
+    await client.getText('locorp_gangwon_list', {});
+    expect(waits).toEqual([]);
+    await client.getText('locorp_anyang_detail', {});
+    expect(waits).toEqual([2000]);
+  });
+
   it('동시에 부르면 순서대로 간격을 벌린다', async () => {
     const f = fakeFetch([
       { status: 200, body: '{}' },

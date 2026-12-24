@@ -44,6 +44,44 @@ describe('parseLocorpHtml', () => {
     expect(n.detail_url).toBe('https://www.ih.co.kr/main/bbs/bbsMsgDetail.do?msg_seq=4468&bcd=notice');
   });
 
+  it('안양 청약센터: 접수 결과·추첨 안내를 빼고 모집 공고만, 게시일·접수기간·공고문은 상세에서', () => {
+    const rows = html('anyang');
+    expect(rows).toHaveLength(12);
+    expect(recruitTitles(rows)).toEqual(['청년임대주택(행복주택) 예비입주자(우선공급) 모집 공고(삼신6차, 비산초교 주변)']);
+    const item = rows.find((r) => r.id === '281')!;
+    expect(item.posted).toBeNull();
+    const d = parseLocorpDetail(loadTextFixture('locorp-anyang-detail.html'), 'anyang');
+    expect(d).toMatchObject({ posted: '2026-11-30', range: { start: { date: '2026-12-14' }, end: { date: '2026-12-18' } } });
+    expect(d.files).toEqual([{ kind: 'pdf', name: '청년임대주택 예비입주자 모집공고문(삼신6차,비산초교).pdf', url: 'https://auchome.auc.or.kr/jsp/admin/fileDownload.jsp?file_id=209&detail_file_id=466' }]);
+    expect(normalizeLocorpAll([item], new Map([['anyang-281', d]]))[0]).toMatchObject({
+      agency_name: '안양도시공사', region_sido: '경기도', region_sigungu: '안양시', supply_type: '행복주택', announce_date: '2026-11-30', schedule_kind: 'fixed',
+    });
+  });
+
+  it('전북: 임대 구분의 모집 글만, 시·군은 제목에서, 끝 날짜만 있는 수시모집은 기간을 만들지 않는다', () => {
+    const rows = html('jeonbuk');
+    expect(rows).toHaveLength(12);
+    expect(normalizeLocorpAll(rows).map((n) => [n.region_sigungu, n.supply_type, n.announce_date])).toEqual([
+      ['군산시', '행복주택', '2026-12-07'],
+      ['익산시', '공공임대', '2026-10-08'],
+      ['익산시', '국민임대', '2026-06-30'],
+      ['전주시', '국민임대', '2026-05-27'],
+    ]);
+    const d = parseLocorpDetail(loadTextFixture('locorp-jeonbuk-detail.html'), 'jeonbuk', '2026-12-07');
+    expect(d.range).toBeNull();
+    expect(d.files.filter((f) => f.kind === 'pdf').map((f) => f.url)).toEqual(['https://www.jbdc.co.kr/cmm/fms/FileDown.do?atchFileId=FILE_000000000018610&fileSn=1']);
+  });
+
+  it('강원: 채용·평가위원 모집과 모집완료 글을 빼고, 본문에서 접수기간을 읽는다', () => {
+    const rows = html('gangwon');
+    expect(rows.length).toBeGreaterThanOrEqual(10);
+    expect(recruitTitles(rows)).toEqual([]);
+    const item = { ...rows.find((r) => r.id === '5847')!, title: '속초산수빌 국민임대아파트 예비입주자 모집안내' };
+    const d = parseLocorpDetail(loadTextFixture('locorp-gangwon-detail.html'), 'gangwon', item.posted);
+    expect(d.range).toMatchObject({ start: { date: '2026-11-30' }, end: { date: '2026-12-10' } });
+    expect(normalizeLocorpAll([item], new Map([['gangwon-5847', d]]))[0]).toMatchObject({ region_sigungu: '속초시', supply_type: '국민임대', schedule_kind: 'fixed' });
+  });
+
   it('대구: 임대 분류만, 결과 발표·외국인 전용·상가는 뺀다', () => {
     const rows = html('daegu');
     expect(rows.find((r) => /금호워터폴리스/.test(r.title))?.rent).toBe(false);

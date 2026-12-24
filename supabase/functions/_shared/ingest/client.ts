@@ -59,6 +59,13 @@ export const ENDPOINTS = {
   locorp_daejeon_detail: 'https://www.dcco.kr/web/board/view.do',
   locorp_incheon_list: 'https://www.ih.co.kr/main/bbs/bbsMsgList.do',
   locorp_incheon_detail: 'https://www.ih.co.kr/main/bbs/bbsMsgDetail.do',
+  /** 안양도시공사 청약센터·전북개발공사 분양임대소식·강원개발공사 공지사항 (2026-12-24 추가) */
+  locorp_anyang_list: 'https://auchome.auc.or.kr/jsp/guser/notice_list.jsp',
+  locorp_anyang_detail: 'https://auchome.auc.or.kr/jsp/guser/notice_view.jsp',
+  locorp_jeonbuk_list: 'https://www.jbdc.co.kr/sale_lease/sale_lease.do',
+  locorp_jeonbuk_detail: 'https://www.jbdc.co.kr/sale_lease/sale_lease.do',
+  locorp_gangwon_list: 'https://www.gdco.co.kr/customer/notice_list.php',
+  locorp_gangwon_detail: 'https://www.gdco.co.kr/customer/notice_view.php',
   locorp_gyeongbuk_detail: 'https://www.gbdc.co.kr/boardview/boardview.do',
   locorp_gyeongnam_detail: 'https://www.gndc.co.kr/boardview/boardview.do',
 } as const;
@@ -110,6 +117,12 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   locorp_daejeon_detail: null,
   locorp_incheon_list: null,
   locorp_incheon_detail: null,
+  locorp_anyang_list: null,
+  locorp_anyang_detail: null,
+  locorp_jeonbuk_list: null,
+  locorp_jeonbuk_detail: null,
+  locorp_gangwon_list: null,
+  locorp_gangwon_detail: null,
   locorp_gyeongbuk_detail: null,
   locorp_gyeongnam_detail: null,
 };
@@ -127,6 +140,7 @@ export interface ApiClientOptions {
   now?: () => number;
   timeoutMs?: number;
   retries?: number;
+  /** 같은 사이트(호스트)에 보내는 요청 사이의 최소 간격 */
   minIntervalMs?: number;
   /** 게시판 운영자가 누구의 요청인지 알 수 있게 붙이는 식별 문자열 */
   userAgent?: string;
@@ -149,9 +163,10 @@ export interface ApiClient {
  * 첨부를 받아도 되는 호스트. 저장된 주소를 그대로 따라가지 않도록 목록으로 막는다.
  * robots.txt 확인(2026-12-20): GH 첨부 CDN Allow: /*, 울산도시공사 Allow: /, 대전도시공사 robots.txt 없음, 인천도시공사 `*` Allow: / (2026-12-21)
  * 대구도시개발공사 www.dudc.or.kr `*` Allow: / (Disallow /upload 등, 첨부는 /dudc/boardDownload) (2026-12-21)
+ * 안양도시공사 청약센터 auchome.auc.or.kr robots.txt 없음(본사 `*` Allow: /) (2026-12-24)
  * 서울 청년안심주택 soco.seoul.go.kr robots.txt 없음 (2026-12-19 검토, board-review.md) — 공고문 첨부에서 금액을 읽는다 (2026-12-21)
  */
-export const BYTE_HOSTS: ReadonlySet<string> = new Set(['apply-cdn.gh.or.kr', 'www.umca.co.kr', 'www.dcco.kr', 'www.ih.co.kr', 'soco.seoul.go.kr', 'www.dudc.or.kr']);
+export const BYTE_HOSTS: ReadonlySet<string> = new Set(['apply-cdn.gh.or.kr', 'www.umca.co.kr', 'www.dcco.kr', 'www.ih.co.kr', 'soco.seoul.go.kr', 'www.dudc.or.kr', 'auchome.auc.or.kr']);
 export const MAX_FILE_BYTES = 15_000_000;
 
 /** 키 오류 등은 XML로 온다: <returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg> */
@@ -172,7 +187,15 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
   const log: Logger = opts.log ?? (() => {});
   const key = normalizeServiceKey(opts.serviceKey);
   let count = 0;
-  let last = 0;
+  const last = new Map<string, number>();
+
+  /** 같은 호스트로 가는 요청의 시작 시각이 minInterval 간격이 되도록 자리를 먼저 잡는다 (동시에 여러 호출이 와도) */
+  async function takeSlot(host: string): Promise<void> {
+    const slot = Math.max(now(), (last.get(host) ?? -Infinity) + minInterval);
+    last.set(host, slot);
+    const wait = slot - now();
+    if (wait > 0) await sleep(wait);
+  }
 
   async function once(
     endpoint: EndpointName,
@@ -180,11 +203,7 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
     method: 'GET' | 'POST',
     as: 'json' | 'text' = 'json',
   ): Promise<Result<unknown> & { retry?: boolean }> {
-    // 동시에 여러 호출이 와도 시작 시각이 minInterval 간격이 되도록 자리를 먼저 잡는다
-    const slot = Math.max(now(), last + minInterval);
-    last = slot;
-    const wait = slot - now();
-    if (wait > 0) await sleep(wait);
+    await takeSlot(new URL(ENDPOINTS[endpoint]).hostname);
     count += 1;
 
     const keyParam = KEY_PARAM[endpoint];
@@ -251,10 +270,7 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
     }
     if (url.protocol !== 'https:' || !BYTE_HOSTS.has(url.hostname)) return err({ code: 'api', source: 'file', message: `허용하지 않은 호스트 ${url.hostname}` });
     for (let attempt = 0; ; attempt += 1) {
-      const slot = Math.max(now(), last + minInterval);
-      last = slot;
-      const wait = slot - now();
-      if (wait > 0) await sleep(wait);
+      await takeSlot(url.hostname);
       count += 1;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);

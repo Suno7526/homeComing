@@ -40,6 +40,8 @@ export interface IngestStore {
   shDetailedIds?(): Promise<Result<Set<string>>>;
   /** 지방공사 상세를 이미 읽은 source_notice_id (`daegu-9089`) */
   locorpDetailedIds?(): Promise<Result<Set<string>>>;
+  /** 마이홈·청약홈으로도 들어온 지방공사 공고를 하나로 잇고 접수기간은 기관 원문을 쓴다 (ingest_link_locorp). 이은 수 */
+  linkLocorp?(): Promise<Result<number>>;
   /** 자격 조건 저장 (ingest_set_eligibility). pdf가 있으면 공고문 PDF 시도도 기록한다 */
   setEligibility?(input: EligibilityWrite): Promise<Result<string>>;
   /** 공고문 PDF를 아직 읽지 않은 GH 공고 (ingest_gh_pdf_candidates) */
@@ -179,6 +181,7 @@ export interface IngestStats {
   elyes_items: number;
   locorp_items: number;
   locorp_detailed: number;
+  locorp_linked: number;
   gh_items: number;
   gh_detailed: number;
   sh_items: number;
@@ -272,6 +275,7 @@ export async function runIngest(
     elyes_items: 0,
     locorp_items: 0,
     locorp_detailed: 0,
+    locorp_linked: 0,
     gh_items: 0,
     gh_detailed: 0,
     sh_items: 0,
@@ -694,6 +698,12 @@ export async function runIngest(
   const limit = opts.upsertConcurrency ?? 4;
   await mapPool(notices.filter((n) => !n.is_correction), limit, save);
   await mapPool(notices.filter((n) => n.is_correction), limit, save);
+
+  if (store.linkLocorp && locorpNotices.length) {
+    const linked = await store.linkLocorp();
+    if (linked.ok) stats.locorp_linked = linked.value;
+    else fail(linked.error);
+  }
 
   stats.api_calls = client.calls() + (opts.boardClient?.calls() ?? 0);
   const status: RunStatus = sourcesOk === 0 ? 'failed' : stats.errors.length > 0 || sourcesOk < sourcesTried ? 'partial' : 'ok';

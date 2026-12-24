@@ -1,8 +1,10 @@
-// 광역 지방공사 임대 공고 게시판 어댑터 (대구·울산·대전·경북·경남·충남·인천). 근거: docs/coverage-audit.md "지방공사 임대 공고 점검".
+// 광역 지방공사 임대 공고 게시판 어댑터 (대구·울산·대전·경북·경남·충남·인천·안양·전북·강원). 근거: docs/coverage-audit.md "지방공사 임대 공고 점검".
 // 목록 1~몇 쪽의 제목·게시일·원문 링크를 읽는다. 상세 페이지를 회차당 몇 건씩 읽어 본문의 접수 기간(대구·경북·경남)이나
 // 첨부 공고문 링크(울산·대전·인천)를 얻는다. 이 공고문 PDF는 ingest-pdf가 한 건씩 받아 접수 기간을 읽는다 (runLocorpPdf).
 // 본문·PDF 글자는 저장하지 않는다. 충남은 첨부 링크가 세션에 묶여 있어(직접 요청 시 '잘못된 접근') 일정은 원문 확인(tbd).
 // robots.txt (2026-12-20 확인): 대구·울산 Allow: /, 인천(iH) `*` Allow: /(Googlebot만 게시판 금지, 2026-12-21), 대전·경북·경남·충남은 robots.txt 없음. 게시판 경로를 막는 곳은 넣지 않았다.
+// 안양(청약센터)·강원 robots.txt 없음, 전북은 이미지·xls·/mypage/·/customer/만 금지 (2026-12-24). 강원·전북 약관은 상업적 이용을 막으므로 제목·날짜·링크 같은 사실만 쓴다.
+// 광명도시공사(약관: 승낙 없이 얻은 정보를 남에게 제공 금지)·광주(robots가 게시판을 막는 취지)는 넣지 않았다 → 마이홈 API로만.
 // 부산도시공사는 robots.txt는 허용이지만 식별 User-Agent에 403을 돌려줘서 넣지 않았다 (우회하지 않는다).
 import { cleanText, inferSchedule, kstEnd, kstStart, parseDate } from './parse.ts';
 import { htmlText, parseSocoRange, type SocoRange } from './soco.ts';
@@ -10,7 +12,7 @@ import type { EndpointName } from './client.ts';
 import { fileKind } from './gh.ts';
 import type { FilePayload, NoticePayload } from './types.ts';
 
-export type LocorpId = 'daegu' | 'ulsan' | 'daejeon' | 'gyeongbuk' | 'gyeongnam' | 'chungnam' | 'incheon';
+export type LocorpId = 'daegu' | 'ulsan' | 'daejeon' | 'gyeongbuk' | 'gyeongnam' | 'chungnam' | 'incheon' | 'anyang' | 'jeonbuk' | 'gangwon';
 
 interface LocorpBoard {
   agency: string;
@@ -31,6 +33,10 @@ interface LocorpBoard {
   viewUrl: (id: string) => string;
   /** 제목에서 찾을 시·군 (도 단위 공사만) */
   sigungu?: readonly string[];
+  /** 시 단위 공사: 늘 이 시·군 */
+  city?: string;
+  /** 목록에 게시일이 없는 게시판: 상세 HTML에서 게시일 */
+  posted?: (html: string) => string | null;
   /** 상세 페이지 요청 (본문에 접수 기간이 있거나 첨부 공고문을 받을 수 있는 게시판만) */
   detail?: { endpoint: EndpointName; params: (id: string) => Record<string, string> };
   /** 상세 HTML에서 첨부 링크 (공고문 PDF를 ingest-pdf가 읽는다) */
@@ -40,6 +46,7 @@ interface LocorpBoard {
 const fileOf = (name: string, url: string): FilePayload => ({ kind: fileKind(name), name: cleanText(name), url });
 
 const GB_BBS = '4c9b3e75-2935-4bcd-96be-62fb07903949';
+const JB_BBS = 'BBSMSTR_000000000011';
 const GN_BBS = 'B491A490314446318099F9D828047900';
 
 export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
@@ -154,6 +161,60 @@ export const LOCORP_BOARDS: Record<LocorpId, LocorpBoard> = {
         fileOf(htmlText(m[2]!.replace(/<img[^>]*>/g, '')), `https://www.ih.co.kr${m[1]!.replace(/&amp;/g, '&')}`),
       ),
   },
+  anyang: {
+    agency: '안양도시공사',
+    sido: '경기도',
+    city: '안양시',
+    endpoint: 'locorp_anyang_list',
+    format: 'html',
+    // 청약센터 공지의 '공고' 분류. 접수 결과·당첨 안내가 대부분이라 2쪽(24건, 약 6개월)을 읽는다
+    params: (page) => ({ pagenum: String(page), Noticecategory: '01' }),
+    pages: 2,
+    rowId: /notice_view\('(\d+)'\)/,
+    rows: (html) => html.split(/(?=<li class="notice">)/).slice(1),
+    isRent: () => true,
+    // 글마다 주소가 없는 사이트라 청약센터 첫 화면으로 보낸다
+    viewUrl: () => 'https://auchome.auc.or.kr/',
+    detail: { endpoint: 'locorp_anyang_detail', params: (id) => ({ Noticeid: id }) },
+    posted: (html) => /fa-calendar[^>]*>\s*<\/i>\s*(20\d\d-\d\d-\d\d)/.exec(html)?.[1] ?? null,
+    // <a onclick="file_download('209' ,'466'); …"> … <em class="file-name">이름.pdf<small>…</small></em>
+    files: (html) =>
+      [...html.matchAll(/file_download\('(\d+)'\s*,\s*'(\d+)'\)[\s\S]*?class="file-name">([^<]+)</g)].map((m) =>
+        fileOf(htmlText(m[3]!), `https://auchome.auc.or.kr/jsp/admin/fileDownload.jsp?file_id=${m[1]}&detail_file_id=${m[2]}`),
+      ),
+  },
+  jeonbuk: {
+    agency: '전북개발공사',
+    sido: '전북특별자치도',
+    endpoint: 'locorp_jeonbuk_list',
+    format: 'html',
+    params: (page) => ({ pageIndex: String(page) }),
+    pages: 1,
+    rowId: /setView\('(\d+)'\)/,
+    // 구분 칸: 임대·분양 (분양은 청약홈으로 들어온다)
+    isRent: (row) => /^\d+\s+임대\s/.test(row),
+    viewUrl: (id) => `https://www.jbdc.co.kr/sale_lease/sale_lease.do?bbsId=${JB_BBS}&nttId=${encodeURIComponent(id)}&mode=view&display_mode=jbdc`,
+    detail: { endpoint: 'locorp_jeonbuk_detail', params: (id) => ({ bbsId: JB_BBS, nttId: id, mode: 'view', display_mode: 'jbdc' }) },
+    files: (html) =>
+      [...html.matchAll(/fn_egov_downFile\('([A-Z0-9_]+)','(\d+)'\)"[^>]*>([^<]+)<\/a>/g)].map((m) =>
+        fileOf(htmlText(m[3]!), `https://www.jbdc.co.kr/cmm/fms/FileDown.do?atchFileId=${m[1]}&fileSn=${m[2]}`),
+      ),
+    sigungu: ['전주시', '군산시', '익산시', '정읍시', '남원시', '김제시', '완주군', '진안군', '무주군', '장수군', '임실군', '순창군', '고창군', '부안군'],
+  },
+  gangwon: {
+    agency: '강원개발공사',
+    sido: '강원특별자치도',
+    endpoint: 'locorp_gangwon_list',
+    format: 'html',
+    // 채용·입찰이 섞인 공지사항이라 제목 조건만 본다. 한 쪽 30건(약 3개월). 공고문은 hwp라 본문의 접수기간만 읽는다
+    params: (page) => ({ strBoardID: 'NOTI', page: String(page), pageSize: '30' }),
+    pages: 1,
+    rowId: /intSeq=(\d+)/,
+    isRent: () => true,
+    viewUrl: (id) => `https://www.gdco.co.kr/customer/notice_view.php?strBoardID=NOTI&intSeq=${encodeURIComponent(id)}`,
+    detail: { endpoint: 'locorp_gangwon_detail', params: (id) => ({ strBoardID: 'NOTI', intSeq: id }) },
+    sigungu: ['춘천시', '원주시', '강릉시', '동해시', '태백시', '속초시', '삼척시', '홍천군', '횡성군', '영월군', '평창군', '정선군', '철원군', '화천군', '양구군', '인제군', '양양군'],
+  },
 };
 
 export const LOCORP_IDS = Object.keys(LOCORP_BOARDS) as LocorpId[];
@@ -229,13 +290,15 @@ export function parseLocorpJson(json: unknown, board: LocorpId): { items: Locorp
 export function isLocorpRecruit(title: string): boolean {
   if (!/모집/.test(title)) return false;
   if (!/입주|임대|행복주택|주택|셰어하우스|청년머뭄/.test(title)) return false;
-  return !/결과|발표|당첨|명단|선정|순번|추첨|상가|임차인|입찰|사업자|용지|종료|마감|공지|외국인/.test(title);
+  return !/결과|발표|당첨|명단|선정|순번|추첨|상가|임차인|입찰|사업자|용지|종료|마감|공지|외국인|모집\s*완료|서류\s*제출|입주\s*기업|건립사업/.test(title);
 }
 
 /** 상세에서 얻은 것: 본문의 접수 기간(없으면 null)과 첨부 링크. 상세를 읽은 글은 '읽었다'로 기록해 다시 요청하지 않는다 */
 export interface LocorpDetail {
   range: SocoRange | null;
   files: FilePayload[];
+  /** 목록에 게시일이 없는 게시판(안양)만 */
+  posted?: string | null;
 }
 
 const PERIOD_LABEL = /(서류\s*접수|인터넷\s*접수|현장\s*접수|방문\s*접수|우편\s*접수|신청\s*접수|접수\s*기간|신청\s*기간|모집\s*기간|청약\s*접수|접수\s*일시)/g;
@@ -274,7 +337,9 @@ export function parseLocorpPeriod(raw: string, near: string | null = null): Soco
 
 /** 상세 HTML: 본문의 접수 기간 + (울산·대전) 첨부 링크 */
 export function parseLocorpDetail(html: string, board: LocorpId, posted: string | null = null): LocorpDetail {
-  return { range: parseLocorpPeriod(htmlText(html), posted), files: LOCORP_BOARDS[board].files?.(html) ?? [] };
+  const cfg = LOCORP_BOARDS[board];
+  const own = cfg.posted?.(html) ?? null;
+  return { range: parseLocorpPeriod(htmlText(html), posted ?? own), files: cfg.files?.(html) ?? [], ...(own ? { posted: own } : {}) };
 }
 
 export const locorpKey = (item: Pick<LocorpItem, 'board' | 'id'>) => `${item.board}-${item.id}`;
@@ -285,7 +350,8 @@ export function pickLocorpForDetail(items: LocorpItem[], detailed: Set<string>, 
   return items
     .filter((it) => LOCORP_BOARDS[it.board].detail && it.rent && isLocorpRecruit(it.title) && !detailed.has(locorpKey(it)))
     .filter((it) => !seen.has(locorpKey(it)) && !!seen.add(locorpKey(it)))
-    .sort((a, b) => (b.posted ?? '').localeCompare(a.posted ?? ''))
+    // 게시일을 모르는 글(안양)은 상세를 읽어야 날짜를 알므로 먼저
+    .sort((a, b) => (b.posted ?? '9').localeCompare(a.posted ?? '9'))
     .slice(0, Math.max(0, max));
 }
 
@@ -303,7 +369,8 @@ export function locorpSupplyType(title: string): string {
 
 /** 도 단위 공사: 제목의 시·군 이름 ("영주시", "칠곡군", "진주정촌" → 진주시) */
 export function locorpSigungu(item: LocorpItem): string | null {
-  const list = LOCORP_BOARDS[item.board].sigungu;
+  const { sigungu: list, city } = LOCORP_BOARDS[item.board];
+  if (city) return city;
   if (!list) return null;
   if (item.area) {
     const hit = list.find((s) => item.area!.startsWith(s.slice(0, -1)));
@@ -329,7 +396,7 @@ export function normalizeLocorp(item: LocorpItem, detail?: LocorpDetail): Notice
     house_type: null,
     is_correction: /정정/.test(item.title),
     previous_source_notice_id: null,
-    announce_date: item.posted,
+    announce_date: item.posted ?? detail?.posted ?? null,
     schedule_kind: schedule.kind,
     early_close_possible: schedule.earlyClose,
     region_sido: cfg.sido,

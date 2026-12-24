@@ -10,6 +10,7 @@ import {
   err,
   intIn,
   ok,
+  relayFetch,
   safeEqual,
   runIngest,
   type IngestStore,
@@ -74,6 +75,10 @@ Deno.serve(async (req) => {
       const r = await db.rpc('ingest_locorp_detailed_ids');
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
     },
+    async linkLocorp() {
+      const r = await db.rpc('ingest_link_locorp');
+      return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(Number(r.data ?? 0));
+    },
     async shDetailedIds() {
       const r = await db.rpc('ingest_sh_detailed_ids');
       return r.error ? err({ code: 'api', source: 'db', message: r.error.message }) : ok(new Set<string>(r.data ?? []));
@@ -107,6 +112,12 @@ Deno.serve(async (req) => {
           minIntervalMs: 2_000,
           retries: 1,
           timeoutMs: 20_000,
+          // 옛 암호 방식만 받는 사이트(전북개발공사)는 DB가 미리 받아 둔 것을 쓴다
+          fetch: relayFetch(async (target, userAgent) => {
+            const r = await db.rpc('ingest_relay_get', { p_url: target, p_user_agent: userAgent });
+            if (r.error) throw new Error(r.error.message);
+            return r.data as { status: number; content: string } | null;
+          }),
           userAgent: 'jibalim-ingest/0.1 (public housing notice alerts; low frequency; honors robots.txt)',
         });
     const { status, stats } = await runIngest(client, store, log, {
@@ -123,9 +134,9 @@ Deno.serve(async (req) => {
       socoPages: intIn(body.soco_pages, 1, 60, 2),
       // 롯데 엘리스: 3쪽(약 6주). 처음 채울 때만 elyes_pages로 늘린다 (최대 25쪽)
       elyesPages: intIn(body.elyes_pages, 1, 25, 3),
-      // 광역 지방공사 임대 게시판 6곳: 게시판별 기본(대개 1쪽, 충남 3쪽). 처음 채울 때만 locorp_pages로 늘린다 (최대 10쪽)
+      // 광역 지방공사 임대 게시판: 게시판별 기본(대개 1쪽, 충남 3쪽). 처음 채울 때만 locorp_pages로 늘린다 (최대 10쪽)
       locorpPages: body.locorp_pages === undefined ? undefined : intIn(body.locorp_pages, 1, 10, 1),
-      // 대구·경북·경남 상세(접수 기간): 회차당 6건 (요청 간격 2초 → 약 12초)
+      // 지방공사 상세(접수 기간·첨부): 회차당 6건 (요청 간격 2초 → 약 12초)
       locorpDetailBudget: intIn(body.locorp_detail_budget, 0, 30, 6),
       // GH 청약·임대센터: 게시판별 2쪽, 상세는 회차당 10건 (요청 간격 2초 → 약 30초)
       ghPages: intIn(body.gh_pages, 1, 30, 2),

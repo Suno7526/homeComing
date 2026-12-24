@@ -312,7 +312,7 @@ async function auditLh(db: DbNotice[]) {
 }
 
 /** 우리가 게시판·API로 직접 받는 기관. 여기 없는 마이홈 사업주체가 새 출처 후보다 */
-const DIRECT_AGENCY = /한국토지주택|^LH|경기주택|경기도시|GH|서울주택|^SH|인천도시|iH|대구도시|울산도시|대전도시|경상북도개발|경북개발|경상남도개발|경남개발|충청남도개발|충남개발/;
+const DIRECT_AGENCY = /한국토지주택|^LH|경기주택|경기도시|GH|서울주택|^SH|인천도시|iH|대구도시|울산도시|대전도시|경상북도개발|경북개발|경상남도개발|경남개발|충청남도개발|충남개발|안양도시|전북개발|강원개발|강원도개발|강원특별자치도개발/;
 
 async function auditMyhome(db: DbNotice[]) {
   const ids = new Set(db.flatMap((n) => [...(Array.isArray(n.myhome) ? n.myhome : []).map((m) => String(m.pblancId ?? '')), ...(n.source === 'myhome' ? [n.source_notice_id.split(':').pop() ?? ''] : [])]));
