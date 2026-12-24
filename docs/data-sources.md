@@ -101,7 +101,7 @@
 - 한국부동산원_청약홈 분양정보 조회 서비스: https://www.data.go.kr/data/15098547/openapi.do ⚠️ 미열람
 - 주택도시보증공사_든든전세 모집공고: https://www.data.go.kr/data/15143827/openapi.do ⚠️ 미열람
 - 한국토지주택공사_공공임대주택 단지정보 조회: https://www.data.go.kr/data/15058476/openapi.do (단지 좌표·시설 보강용) ⚠️ 미열람
-- 한국토지주택공사_건설임대 당첨 합격점수(커트라인): https://www.data.go.kr/data/15160376/openapi.do (추천의 "당첨 가능성" 지표 후보) ⚠️ 미열람
+- 한국토지주택공사_건설임대 당첨 합격점수(커트라인): https://www.data.go.kr/data/15160376/openapi.do (LH 국민·행복·영구임대의 경쟁률·합격선) ⚠️ 2026-12-23 지금 키로는 미등록 → 사용자 활용신청 필요
 
 ## 4. SH · GH · 서울 청년안심주택 ❌ (전용 공개 API 미발견)
 
@@ -177,5 +177,5 @@ pg_cron (06/12/18/23시 KST)
 - 이용허락범위 **제한 없음**, 무료, 실시간. 접수 건수는 은행 전산 사정으로 나중에 조금 바뀔 수 있다(기관 안내) → 마감 45일 안에 한 번 더 받는다
 - 오퍼레이션 8개: APT(`getAPTLttotPblancCmpet` 순위·거주지역별), 오피스텔·도시형·민간임대(`getUrbtyOfctlLttotPblancCmpet`), 공공지원민간임대(`getPblPvtRentLttotPblancCmpet` 일반·청년·신혼부부·고령자별 배정 세대), 취소후재공급, 잔여세대, APT 당첨가점(`getAptLttotPblancScore` 최저·평균·최고), 임의공급, APT 특별공급 신청현황. 조건 `cond[HOUSE_MANAGE_NO::EQ]`·`cond[PBLANC_NO::EQ]`
 - 응답 칸 이름은 포털 Swagger 모델에서 확인. **실제 응답은 아직 못 봤다**: 지금 인증키가 이 데이터에 등록되지 않아 `-4 등록되지 않은 인증키` → 공공데이터포털에서 이 데이터 활용신청 필요(사용자). 등록되면 같은 키로 된다
-- 쓰는 곳: `ingest-pdf`가 접수 끝난 청약홈 공고마다 1회 호출(`competition.ts`) → `notice_competition` → `notice_chance` → 상세 "당첨 가능성"
-- 한계: LH 국민임대·행복주택·매입임대, SH·GH, 지방공사는 경쟁률 자료가 없다 (청약홈에 올라오지 않음). 이런 공고에는 당첨 가능성을 보이지 않는다
+- 쓰는 곳: `ingest-pdf`가 접수 끝난 청약홈 공고마다 1회 호출(`competition.ts`) → `notice_competition` → `notice_past_results` → 상세 "지난 회차 경쟁률"
+- 청약홈에 없는 것: LH 매입임대는 공고 상세의 신청 현황 표, SH는 접수 결과 게시물에서 숫자만 옮긴다 ([win-odds.md](win-odds.md)). LH 건설임대·GH·지방공사는 아직 자료가 없다

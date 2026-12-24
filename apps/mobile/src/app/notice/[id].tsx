@@ -1,7 +1,7 @@
-// 공고 상세 (DESIGN.md 4절): 집 그림 위로 올라온 시트 → 이름·위치 → 핵심 숫자 3개 → 나와 맞는지 → 접수 기간 띠·일정 → 금액·주택형 → 당첨 가능성 → 알림·첨부·문의.
+// 공고 상세 (DESIGN.md 4절): 집 그림 위로 올라온 시트 → 이름·위치 → 핵심 숫자 3개 → 비교에 담기 → 나와 맞는지 → 접수 기간 띠·일정 → 금액·주택형 → 지난 회차 경쟁률·확률 높이는 방법 → 알림·첨부·문의.
 // 아래에 늘 보이는 바: 언제까지인지 + 기관 사이트로 가기 + 알림 받기.
 // 주택형 칩을 고르면 금액 칸이 그 주택형 값으로 바뀐다 (애니메이션 없음, 자주 누르는 토글).
-import { CHANCE_LABEL, estimateChance, evaluateNotice, GROUP_LABEL, RECO_DISCLAIMER, userKinds, type ChanceLevel, type ChanceResult } from '@homecoming/reco';
+import { evaluateNotice, GROUP_LABEL, RECO_DISCLAIMER } from '@homecoming/reco';
 import {
   amountRange,
   areaView,
@@ -58,6 +58,7 @@ import {
   RoundButton,
   EligibilityList,
   Money,
+  OddsSection,
   PressableScale,
   Timeline,
   statusText,
@@ -230,9 +231,8 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
   const insets = useSafeAreaInsets();
   // 그림을 다 지나 올라왔는지 (한 번 넘을 때만 다시 그린다)
   const [past, setPast] = useState(false);
-  const { compare, dismissed } = useCollections();
+  const { dismissed } = useCollections();
   const isDismissed = dismissed.includes(d.card.id);
-  const inCompare = compare.includes(d.card.id);
   useEffect(() => recordView(d.card.id), [d.card.id]);
   const [typeId, setTypeId] = useState<string | null>(null);
   const [groupIdx, setGroupIdx] = useState(0);
@@ -304,6 +304,8 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
           ))}
         </View>
       ) : null}
+
+      <CompareBar id={d.card.id} />
 
       <Match d={d} now={now} />
 
@@ -418,10 +420,11 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
         </View>
       ) : null}
 
-      <Chance d={d} now={now} />
+      <Chance d={d} houseTypes={houseTypes} now={now} />
 
       {info.phase === 'closed' ? null : <Alerts id={d.card.id} startsAt={card.startsAt} endsAt={card.endsAt} now={now} />}
 
+      <NoFiles files={group ? [...commonFiles, ...group.files] : commonFiles} sourceUrl={sourceUrl} />
       <Files title={null} files={commonFiles} />
       {group ? <Files title={group.name} files={group.files} /> : null}
 
@@ -441,18 +444,6 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
         </View>
       ) : null}
 
-      <Button
-        variant="secondary"
-        icon={inCompare ? 'checkmark' : 'square.split.2x1'}
-        label={inCompare ? `비교에 담았어요 (${compare.length}/${COMPARE_MAX})` : '비교에 담기'}
-        onPress={() => {
-          if (!toggleCompare(d.card.id)) {
-            Alert.alert(`비교는 ${COMPARE_MAX}개까지예요`, '관심 탭에서 하나를 빼고 다시 담아 주세요.');
-            return;
-          }
-          void Haptics.selectionAsync();
-        }}
-      />
       <Button
         variant="plain"
         compact
@@ -476,6 +467,45 @@ function Detail({ d, now }: { d: NoticeDetail; now: Date }) {
     </ScrollView>
     <TopBar title={past ? name : null} id={d.card.id} shareText={[name, sourceUrl].filter(Boolean).join('\n')} />
     <ActionBar id={d.card.id} info={info} startsAt={card.startsAt} endsAt={card.endsAt} sourceUrl={sourceUrl} />
+    </View>
+  );
+}
+
+/** 비교에 담기: 핵심 숫자 바로 아래. 담으면 몇 개 담았는지와 비교 화면으로 가는 버튼이 나온다 */
+function CompareBar({ id }: { id: string }) {
+  const { c } = useTokens();
+  const { compare } = useCollections();
+  const inCompare = compare.includes(id);
+  const others = compare.length - (inCompare ? 1 : 0);
+  const toggle = () => {
+    if (!toggleCompare(id)) {
+      Alert.alert(`비교는 ${COMPARE_MAX}개까지예요`, '담은 집을 하나 빼고 다시 담아 주세요.', [
+        { text: '닫기', style: 'cancel' },
+        { text: '담은 집 보기', onPress: () => router.push('/compare') },
+      ]);
+      return;
+    }
+    void Haptics.selectionAsync();
+  };
+  return (
+    <View style={[styles.compare, { backgroundColor: c.accentSoft }]}>
+      <PressableScale
+        onPress={toggle}
+        accessibilityRole="togglebutton"
+        accessibilityState={{ selected: inCompare }}
+        accessibilityLabel={inCompare ? '비교에서 빼기' : '비교에 담기'}
+        style={styles.compareMain}>
+        <Icon name={inCompare ? 'checkmark.circle.fill' : 'square.split.2x1'} size={size.icon} tintColor={c.accentText} />
+        <View style={styles.compareText}>
+          <AppText variant="headline" tone="accentText">
+            {inCompare ? '비교에 담았어요' : '비교에 담기'}
+          </AppText>
+          <AppText variant="footnote" tone="textSecondary" numeric>
+            {others > 0 ? `담은 집 ${compare.length}/${COMPARE_MAX}` : inCompare ? '다른 집도 담으면 나란히 볼 수 있어요' : '다른 집과 금액·평수를 나란히 봐요'}
+          </AppText>
+        </View>
+      </PressableScale>
+      {inCompare && others > 0 ? <Button compact label="비교하기" onPress={() => router.push('/compare')} /> : null}
     </View>
   );
 }
@@ -540,6 +570,26 @@ function ActionBar({ id, info, startsAt, endsAt, sourceUrl }: { id: string; info
 
 /** 처음에 보여 줄 파일 수. 사진·양식이 많은 공고가 화면을 다 차지하지 않게 */
 const FILES_SHOWN = 3;
+
+/** 올라온 공고문이 없을 때: 빈 화면으로 두지 않고 기관 사이트의 본문을 보게 한다 */
+function NoFiles({ files, sourceUrl }: { files: readonly FileRow[]; sourceUrl: string | null }) {
+  const { c } = useTokens();
+  if (splitFiles(files).notice.length) return null;
+  return (
+    <View style={styles.section}>
+      <AppText variant="title3" accessibilityRole="header">
+        {FILE_GROUP_LABEL.notice}
+      </AppText>
+      <View style={[styles.card, styles.noFiles, { backgroundColor: c.bg }]}>
+        <AppText variant="headline">{files.length ? '공고문 파일이 없어요' : '공고문과 첨부파일이 없어요'}</AppText>
+        <AppText variant="subhead" tone="textSecondary">
+          {sourceUrl ? '자세한 조건과 일정은 공고 본문에서 확인해 주세요' : '자세한 내용은 공고를 올린 기관에 문의해 주세요'}
+        </AppText>
+        {sourceUrl ? <Button variant="secondary" compact icon="arrow.up.right" label="공고 본문 보기" accessibilityHint="기관 사이트에서 열려요" onPress={() => open(sourceUrl)} /> : null}
+      </View>
+    </View>
+  );
+}
 
 /** 첨부: 모집공고문을 따로 앞에 두고 나머지는 종류별로 묶는다. title은 여러 단지 공고의 단지 이름 */
 function Files({ title, files }: { title: string | null; files: readonly FileRow[] }) {
@@ -711,92 +761,28 @@ function Match({ d, now }: { d: NoticeDetail; now: Date }) {
   );
 }
 
-const CHANCE_TONE: Record<ChanceLevel, 'open' | 'upcoming' | 'accentText' | 'urgent'> = {
-  high: 'open',
-  medium: 'upcoming',
-  low: 'accentText',
-  very_low: 'urgent',
-};
-const CHANCE_STEPS: ChanceLevel[] = ['very_low', 'low', 'medium', 'high'];
-
-const fmtRate = (r: number) => `${r < 10 ? Math.round(r * 10) / 10 : Math.round(r)}:1`;
-const fmtYm = (d: string) => `${Number(d.slice(2, 4))}년 ${Number(d.slice(5, 7))}월`;
-
-function chanceBasis(r: ChanceResult): string {
-  if (r.basis === 'self') return `이 공고의 실제 접수 결과예요 · ${r.kind} 공급 ${fmtRate(r.rate)}`;
-  const span = r.minRate !== null && r.maxRate !== null && r.maxRate > r.minRate ? ` (${fmtRate(r.minRate)}~${fmtRate(r.maxRate)})` : '';
-  const when = r.fromDate && r.toDate ? ` · ${fmtYm(r.fromDate)}${fmtYm(r.toDate) !== fmtYm(r.fromDate) ? `~${fmtYm(r.toDate)}` : ''}` : '';
-  return `${r.areaLabel ?? '같은 지역'} 비슷한 지난 공고 ${r.notices}건의 ${r.kind} 공급 경쟁률 ${fmtRate(r.rate)}${span}${when}`;
-}
-
-/** 당첨 가능성: 청약홈 경쟁률(이 공고의 실제 결과 또는 같은 지역 비슷한 지난 공고)로 어림한다. 자료가 없으면 그리지 않는다 */
-function Chance({ d, now }: { d: NoticeDetail; now: Date }) {
-  const { c } = useTokens();
+/** 지난 회차 경쟁률과 내 조건 당첨 확률 */
+function Chance({ d, houseTypes, now }: { d: NoticeDetail; houseTypes: readonly HouseTypeRow[]; now: Date }) {
   const state = useProfile();
-  if (state.status === 'loading' || !d.chance.length) return null;
-  const profile = state.status === 'ready' && state.profile ? toRecoProfile(state.profile) : null;
-  const r = estimateChance(d.chance, profile, now);
-  if (!r) return null;
-  const tone = CHANCE_TONE[r.level];
-  const step = CHANCE_STEPS.indexOf(r.level);
-  const surface = [styles.card, { backgroundColor: c.bg }];
-  const headline =
-    r.oneIn !== null ? `대략 ${r.oneIn.toLocaleString('ko-KR')}명 중 1명` : r.rate < 1 ? '신청자가 공급보다 적었어요' : '신청자와 공급 세대 수가 비슷했어요';
-  const knowsKinds = userKinds(profile, now).length > 0;
+  if (state.status === 'loading') return null;
   return (
-    <View style={styles.section}>
-      <AppText variant="title3" accessibilityRole="header">
-        당첨 가능성
-      </AppText>
-      <View style={[surface, styles.match]} accessible accessibilityLabel={`당첨 가능성 ${CHANCE_LABEL[r.level]}. ${headline}. ${chanceBasis(r)}`}>
-        <View style={styles.chanceHead}>
-          <View style={styles.grow}>
-            <AppText variant="title2" tone={tone}>
-              {CHANCE_LABEL[r.level]}
-            </AppText>
-            <AppText variant="subhead" numeric>
-              {headline}
-            </AppText>
-          </View>
-          <View style={[styles.pill, { backgroundColor: c.accentSoft }]}>
-            <AppText variant="caption" tone="accentText">
-              {r.personal ? `내 조건 · ${r.kind}` : `${r.kind} 공급 기준`}
-            </AppText>
-          </View>
-        </View>
-        <View style={styles.meter}>
-          {CHANCE_STEPS.map((s, i) => (
-            <View key={s} style={[styles.meterStep, { backgroundColor: i <= step ? c[tone] : c.separator }]} />
-          ))}
-        </View>
-        <AppText variant="footnote" tone="textSecondary" numeric>
-          {chanceBasis(r)}
-        </AppText>
-        {r.others.length ? (
-          <AppText variant="footnote" tone="textTertiary" numeric>
-            {`다른 공급 · ${r.others
-              .slice(0, 3)
-              .map((o) => `${o.kind} ${fmtRate(o.rate)}`)
-              .join(' · ')}`}
-          </AppText>
-        ) : null}
-        {!knowsKinds && r.others.length ? (
-          <AppText variant="footnote" tone="textTertiary">
-            나이·결혼 여부를 알려 주면 청년·신혼부부 공급 기준으로 보여 드려요
-          </AppText>
-        ) : null}
-        <AppText variant="footnote" tone="textTertiary">
-          지난 경쟁률로 어림한 참고 값이에요. 가점·순위·추첨 방식에 따라 실제와 달라요
-        </AppText>
-      </View>
-    </View>
+    <OddsSection
+      rows={d.past}
+      profile={state.status === 'ready' && state.profile ? toRecoProfile(state.profile) : null}
+      now={now}
+      areasKnown={!!d.card.region_sigungu || !!d.card.region_areas?.length}
+      typeAreas={houseTypes.map((h) => h.exclusive_area).filter((a): a is number => a !== null)}
+      noticeSource={d.card.source}
+      onAskProfile={() => router.push('/onboarding')}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  chanceHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  meter: { flexDirection: 'row', gap: spacing.xs },
-  meterStep: { flex: 1, height: spacing.xs, borderRadius: radius.pill },
+  compare: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radius.lg, borderCurve: 'continuous', paddingHorizontal: spacing.lg },
+  compareMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: layout.minTouch, paddingVertical: spacing.md },
+  compareText: { flex: 1, gap: spacing.xs / 2 },
+  noFiles: { gap: spacing.md },
   match: { gap: spacing.lg },
   fill: { flex: 1 },
   art: { width: '100%', height: size.hero },
@@ -818,7 +804,6 @@ const styles = StyleSheet.create({
   actionText: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   actionButtons: { flexDirection: 'row', gap: spacing.md },
   head: { gap: spacing.sm },
-  pill: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2, borderRadius: radius.pill, borderCurve: 'continuous' },
   card: { borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.xl, gap: spacing.sm },
   section: { gap: spacing.md },
   prices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing['2xl'], rowGap: spacing.md },

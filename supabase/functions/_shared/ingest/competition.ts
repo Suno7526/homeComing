@@ -1,6 +1,6 @@
 // 청약홈 청약접수 경쟁률 API (한국부동산원, data.go.kr 15098905, api.odcloud.kr ApplyhomeInfoCmpetRtSvc) 어댑터.
 // 이용허락범위 제한 없음 (2026-12-21 확인). 접수가 끝난 청약홈 공고마다 주택형·공급유형·거주지역별 접수 건수와 경쟁률을 받아
-// 당첨 가능성(비슷한 지난 공고의 경쟁률) 계산에 쓴다. 숫자만 저장한다.
+// 지난 회차 경쟁률에 쓴다. 숫자만 저장한다.
 import { cleanText } from './parse.ts';
 import type { ApiClient } from './client.ts';
 import { err, ok, type IngestError, type Logger, type Result } from './types.ts';

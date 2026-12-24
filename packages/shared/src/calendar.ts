@@ -1,37 +1,37 @@
 /**
  * 일정 캘린더 (M8): 달력 칸과 날짜별 일정. 모든 날짜는 KST 기준.
- * 앱 calendar 화면이 쓴다. 회차(notice_rounds)를 받아 시작일에 일정 하나, 청약 접수는 마감일에도 하나를 둔다.
+ * 공고마다 접수 시작일 하나, 마감일 하나만 둔다 (회차·발표·서류·계약은 상세에서 본다).
  */
-import { mergeRounds, roundLabel, type HomeType, type RoundKind } from './labels';
+import type { HomeType } from './labels';
 
 const KST_OFFSET = 9 * 3_600_000;
 
-export interface CalendarRound {
-  notice_id: string;
+export interface CalendarNotice {
+  id: string;
   title: string;
   agency: string;
   /** 주택 유형 필터용 */
   types: readonly HomeType[];
-  kind: RoundKind;
-  label: string | null;
-  /** ISO 8601 */
-  starts_at: string;
+  /** 공고 전체의 첫 접수 시작·마지막 마감 (ISO 8601) */
+  starts_at: string | null;
   ends_at: string | null;
+  /** 같은 공고가 여러 번 올라왔을 때 최신 것을 고르는 기준 (YYYY-MM-DD) */
+  announce_date: string | null;
 }
 
-/** 점·목록 색: open(접수 시작), urgent(접수 마감), upcoming(발표·서류 등 다른 일정) */
-export type CalendarTone = 'open' | 'urgent' | 'upcoming';
+/** 점·목록 색: open(접수 시작), urgent(접수 마감) */
+export type CalendarTone = 'open' | 'urgent';
 
-/** 하루 목록 순서: 놓치면 안 되는 마감 → 시작 → 발표·서류·계약 */
-const TONE_ORDER: Record<CalendarTone, number> = { urgent: 0, open: 1, upcoming: 2 };
+/** 하루 목록 순서: 놓치면 안 되는 마감 → 시작 */
+const TONE_ORDER: Record<CalendarTone, number> = { urgent: 0, open: 1 };
 
 export interface CalendarEvent {
   noticeId: string;
   title: string;
   agency: string;
-  /** "청약 접수 시작", "청약 접수 마감", "당첨자 발표" */
-  name: string;
   tone: CalendarTone;
+  /** 시작과 마감이 같은 날 (마감 하나로 보인다) */
+  oneDay: boolean;
   /** 정렬용 시각 (ms) */
   at: number;
 }
@@ -60,39 +60,40 @@ export function monthGrid(y: number, m: number): (number | null)[][] {
   return weeks;
 }
 
-/** y년 m월에 걸친 회차 → 날짜(1~31)별 일정 (마감 → 시작 → 나머지, 그 안에서 시각순) */
-export function calendarEvents(rounds: readonly CalendarRound[], y: number, m: number): Map<number, CalendarEvent[]> {
+const CORRECTION = /^\s*\[[^\]]*(?:정정|변경|연장)[^\]]*\]\s*/;
+
+/** 정정공고가 새 번호로 다시 올라오면 같은 집이 여러 번 나온다 → 기관·제목(정정 표시 제외)·접수 기간이 같으면 최신 공고 하나만 */
+export function dedupeCalendar(notices: readonly CalendarNotice[]): CalendarNotice[] {
+  const kept = new Map<string, CalendarNotice>();
+  for (const n of notices) {
+    let title = n.title;
+    while (CORRECTION.test(title)) title = title.replace(CORRECTION, '');
+    const key = [n.agency, title.replace(/\s+/g, ''), dayOf(n.starts_at), dayOf(n.ends_at)].join('|');
+    const before = kept.get(key);
+    if (!before || (n.announce_date ?? '') > (before.announce_date ?? '')) kept.set(key, n);
+  }
+  return [...kept.values()];
+}
+
+/** y년 m월의 날짜(1~31)별 일정 (마감 → 시작, 그 안에서 시각순) */
+export function calendarEvents(notices: readonly CalendarNotice[], y: number, m: number): Map<number, CalendarEvent[]> {
   const out = new Map<number, CalendarEvent[]>();
-  const add = (iso: string, e: Omit<CalendarEvent, 'at'>) => {
+  const add = (iso: string, n: CalendarNotice, tone: CalendarTone, oneDay: boolean) => {
     const p = kstParts(iso);
     if (p.y !== y || p.m !== m) return;
     const list = out.get(p.d) ?? [];
-    list.push({ ...e, at: new Date(iso).getTime() });
+    list.push({ noticeId: n.id, title: n.title, agency: n.agency, tone, oneDay, at: new Date(iso).getTime() });
     out.set(p.d, list);
   };
-  // 신청 대상·단지마다 되풀이되는 같은 날 일정은 공고마다 하나로
-  const byNotice = new Map<string, CalendarRound[]>();
-  for (const r of rounds) byNotice.set(r.notice_id, [...(byNotice.get(r.notice_id) ?? []), r]);
-  const dayOf = (iso: string | null) => (iso ? Object.values(kstParts(iso)).join('-') : '');
-  // 하루 일정은 끝 시각이 있든 없든 같은 것으로 본다
-  const span = (r: CalendarRound) => `${dayOf(r.starts_at)}|${dayOf(r.ends_at ?? r.starts_at)}`;
-  for (const r of [...byNotice.values()].flatMap((list) => mergeRounds(list, span))) {
-    const base = { noticeId: r.notice_id, title: r.title, agency: r.agency };
-    const named = (suffix = '') => `${roundLabel(r.kind)}${suffix}${r.label ? ` · ${r.label}` : ''}`;
-    const sameDay = !r.ends_at || sameKstDay(r.starts_at, r.ends_at);
-    if (r.kind === 'subscription') {
-      add(r.starts_at, { ...base, name: named(sameDay ? '' : ' 시작'), tone: 'open' });
-      if (r.ends_at && !sameDay) add(r.ends_at, { ...base, name: named(' 마감'), tone: 'urgent' });
-    } else {
-      add(r.starts_at, { ...base, name: named(), tone: 'upcoming' });
-    }
+  for (const n of dedupeCalendar(notices)) {
+    const oneDay = !!n.starts_at && dayOf(n.starts_at) === dayOf(n.ends_at);
+    if (n.starts_at && !oneDay) add(n.starts_at, n, 'open', false);
+    if (n.ends_at) add(n.ends_at, n, 'urgent', oneDay);
   }
   for (const list of out.values()) list.sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone] || a.at - b.at || a.title.localeCompare(b.title, 'ko'));
   return out;
 }
 
-function sameKstDay(a: string, b: string) {
-  const x = kstParts(a);
-  const y = kstParts(b);
-  return x.y === y.y && x.m === y.m && x.d === y.d;
+function dayOf(iso: string | null): string {
+  return iso ? Object.values(kstParts(iso)).join('-') : '';
 }

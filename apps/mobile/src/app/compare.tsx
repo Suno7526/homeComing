@@ -59,7 +59,7 @@ export default function CompareScreen() {
       <View style={styles.state}>
         <AppText variant="headline">비교할 공고가 없어요</AppText>
         <AppText variant="subhead" tone="textSecondary" style={styles.center}>
-          공고 상세에서 ‘비교에 담기’를 누르면 최대 3개까지 나란히 볼 수 있어요
+          공고 상세 위쪽의 ‘비교에 담기’를 누르면 최대 3개까지 나란히 볼 수 있어요
         </AppText>
         <Button variant="secondary" compact label="닫기" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       </View>

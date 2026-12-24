@@ -26,5 +26,6 @@ export * from './progress-bar';
 export * from './number-field';
 export * from './eligibility-list';
 export * from './alert-card';
+export * from './odds-section';
 export * from './header-button';
 export * from './map-canvas';

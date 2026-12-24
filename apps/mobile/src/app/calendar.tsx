@@ -1,4 +1,4 @@
-// 일정 캘린더 (M8): 달력(날짜마다 일정 점) + 고른 날의 일정 목록. 주택 유형, 전체 / 관심만.
+// 일정 캘린더 (M8): 접수 시작일·마감일만. 달력(날짜마다 점) + 고른 날의 마감 목록, 시작 목록. 주택 유형, 전체 / 관심만.
 // 날짜 고르기·달 넘기기는 자주 누르므로 애니메이션 없음 (선택 표시만 바로 바뀐다). 날짜를 바꾸면 선택 햅틱.
 import { HOME_TYPES, kstParts, layout, monthGrid, noticeName, radius, size, spacing, type CalendarTone, type HomeType } from '@homecoming/shared';
 import * as Haptics from 'expo-haptics';
@@ -14,7 +14,6 @@ const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const TONES: { tone: CalendarTone; label: string }[] = [
   { tone: 'open', label: '접수 시작' },
   { tone: 'urgent', label: '접수 마감' },
-  { tone: 'upcoming', label: '발표·서류·계약' },
 ];
 
 export default function CalendarScreen() {
@@ -44,6 +43,10 @@ export default function CalendarScreen() {
   };
   const events = month.status === 'ready' ? month.events : null;
   const list = events?.get(day) ?? [];
+  const sections = [
+    { tone: 'urgent' as const, title: '접수 마감', items: list.filter((e) => e.tone === 'urgent') },
+    { tone: 'open' as const, title: '접수 시작', items: list.filter((e) => e.tone === 'open') },
+  ].filter((s) => s.items.length > 0);
   const isToday = (d: number) => ym.y === today.y && ym.m === today.m && d === today.d;
 
   return (
@@ -123,29 +126,38 @@ export default function CalendarScreen() {
         </View>
       ) : list.length === 0 ? (
         <AppText variant="subhead" tone="textSecondary" style={styles.empty}>
-          {onlySaved && bookmarks.length === 0 ? '관심 공고를 담으면 그 일정만 모아 볼 수 있어요' : types.length ? '이날은 고른 유형의 일정이 없어요' : '이날은 일정이 없어요'}
+          {onlySaved && bookmarks.length === 0 ? '관심 공고를 담으면 그 일정만 모아 볼 수 있어요' : types.length ? '이날은 고른 유형의 접수 시작·마감이 없어요' : '이날 시작하거나 마감하는 접수가 없어요'}
         </AppText>
       ) : (
-        <View style={[styles.list, { backgroundColor: c.surface }]}>
-          {list.map((e, i) => (
-            <PressableScale
-              key={`${e.noticeId}-${e.name}-${i}`}
-              onPress={() => router.push({ pathname: '/notice/[id]', params: { id: e.noticeId } })}
-              accessibilityRole="link"
-              accessibilityLabel={`${e.name}, ${e.agency} ${e.title}`}
-              style={[styles.event, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
-              <View style={[styles.bar, { backgroundColor: c[e.tone] }]} />
-              <View style={styles.grow}>
-                <AppText variant="footnote" tone={e.tone === 'urgent' ? 'urgent' : 'textSecondary'}>
-                  {`${e.name} · ${e.agency}`}
-                </AppText>
-                <AppText variant="subhead" numberOfLines={2}>
-                  {noticeName(e.title)}
-                </AppText>
-              </View>
-            </PressableScale>
-          ))}
-        </View>
+        sections.map((s) => (
+          <View key={s.tone} style={styles.section}>
+            <View style={styles.legendItem}>
+              <View style={[styles.dot, { backgroundColor: c[s.tone] }]} />
+              <AppText variant="subhead" tone="textSecondary" accessibilityRole="header">
+                {s.title}
+              </AppText>
+            </View>
+            <View style={[styles.list, { backgroundColor: c.surface }]}>
+              {s.items.map((e, i) => (
+                <PressableScale
+                  key={e.noticeId}
+                  onPress={() => router.push({ pathname: '/notice/[id]', params: { id: e.noticeId } })}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${s.title}, ${e.agency} ${e.title}`}
+                  style={[styles.event, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                  <View style={styles.grow}>
+                    <AppText variant="subhead" numberOfLines={2}>
+                      {noticeName(e.title)}
+                    </AppText>
+                    <AppText variant="footnote" tone="textSecondary">
+                      {e.oneDay ? `${e.agency} · 이날 하루만 접수` : e.agency}
+                    </AppText>
+                  </View>
+                </PressableScale>
+              ))}
+            </View>
+          </View>
+        ))
       )}
     </ScrollView>
   );
@@ -167,9 +179,9 @@ const styles = StyleSheet.create({
   dot: { width: DOT, height: DOT, borderRadius: radius.pill },
   legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md, paddingTop: spacing.sm },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  section: { gap: spacing.sm },
   list: { borderRadius: radius.lg, borderCurve: 'continuous' },
   event: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
-  bar: { width: spacing.xs, alignSelf: 'stretch', borderRadius: radius.pill },
   grow: { flex: 1, gap: spacing.xs / 2 },
   state: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   empty: { textAlign: 'center', paddingVertical: spacing.xl },

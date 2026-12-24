@@ -7,6 +7,8 @@ export const ENDPOINTS = {
   /** 마이홈포털 공고 상세 화면 (인증키 없음, robots.txt 허용). 주택형별 금액만 읽는다 (myhome-web.ts) */
   myhome_rent_page: 'https://www.myhome.go.kr/hws/portal/sch/selectRsdtRcritNtcDetailView.do',
   myhome_sale_page: 'https://www.myhome.go.kr/hws/portal/sch/selectLttotHouseDetailView.do',
+  /** LH 청약플러스 공고 상세 화면 (인증키 없음, robots.txt 허용). 매입임대 신청 현황 표만 읽는다 (lh-demand.ts) */
+  lh_notice_page: 'https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do',
   lh_list: 'https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1',
   lh_detail: 'https://apis.data.go.kr/B552555/lhLeaseNoticeDtlInfo1/getLeaseNoticeDtlInfo1',
   lh_supply: 'https://apis.data.go.kr/B552555/lhLeaseNoticeSplInfo1/getLeaseNoticeSplInfo1',
@@ -66,6 +68,7 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   myhome_sale: 'serviceKey',
   myhome_rent_page: null,
   myhome_sale_page: null,
+  lh_notice_page: null,
   lh_list: 'ServiceKey',
   lh_detail: 'serviceKey',
   lh_supply: 'serviceKey',

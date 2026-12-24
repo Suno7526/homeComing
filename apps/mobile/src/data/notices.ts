@@ -1,11 +1,11 @@
 // 공고 목록·상세 조회. 목록은 notice_cards 뷰(금액 범위·접수 기간, 정정된 원공고 제외), 상세는 원 테이블을 함께 읽는다.
-import type { ChanceRow, NoticeEligibility, RecoNotice } from '@homecoming/reco';
+import type { ChanceRow, NoticeEligibility, PastRow, RecoNotice } from '@homecoming/reco';
 import { agencyShort, areasLabel, homeTypeFilter, homeTypesOf, openNoticesFilter, regionLabel, sidoNames, typeBadge, webAmountFor, webRowsForUnit, withPdfWinner, type HomeType, type RoundKind, type WebAmount } from '@homecoming/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NoticeCardData } from '@/ui';
 
-import { toChanceRow, withChances } from './chance';
+import { fetchPastRows, withChances } from './chance';
 import { supabase, supabaseConfigured } from './supabase';
 
 export const PAGE_SIZE = 30;
@@ -65,7 +65,7 @@ export interface ListItem extends NoticeCardData {
   types: readonly HomeType[];
   /** 추천 점수·자격 판정 재료 (자격 조건은 따로 읽는다) */
   reco: Omit<RecoNotice, 'eligibility'>;
-  /** 당첨 가능성 계산 재료 (자료가 있는 공고만) */
+  /** 지난 회차 경쟁률 재료 (자료가 있는 공고만) */
   chance?: ChanceRow[];
 }
 
@@ -274,8 +274,8 @@ export interface NoticeDetail {
   pdfAmounts: PdfAmountRow[];
   /** 주택형 금액을 마이홈포털에서 채웠는지 (출처를 적는다) */
   webAmounts: boolean;
-  /** 당첨 가능성 계산 재료 (notice_chance: 이 공고의 실제 경쟁률 또는 같은 지역 비슷한 지난 공고). 자료가 없으면 빈 배열 */
-  chance: ChanceRow[];
+  /** 이 공고의 접수 결과·신청 현황과 지난 회차 결과. 자료가 없으면 빈 배열 */
+  past: PastRow[];
 }
 
 export interface PdfAmountRow {
@@ -313,7 +313,7 @@ function fillWebAmounts(types: readonly HouseTypeRow[], units: readonly UnitRow[
 }
 
 async function fetchDetail(id: string): Promise<NoticeDetail | null> {
-  const [card, full, chance] = await Promise.all([
+  const [card, full, past] = await Promise.all([
     supabase.from('notice_cards').select('*').eq('id', id).maybeSingle(),
     supabase
       .from('notices')
@@ -322,7 +322,7 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
       )
       .eq('id', id)
       .maybeSingle(),
-    supabase.rpc('notice_chance', { p_notice_id: id }),
+    fetchPastRows(id).catch(() => []),
   ]);
   if (card.error) throw new Error(card.error.message);
   if (full.error) throw new Error(full.error.message);
@@ -370,11 +370,8 @@ async function fetchDetail(id: string): Promise<NoticeDetail | null> {
       car_asset_limit: e.car_asset_limit === null ? null : Number(e.car_asset_limit),
       parse_confidence: e.parse_confidence === null ? null : Number(e.parse_confidence),
     })),
+    past,
     // bigint·numeric은 문자열로 올 수 있다
-    // 경쟁률은 덤: 실패해도 상세는 보인다. numeric은 문자열로 올 수 있다
-    chance: chance.error
-      ? []
-      : ((chance.data ?? []) as ChanceRow[]).map(toChanceRow),
     pdfAmounts: [...(f.notice_pdf_amounts ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((r) => ({
