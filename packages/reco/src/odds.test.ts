@@ -57,6 +57,12 @@ describe('내 조건 당첨 확률', () => {
     expect(r?.tips.find((t) => t.kind === 'region')).toMatchObject({ times: null });
   });
 
+  it('전체가 미달이면 덜 몰린 곳을 권하지 않고, 평형만 다른 같은 집은 한 번만 권한다', () => {
+    expect(estimateOdds([row({ requests: 2 }), row({ complex_name: '다라마을', requests: 8 })], single, now)?.tips).toEqual([]);
+    const r = estimateOdds([row({ requests: 20 }), row({ area: 36, requests: 30 }), row({ complex_name: '다라마을', requests: 900 })], single, now)!;
+    expect(r.tips.find((t) => t.kind === 'home')).toMatchObject({ groups: [{ label: '가나마을', detail: '구로구 · 29㎡' }] });
+  });
+
   it('SH 행복주택에 우선공급이 있으면 우선공급부터', () => {
     const rows = [row({ priority_supply: 2, priority_requests: 60 })];
     expect(estimateOdds(rows, single, now, { noticeSource: 'sh' })?.tips).toEqual([{ kind: 'priority' }]);
@@ -73,6 +79,23 @@ describe('내 조건 당첨 확률', () => {
 
   it('이 공고의 최종 결과가 있으면 지난 회차 대신 그것만', () => {
     expect(estimateOdds([row(), row({ phase: 'self', requests: 20 })], single, now)).toMatchObject({ basis: 'self', rate: 2 });
+  });
+
+  it('같은 단지의 지난 결과가 있으면 그것만 쓰고, 집·평형마다 가장 최근 합격선을 들어가기 쉬운 순으로 준다', () => {
+    const kookmin = (o: Partial<PastRow>) => row({ source: 'lh', program: '국민임대', target: '일반', same_home: true, ...o });
+    const rows = [
+      kookmin({ result_date: '2025-01-01', round_title: '작년', requests: 30, cutoff: '미달' }),
+      kookmin({ result_date: '2026-01-01', round_title: '올해', requests: 50, cutoff: '1순위 6점까지 당첨', cutoff_rank: 1, cutoff_score: 6 }),
+      kookmin({ result_date: '2026-01-01', round_title: '올해', requests: 10, area: 46, cutoff: '3순위 2점까지 당첨', cutoff_rank: 3, cutoff_score: 2 }),
+      kookmin({ complex_name: '다른단지', requests: 9999, same_home: false }),
+    ];
+    const r = estimateOdds(rows, single, now)!;
+    expect(r).toMatchObject({ sameHome: true, near: false, rate: 3, method: 'score', target: '일반' });
+    expect(r.cutoffs).toEqual([
+      { label: '가나마을', detail: '구로구 · 46㎡', text: '3순위 2점까지 당첨', short: false },
+      { label: '가나마을', detail: '구로구 · 29㎡', text: '1순위 6점까지 당첨', short: false },
+    ]);
+    expect(estimateOdds([row({ program: '행복주택 신혼희망' })], single, now)?.method).toBe('lottery');
   });
 
   it('접수 중 신청 현황은 확률로 쓰지 않고 따로 준다', () => {

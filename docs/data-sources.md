@@ -101,7 +101,7 @@
 - 한국부동산원_청약홈 분양정보 조회 서비스: https://www.data.go.kr/data/15098547/openapi.do ⚠️ 미열람
 - 주택도시보증공사_든든전세 모집공고: https://www.data.go.kr/data/15143827/openapi.do ⚠️ 미열람
 - 한국토지주택공사_공공임대주택 단지정보 조회: https://www.data.go.kr/data/15058476/openapi.do (단지 좌표·시설 보강용) ⚠️ 미열람
-- 한국토지주택공사_건설임대 당첨 합격점수(커트라인): https://www.data.go.kr/data/15160376/openapi.do (LH 국민·행복·영구임대의 경쟁률·합격선) ⚠️ 2026-12-23 지금 키로는 미등록 → 사용자 활용신청 필요
+- 한국토지주택공사_건설임대 당첨 합격점수(커트라인): https://www.data.go.kr/data/15160376/openapi.do (LH 국민·행복·영구임대의 경쟁률·합격선) — ✅ 2026-12-24 승인 확인. 오퍼레이션 이름은 `getCsrLsPwiPneScrInfo`, 필수 `CNP_NM`(시도 전체 이름), 한 번에 최대 1년, 5년 전까지. 쪽 나눔 없음
 
 ## 4. SH · GH · 서울 청년안심주택 ❌ (전용 공개 API 미발견)
 

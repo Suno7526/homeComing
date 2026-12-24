@@ -1,6 +1,6 @@
 // 상세의 "지난 회차 경쟁률" (docs/win-odds.md): 경쟁률·내 조건 당첨 확률 → 확률을 높이는 방법 → 집·지역·평형별 비교.
 // 자주 누르는 비교 칩은 애니메이션 없이 바로 바뀐다. 색만으로 뜻을 전하지 않게 "미달"·"유리해요"를 글자로도 쓴다.
-import { estimateOdds, liveDemand, rateText, userKinds, type Odds, type OddsGroup, type OddsTip, type PastRow, type RecoProfile } from '@homecoming/reco';
+import { estimateOdds, liveDemand, rateText, userKinds, type CutoffLine, type Odds, type OddsGroup, type OddsTip, type PastRow, type RecoProfile } from '@homecoming/reco';
 import { layout, radius, size, spacing } from '@homecoming/shared';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -38,6 +38,7 @@ function basisText(o: Odds): string {
   const people = `${o.target} ${count(o.supply)}명 모집에 ${count(o.requests)}명 신청`;
   const from = `${AGENCY[first?.source ?? ''] ?? '기관'} 발표`;
   if (o.basis === 'self') return `이 공고의 최종 접수 결과예요. ${people} (${from})`;
+  if (o.sameHome && o.rounds.length > 1) return `이 공고 단지의 지난 모집 ${o.rounds.length}번의 가운데 값이에요 (${from})`;
   if (o.rounds.length === 1 && first) return `${first.title} 결과예요. ${people} (${from})`;
   return `${o.near ? '같은 시군구' : '같은 지역'} 비슷한 지난 공고 ${o.rounds.length}건의 가운데 값이에요 (${from})`;
 }
@@ -119,7 +120,7 @@ export function OddsSection({ rows, profile, now, areasKnown, typeAreas, noticeS
               {basisText(odds)}
             </AppText>
             <AppText variant="footnote" tone="textTertiary">
-              {METHOD_NOTE[odds.method]}
+              {`${METHOD_NOTE[odds.method]}${odds.rounds[0]?.source === 'applyhome' ? '' : '. 모집 인원에는 예비입주자도 들어 있어요'}`}
             </AppText>
             {!knowsMe && odds.targets.length > 1 ? <Button variant="secondary" compact label="내 조건으로 보기" onPress={onAskProfile} /> : null}
           </View>
@@ -131,6 +132,8 @@ export function OddsSection({ rows, profile, now, areasKnown, typeAreas, noticeS
           </View>
         )}
       </View>
+
+      {odds?.cutoffs.length ? <Cutoffs lines={odds.cutoffs} sameHome={odds.sameHome} self={odds.basis === 'self'} /> : null}
 
       {odds?.tips.length ? (
         <View style={styles.section}>
@@ -160,6 +163,63 @@ export function OddsSection({ rows, profile, now, areasKnown, typeAreas, noticeS
 
       {odds ? <Breakdown odds={odds} /> : null}
     </>
+  );
+}
+
+/** 순위와 점수로 뽑는 유형: 지난번에 몇 순위 몇 점까지 됐는지 */
+function Cutoffs({ lines, sameHome, self }: { lines: readonly CutoffLine[]; sameHome: boolean; self: boolean }) {
+  const { c } = useTokens();
+  const [all, setAll] = useState(false);
+  // 미달은 줄마다 같은 말이라 한 줄로 모은다
+  const short = lines.filter((l) => l.short);
+  const scored = lines.filter((l) => !l.short);
+  const place = (l: CutoffLine) => [l.label, l.detail].filter(Boolean).join(' · ');
+  const items = [
+    ...(short.length ? [{ key: 'short', text: '미달 · 신청이 모집보다 적었어요', short: true, places: short.map(place) }] : []),
+    ...scored.map((l) => ({ key: place(l), text: l.text, short: false, places: [place(l)] })),
+  ];
+  const list = all ? items : items.slice(0, SHOWN);
+  const rest = all ? 0 : items.length - list.length + Math.max(0, short.length - SHOWN);
+  return (
+    <View style={styles.section}>
+      <View style={styles.heading}>
+        <AppText variant="title3" accessibilityRole="header">
+          {self ? '합격선' : '지난번 합격선'}
+        </AppText>
+        <AppText variant="footnote" tone="textSecondary">
+          {[!self && !sameHome ? '이 단지의 기록이 없어 비슷한 단지를 보여 드려요' : null, scored.length ? '내 점수는 공고문의 배점표로 계산할 수 있어요' : null]
+            .filter(Boolean)
+            .join('. ') || '순위와 점수에 상관없이 자리가 남았어요'}
+        </AppText>
+      </View>
+      <View style={[styles.card, styles.list, { backgroundColor: c.bg }]}>
+        {list.map((l, i) => (
+          <View key={l.key} style={[styles.row, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]} accessible>
+            <View style={styles.grow}>
+              <AppText variant="headline" numeric tone={l.short ? 'accentText' : 'text'}>
+                {l.text}
+              </AppText>
+              <AppText variant="footnote" tone="textTertiary" numeric>
+                {(all ? l.places : l.places.slice(0, SHOWN)).join('\n')}
+              </AppText>
+            </View>
+          </View>
+        ))}
+        {rest > 0 ? <MoreRow rest={rest} onPress={() => setAll(true)} /> : null}
+      </View>
+    </View>
+  );
+}
+
+function MoreRow({ rest, onPress }: { rest: number; onPress: () => void }) {
+  const { c } = useTokens();
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      style={[styles.row, styles.more, { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
+      <AppText variant="subhead" tone="accentText" numeric>{`${rest}개 더 보기`}</AppText>
+    </PressableScale>
   );
 }
 
@@ -221,14 +281,7 @@ function Breakdown({ odds }: { odds: Odds }) {
             </View>
           </View>
         ))}
-        {rest > 0 ? (
-          <PressableScale
-            onPress={() => setAll(true)}
-            accessibilityRole="button"
-            style={[styles.row, styles.more, { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
-            <AppText variant="subhead" tone="accentText" numeric>{`${rest}개 더 보기`}</AppText>
-          </PressableScale>
-        ) : null}
+        {rest > 0 ? <MoreRow rest={rest} onPress={() => setAll(true)} /> : null}
       </View>
     </View>
   );
@@ -236,6 +289,7 @@ function Breakdown({ odds }: { odds: Odds }) {
 
 const styles = StyleSheet.create({
   section: { gap: spacing.md },
+  heading: { gap: spacing.xs / 2 },
   card: { borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.xl, gap: spacing.md },
   figures: { flexDirection: 'row', gap: spacing.md },
   figure: { flex: 1, gap: spacing.xs / 2 },

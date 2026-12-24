@@ -12,6 +12,8 @@ export const ENDPOINTS = {
   lh_list: 'https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1',
   lh_detail: 'https://apis.data.go.kr/B552555/lhLeaseNoticeDtlInfo1/getLeaseNoticeDtlInfo1',
   lh_supply: 'https://apis.data.go.kr/B552555/lhLeaseNoticeSplInfo1/getLeaseNoticeSplInfo1',
+  /** LH 건설임대 당첨 합격점수 (15160376). 시도 하나, 최대 1년 */
+  lh_scores: 'https://apis.data.go.kr/B552555/lhCsrLsPwiPneScrInfo/getCsrLsPwiPneScrInfo',
   applyhome_public_support: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getPblPvtRentLttotPblancDetail',
   applyhome_urbty: 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getUrbtyOfctlLttotPblancDetail',
   /** APT 분양 (공공분양만 골라 쓴다) */
@@ -72,6 +74,7 @@ const KEY_PARAM: Record<EndpointName, string | null> = {
   lh_list: 'ServiceKey',
   lh_detail: 'serviceKey',
   lh_supply: 'serviceKey',
+  lh_scores: 'serviceKey',
   applyhome_public_support: 'serviceKey',
   applyhome_urbty: 'serviceKey',
   applyhome_apt: 'serviceKey',

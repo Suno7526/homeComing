@@ -8,7 +8,7 @@ export { chanceTag, estimateChance, rateText, userKinds, type ChanceResult, type
 export { evaluateEligibility, evaluateNotice, possibleAges, specialTarget } from './eligibility';
 export { MEDIAN_INCOME, URBAN_WORKER_INCOME, medianIncome, monthlyManwon, urbanWorkerAmount, urbanWorkerIncome } from './income';
 export { GROUP_LABEL, RECO_DISCLAIMER, rankNotices, type RankOptions } from './rank';
-export { areaBucket, estimateOdds, liveDemand, type LiveDemand, type Odds, type OddsGroup, type OddsOptions, type OddsTip, type PastRow } from './odds';
+export { areaBucket, estimateOdds, liveDemand, type CutoffLine, type LiveDemand, type Odds, type OddsGroup, type OddsOptions, type OddsTip, type PastRow } from './odds';
 export { recoConfig, type RecoConfig } from './reco.config';
 export { matchRegion, normalizeSido, parseRegion } from './region';
 export { isClosed, scoreNotice } from './score';

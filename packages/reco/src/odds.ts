@@ -24,6 +24,20 @@ export interface PastRow {
   requests: number;
   priority_supply: number | null;
   priority_requests: number | null;
+  /** 이 공고와 같은 단지의 지난 결과 */
+  same_home?: boolean;
+  /** 합격선 문장 ("1순위 6점까지 당첨" · "미달"). 순위와 점수로 뽑고 기관이 발표한 것만 */
+  cutoff?: string | null;
+  cutoff_rank?: number | null;
+  cutoff_score?: number | null;
+}
+
+export interface CutoffLine {
+  label: string;
+  detail: string | null;
+  text: string;
+  /** 신청이 모자라 모두 뽑힌 주택형 */
+  short: boolean;
 }
 
 export interface OddsGroup {
@@ -54,6 +68,10 @@ export interface Odds {
   rounds: { title: string; source: string; date: string | null }[];
   /** 지난 공고를 같은 시군구로 좁혔는지 */
   near: boolean;
+  /** 이 공고와 같은 단지의 지난 결과만 모았는지 */
+  sameHome: boolean;
+  /** 집·평형별 가장 최근 합격선. 들어가기 쉬웠던 순 */
+  cutoffs: CutoffLine[];
   /** lottery 추첨 · score 순위와 점수 · unknown */
   method: 'lottery' | 'score' | 'unknown';
   /** 유리한(경쟁률이 낮은) 순 */
@@ -104,13 +122,27 @@ function groupBy(rows: readonly PastRow[], keyOf: (r: PastRow) => string | null,
   return [...by.values()].map((g) => ({ ...g, rate: round2(g.requests / g.supply) })).sort((a, b) => a.rate - b.rate || b.supply - a.supply);
 }
 
+const homeDetail = (r: PastRow) => [r.sigungu, r.area === null ? null : `${Math.round(r.area * 10) / 10}㎡`].filter(Boolean).join(' · ') || null;
+
 const homesOf = (rows: readonly PastRow[]) =>
   groupBy(
     rows,
     // 집 이름 없이 시군구 단위로 모집한 줄은 지역별에서 보여 준다
     (r) => r.complex_name,
-    (r) => [r.sigungu, r.area === null ? null : `${Math.round(r.area * 10) / 10}㎡`].filter(Boolean).join(' · ') || null,
+    homeDetail,
   );
+
+/** 집·평형마다 가장 최근 회차의 합격선 하나. 미달 → 낮은 순위까지 뽑힌 곳 → 낮은 점수까지 뽑힌 곳 순 */
+function cutoffsOf(rows: readonly PastRow[]): CutoffLine[] {
+  const latest = new Map<string, PastRow>();
+  for (const r of rows) {
+    if (!r.cutoff || !r.complex_name) continue;
+    const key = `${r.complex_name}|${homeDetail(r)}`;
+    if ((r.result_date ?? '') > (latest.get(key)?.result_date ?? '')) latest.set(key, r);
+  }
+  const ease = (r: PastRow) => (r.cutoff === '미달' ? -1000 : (r.cutoff_score ?? 0) - (r.cutoff_rank ?? 1) * 100);
+  return [...latest.values()].sort((a, b) => ease(a) - ease(b)).map((r) => ({ label: r.complex_name!, detail: homeDetail(r), text: r.cutoff!, short: r.cutoff === '미달' }));
+}
 
 const roundKey = (r: PastRow) => `${r.source}|${r.round_title}|${r.result_date}`;
 
@@ -125,8 +157,8 @@ function medianRate(rows: readonly PastRow[]): number {
 
 function methodOf(rows: readonly PastRow[]): Odds['method'] {
   const program = rows[0]?.program ?? '';
-  if (program === '행복주택') return 'lottery';
-  return /^매입임대|^장기전세/.test(program) ? 'score' : 'unknown';
+  if (program.startsWith('행복주택')) return 'lottery';
+  return /^매입임대|^장기전세|^국민임대|^영구임대/.test(program) ? 'score' : 'unknown';
 }
 
 const timesOf = (overall: number, best: OddsGroup) => (best.rate >= 0.1 ? Math.round((overall / best.rate) * 10) / 10 : null);
@@ -150,8 +182,11 @@ export function estimateOdds(
   const self = usable.filter((r) => r.phase === 'self');
   const past = usable.filter((r) => r.phase === 'past');
   const near = past.filter((r) => r.near);
-  const nearOnly = self.length === 0 && new Set(near.map(roundKey)).size >= NEAR_ROUNDS;
-  const rows = self.length ? self : nearOnly ? near : past;
+  // 같은 단지가 다시 나왔으면 그 단지의 지난 결과가 가장 비슷하다
+  const home = past.filter((r) => r.same_home);
+  const sameHome = self.length === 0 && home.length > 0;
+  const nearOnly = self.length === 0 && !sameHome && new Set(near.map(roundKey)).size >= NEAR_ROUNDS;
+  const rows = self.length ? self : sameHome ? home : nearOnly ? near : past;
   if (!rows.length) return null;
 
   const byTarget = new Map<string, PastRow[]>();
@@ -181,8 +216,11 @@ export function estimateOdds(
     ['home', homesOf(here), homes.length],
   ] as const;
   for (const [kind, groups, choices] of levers) {
-    if (choices < 2) continue;
-    const list = groups.filter((g) => g.supply >= MIN_SUPPLY && g.rate * MIN_TIMES <= rate).slice(0, kind === 'area' ? 1 : TOP);
+    // 전체가 미달이면 어디에 넣어도 비슷해서 권할 것이 없다
+    if (choices < 2 || rate <= 1) continue;
+    const list = groups
+      .filter((g, i) => g.supply >= MIN_SUPPLY && g.rate * MIN_TIMES <= rate && groups.findIndex((x) => x.label === g.label) === i)
+      .slice(0, kind === 'area' ? 1 : TOP);
     if (list.length) tips.push({ kind, groups: list, times: timesOf(rate, list[0]!) });
   }
   // SH 행복주택: 우선공급에서 떨어지면 일반공급에서 함께 다시 추첨한다 (SH 접수 결과 안내문)
@@ -199,6 +237,8 @@ export function estimateOdds(
     requests: picked.requests,
     rounds: [...rounds.values()].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')),
     near: nearOnly,
+    sameHome,
+    cutoffs: cutoffsOf(pool),
     method: methodOf(pool),
     targets,
     areas,
