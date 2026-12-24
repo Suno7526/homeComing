@@ -494,6 +494,7 @@ function CompareBar({ id }: { id: string }) {
         accessibilityRole="togglebutton"
         accessibilityState={{ selected: inCompare }}
         accessibilityLabel={inCompare ? '비교에서 빼기' : '비교에 담기'}
+        containerStyle={styles.fill}
         style={styles.compareMain}>
         <Icon name={inCompare ? 'checkmark.circle.fill' : 'square.split.2x1'} size={size.icon} tintColor={c.accentText} />
         <View style={styles.compareText}>
@@ -780,7 +781,7 @@ function Chance({ d, houseTypes, now }: { d: NoticeDetail; houseTypes: readonly 
 
 const styles = StyleSheet.create({
   compare: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radius.lg, borderCurve: 'continuous', paddingHorizontal: spacing.lg },
-  compareMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: layout.minTouch, paddingVertical: spacing.md },
+  compareMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: layout.minTouch, paddingVertical: spacing.md },
   compareText: { flex: 1, gap: spacing.xs / 2 },
   noFiles: { gap: spacing.md },
   match: { gap: spacing.lg },

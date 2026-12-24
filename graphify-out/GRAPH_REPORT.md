@@ -1,7 +1,7 @@
 # Graph Report - homeComing  (2026-12-24)
 
 ## Corpus Check
-- 337 files · ~379,830 words
+- 337 files · ~379,869 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: .otf 5, (none) 4, .tsv 3)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bdeb5150`
+- Built from commit: `32c3ccb7`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

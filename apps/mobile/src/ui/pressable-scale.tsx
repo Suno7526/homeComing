@@ -10,7 +10,8 @@ import Animated, { type CSSStyle } from 'react-native-reanimated';
 import { cssEase, useTokens } from './tokens';
 
 export interface PressableScaleProps extends Omit<PressableProps, 'style' | 'children'> {
-  style?: StyleProp<ViewStyle>;
+  /** 안쪽 모양. flex는 여기 주면 iOS·Android에서 폭이 0이 되므로 containerStyle에 준다 (웹에서는 멀쩡해 보인다) */
+  style?: StyleProp<ViewStyle & { flex?: never }>;
   /** 바깥 터치 영역 (가로로 나눠 담을 때 flex) */
   containerStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
