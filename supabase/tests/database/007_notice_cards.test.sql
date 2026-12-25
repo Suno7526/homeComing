@@ -1,6 +1,6 @@
 -- notice_cards 뷰 (M5b): 금액 범위, 접수 기간, 정정된 원공고 제외, anon 읽기
 begin;
-select plan(7);
+select plan(8);
 
 insert into public.notices (id, source, source_notice_id, agency_name, title, category, price_deposit_min, price_rent_min)
 values
@@ -45,6 +45,10 @@ select is(
   '뷰는 security_invoker (원 테이블 RLS를 따른다)'
 );
 select ok(has_table_privilege('authenticated', 'public.notice_cards', 'select'), 'authenticated도 읽을 수 있다');
+
+insert into public.notice_house_types (notice_id, house_type_name, deposit, monthly_rent) values
+  ('21111111-1111-1111-1111-111111111111', '84B', 120000000, 200000);
+select is((select price_pairs from public.notice_cards where id = '21111111-1111-1111-1111-111111111111'), '[[52352000, 310000], [120000000, 200000]]'::jsonb, '방별 금액 짝: 보증금도 월세도 더 비싼 방은 뺀다');
 
 select * from finish();
 rollback;

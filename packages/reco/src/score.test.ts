@@ -35,6 +35,20 @@ describe('scoreNotice', () => {
     expect(scoreNotice(profile(), notice(), NOW).mismatch).toBe(false);
   });
 
+  it('예산은 한 방의 보증금·월세로 견준다', () => {
+    const p = profile({ budget_deposit_max: 50_000_000, budget_rent_max: 200_000 });
+    const mins = { price_deposit_min: 40_000_000, price_rent_min: 150_000 };
+    // 보증금이 싼 방은 월세가 비싸고, 월세가 싼 방은 보증금이 비싸다
+    const apart = notice({ ...mins, price_pairs: [[40_000_000, 400_000], [120_000_000, 150_000]] });
+    expect(scoreNotice(p, apart, NOW).mismatch).toBe(true);
+    expect(scoreNotice(p, apart, NOW).explanations).not.toContain('예산 안');
+    const fits = notice({ ...mins, price_pairs: [[40_000_000, 400_000], [48_000_000, 190_000], [120_000_000, 150_000]] });
+    expect(scoreNotice(p, fits, NOW).explanations).toContain('예산 안');
+    // 짝이 최저 금액과 어긋나거나 없으면 전처럼 최저 금액으로
+    expect(scoreNotice(p, notice({ ...mins, price_pairs: [[90_000_000, 400_000]] }), NOW).mismatch).toBe(false);
+    expect(scoreNotice(p, notice(mins), NOW).mismatch).toBe(false);
+  });
+
   describe('지역', () => {
     const p = profile({ preferred_regions: ['서울특별시 강남구'] });
     it('시군구까지 일치 → 만점', () => expect(scoreNotice(p, notice(), NOW).parts.region).toBe(W.region));

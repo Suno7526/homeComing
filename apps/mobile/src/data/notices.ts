@@ -57,6 +57,8 @@ export interface NoticeCardRow {
   area_max: number | null;
   /** 여러 단지 공고의 단지 시군구들 (공고 시군구가 비어 있을 때 위치 표시·지역 비교에 쓴다) */
   region_areas?: string[] | null;
+  /** 방별 [보증금, 월세] */
+  price_pairs?: [number, number][] | null;
 }
 
 export interface ListItem extends NoticeCardData {
@@ -83,6 +85,7 @@ function toReco(r: NoticeCardRow): ListItem['reco'] {
     region_areas: r.region_areas ?? null,
     price_deposit_min: num(r.deposit_min),
     price_rent_min: num(r.rent_min),
+    price_pairs: r.price_pairs ?? null,
     price_sale_min: num(r.sale_min),
     area_min: num(r.area_min),
     area_max: num(r.area_max),

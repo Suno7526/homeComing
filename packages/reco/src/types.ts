@@ -74,6 +74,8 @@ export interface RecoNotice {
   /** 원 */
   price_deposit_min: number | null;
   price_rent_min: number | null;
+  /** 방별 (보증금, 월세). 최저 보증금과 최저 월세가 서로 다른 방일 수 있어 예산은 짝으로 견준다. 모르면 null */
+  price_pairs?: readonly (readonly [number, number])[] | null;
   price_sale_min: number | null;
   /** 주택형 전용면적 범위, ㎡ */
   area_min: number | null;

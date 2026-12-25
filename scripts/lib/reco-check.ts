@@ -70,6 +70,7 @@ export function checkRanked(p: Persona, r: RankedNotice<RecoNotice>): string[] {
     if (sido && p.profile.preferred_regions.length && !p.profile.preferred_regions.includes(sido)) out.push(`"잘 맞아요"인데 원하는 지역이 아님 (${sido})`);
     if (n.price_deposit_min !== null && n.price_deposit_min > (p.profile.budget_deposit_max ?? Infinity)) out.push('"잘 맞아요"인데 보증금이 예산 초과');
     if (n.price_rent_min !== null && n.price_rent_min > (p.profile.budget_rent_max ?? Infinity)) out.push('"잘 맞아요"인데 월세가 예산 초과');
+    if (n.price_pairs?.length && !n.price_pairs.some(([d, m]) => d <= (p.profile.budget_deposit_max ?? Infinity) && m <= (p.profile.budget_rent_max ?? Infinity))) out.push('"잘 맞아요"인데 예산에 맞는 방이 없음');
   }
   // 맞는 계층이 하나라도 있는데 숨긴 공고 = 놓친 추천
   if (status === 'ineligible' && (n.eligibility ?? []).some((e) => !violations(p, e).length && e.income_limit_pct === null && !e.residence_region_required?.length && !e.asset_limit)) out.push('맞는 계층이 있는데 "안 맞음"');

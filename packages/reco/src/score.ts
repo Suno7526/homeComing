@@ -38,7 +38,18 @@ function underBudget(value: number, max: number, c: Config): number {
   return clamp01(1 - (value / max - 1) / (c.budgetZeroAt - 1));
 }
 
+/** 예산에 가장 가까운 방 하나의 맞는 정도. 짝이 카드의 최저 금액을 다 담지 못하면 쓰지 않는다 */
+function pairFit(profile: RecoProfile, n: RecoNotice, c: Config): number | null {
+  const { budget_deposit_max: deposit, budget_rent_max: rent } = profile;
+  if (deposit === null || rent === null || !n.price_pairs?.length) return null;
+  const lowest = (i: 0 | 1) => Math.min(...n.price_pairs!.map((p) => p[i]));
+  if (lowest(0) !== n.price_deposit_min || lowest(1) !== n.price_rent_min) return null;
+  return Math.max(...n.price_pairs.map(([d, r]) => Math.min(underBudget(d, deposit, c), underBudget(r, rent, c))));
+}
+
 function budgetFit(profile: RecoProfile, n: RecoNotice, c: Config): number | null {
+  const pair = n.category === 'rent' ? pairFit(profile, n, c) : null;
+  if (pair !== null) return pair;
   const fits: number[] = [];
   if (n.category === 'sale') {
     if (n.price_sale_min !== null && profile.budget_deposit_max !== null) fits.push(underBudget(n.price_sale_min, profile.budget_deposit_max, c));

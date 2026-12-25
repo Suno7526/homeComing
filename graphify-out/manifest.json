@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1798162426.7119615,
-    "seen": 1798162479.1829453,
-    "ast_hash": "8fdce1fc38b5f71e07d5c3e6f8176596",
+    "mtime": 1798162658.6890314,
+    "seen": 1798162705.6018524,
+    "ast_hash": "588b24590f0c618a61a9d8d03776f26d",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -696,15 +696,15 @@
     "semantic_hash": ""
   },
   "packages/reco/src/score.test.ts": {
-    "mtime": 1798161997.4149997,
-    "seen": 1798162479.1073854,
-    "ast_hash": "cec169158046db3578c36bbf5df79f57",
+    "mtime": 1798162538.5078423,
+    "seen": 1798162705.513945,
+    "ast_hash": "9d4b168e933424537c187b14a59c8f39",
     "semantic_hash": ""
   },
   "packages/reco/src/score.ts": {
-    "mtime": 1798161997.4104776,
-    "seen": 1798162479.1073937,
-    "ast_hash": "5fe604577bc71ec17b159a89bbfb24e0",
+    "mtime": 1798162538.5053265,
+    "seen": 1798162705.5139475,
+    "ast_hash": "80f64a0fca5d88a92af6ffd72227f3a3",
     "semantic_hash": ""
   },
   "packages/reco/src/testing.ts": {
@@ -714,9 +714,9 @@
     "semantic_hash": ""
   },
   "packages/reco/src/types.ts": {
-    "mtime": 1798161997.4089732,
-    "seen": 1798162479.1083748,
-    "ast_hash": "9b2ac925551562562631f8798ad0ef35",
+    "mtime": 1798162538.5035055,
+    "seen": 1798162705.5149517,
+    "ast_hash": "d1b0e60485193f3d3d4b6174139d86a4",
     "semantic_hash": ""
   },
   "docs/reco.md": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/src/data/notices.ts": {
-    "mtime": 1798073578.1318974,
-    "seen": 1798075629.8951879,
-    "ast_hash": "facaf6171785eaca49bb1050a2c5f2de",
+    "mtime": 1798162538.510848,
+    "seen": 1798162705.4704573,
+    "ast_hash": "5a7d07dbc086fa047427f794554d0f9d",
     "semantic_hash": ""
   },
   "apps/mobile/src/data/supabase.ts": {
@@ -2250,9 +2250,9 @@
     "semantic_hash": ""
   },
   "scripts/lib/reco-check.ts": {
-    "mtime": 1798161997.417039,
-    "seen": 1798162479.1314445,
-    "ast_hash": "2fe9a1ceebaa0fcbf5366f6a0b70b8e4",
+    "mtime": 1798162538.5143669,
+    "seen": 1798162705.5447845,
+    "ast_hash": "067198b712e09f5b5e93ff07403e9893",
     "semantic_hash": ""
   },
   "scripts/lib/ts-resolve.mjs": {
@@ -2262,9 +2262,9 @@
     "semantic_hash": ""
   },
   "scripts/reco-audit.ts": {
-    "mtime": 1798077650.5605936,
-    "seen": 1798078234.7756577,
-    "ast_hash": "2401918ac12e43a327a79009e7ff1af7",
+    "mtime": 1798162538.5123546,
+    "seen": 1798162705.54824,
+    "ast_hash": "be697832cc1f85ca99936aa77eef9ecb",
     "semantic_hash": ""
   },
   "docs/audits/2026-12-24.md": {
