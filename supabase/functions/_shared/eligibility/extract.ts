@@ -144,6 +144,8 @@ const EMPTY: Required<EligibilityRule> = {
   income_limit_pct: null,
   income_basis: null,
   income_small_plus: null,
+  income_dual_plus: null,
+  income_birth_plus: null,
   asset_limit: null,
   car_asset_limit: null,
   homeless_required: null,
@@ -178,6 +180,13 @@ function widestIncome(ranks: string): { pct: number; basis: IncomeBasis } | null
   return all.length ? all.reduce((a, b) => (b.pct > a.pct ? b : a)) : null;
 }
 
+/** 맞벌이·출생 자녀 가산. 소득 기준을 읽은 줄에만 붙인다 */
+function setFamilyPlus(row: Required<EligibilityRule>, law: LawEntry | null, group: TargetGroup): void {
+  if (row.income_limit_pct === null) return;
+  row.income_dual_plus = law?.dualPlus?.[group]?.[row.income_limit_pct] ?? null;
+  row.income_birth_plus = law?.birthPlus ?? null;
+}
+
 function chooseGroups(title: string, facts: TextFacts | null, law: LawEntry | null): TargetGroup[] {
   const fromTitle = detectGroups(title);
   const lawGroups = law ? (law.fallback ?? (Object.keys(law.groups) as TargetGroup[])) : [];
@@ -200,6 +209,7 @@ function fromRanks(input: ExtractInput, law: LawEntry | null, ranks: string): El
       row.income_basis = income.basis;
     }
     if (smallPlusFor(law, group, row.income_limit_pct)) row.income_small_plus = true;
+    setFamilyPlus(row, law, group);
     if (facts.homeless) row.homeless_required = true;
     if (group === 'youth' && facts.age) [row.age_min, row.age_max] = facts.age;
     if ((group === 'youth' || group === 'student') && /미혼/.test(flat)) row.unmarried_required = true;
@@ -265,6 +275,7 @@ export function extractEligibility(input: ExtractInput): EligibilityPayload[] {
     if (row.income_limit_pct !== null && (smallPlusFor(law, group, row.income_limit_pct) || (facts?.smallPlus && !(row.income_limit_pct === 70 && (lawRule?.income_limit_pct === 70 || law?.fiftyPlus?.includes(group)))))) {
       row.income_small_plus = true;
     }
+    setFamilyPlus(row, law, group);
     const base = law ? 0.7 : 0.5;
     const confidence = Math.min(0.95, base + (found >= 2 ? 0.1 : 0) + (corroborated ? 0.1 : 0));
     return { target_group: group, ...row, source, source_ref: ref, parse_confidence: Math.round(confidence * 100) / 100 };

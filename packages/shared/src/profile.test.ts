@@ -54,6 +54,12 @@ describe('normalizeAnswers', () => {
     expect(normalizeAnswers({ ...EMPTY_ANSWERS, marital_status: 'single', marriage_years: 2 }).marriage_years).toBeNull();
     expect(normalizeAnswers({ ...EMPTY_ANSWERS, marital_status: 'married', marriage_years: 2 }).marriage_years).toBe(2);
   });
+  it('맞벌이는 배우자가 있을 때만, 최근 태어난 자녀는 자녀 수를 넘지 않게', () => {
+    expect(normalizeAnswers({ ...EMPTY_ANSWERS, marital_status: 'single', dual_income: true }).dual_income).toBeNull();
+    expect(normalizeAnswers({ ...EMPTY_ANSWERS, marital_status: 'engaged', dual_income: true }).dual_income).toBe(true);
+    expect(normalizeAnswers({ ...EMPTY_ANSWERS, children_count: 1, recent_births: 2 }).recent_births).toBe(1);
+    expect(normalizeAnswers({ ...EMPTY_ANSWERS, children_count: null, recent_births: 1 }).recent_births).toBeNull();
+  });
   it('통장 기간 0은 통장 없음', () => {
     expect(normalizeAnswers({ ...EMPTY_ANSWERS, subscription_months: 0 })).toMatchObject({ has_subscription_account: false, subscription_months: null });
     expect(normalizeAnswers({ ...EMPTY_ANSWERS, subscription_months: 24 })).toMatchObject({ has_subscription_account: true, subscription_months: 24 });

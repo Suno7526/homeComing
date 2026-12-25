@@ -13,6 +13,10 @@ export interface EligibilityRule {
   income_basis?: IncomeBasis | null;
   /** 1인 가구 +20%p, 2인 가구 +10%p를 income_limit_pct에 더하는 공고 */
   income_small_plus?: boolean | null;
+  /** 맞벌이면 더하는 %p. null은 가산이 없거나 공고문에서만 알 수 있다 */
+  income_dual_plus?: number | null;
+  /** 2023.3.28. 이후 태어난 자녀 가산(1명 +10%p, 2명 이상 +20%p)이 있다 */
+  income_birth_plus?: boolean | null;
   /** 원 */
   asset_limit?: number | null;
   /** 원 */

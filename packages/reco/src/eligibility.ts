@@ -36,6 +36,14 @@ function bracketLevel(upper: number, brackets: readonly number[], limit: number)
 /** 가구원 수별 소득 기준 가산 (%p). 공공주택 특별법 시행규칙 별표 3·4·5·5의2, 매입임대 지침 제14조의3, 전세임대 지침 제7조의6 */
 const smallHouseholdPlus = (size: number): number => (size === 1 ? 20 : size === 2 ? 10 : 0);
 
+/** 2023.3.28. 이후 태어난 자녀 가산 (%p). 그 전에 태어난 자녀도 있으면 한 명이어도 20. 별표 4 제3호사목 등 */
+function birthPlus(p: Pick<RecoProfile, 'recent_births' | 'children_count'>): number {
+  const n = p.recent_births ?? 0;
+  return n === 0 ? 0 : n >= 2 || (p.children_count ?? 0) >= 2 ? 20 : 10;
+}
+
+const isCouple = (p: Pick<RecoProfile, 'marital_status'>) => p.marital_status === 'married' || p.marital_status === 'engaged';
+
 const STATUS_RANK: Record<EligibilityResult['status'], number> = { eligible: 0, maybe: 1, ineligible: 2 };
 const count = (r: EligibilityResult, level: ReasonLevel) => r.reasons.filter((x) => x.level === level).length;
 
@@ -135,8 +143,22 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
     const b = profile.monthly_income_bracket;
     const size = profile.household_size;
     const plus = rule.income_small_plus && size !== null ? smallHouseholdPlus(size) : 0;
-    const limit = rule.income_limit_pct + plus;
-    const limitLabel = plus > 0 ? `${size}인 가구 ${limit}%` : `${limit}%`;
+    const couple = isCouple(profile);
+    const dual = couple && profile.dual_income ? (rule.income_dual_plus ?? 0) : 0;
+    const births = rule.income_birth_plus ? birthPlus(profile) : 0;
+    const limit = rule.income_limit_pct + plus + dual + births;
+    const family = [dual > 0 && '맞벌이', births > 0 && '출산'].filter(Boolean).join('·');
+    const limitLabel = `${[plus > 0 && `${size}인 가구`, family].filter(Boolean).join(' ')} ${limit}%`.trim();
+    // 답하지 않았거나 공고문에만 있는 가산. 이만큼 더하면 맞을 수 있는 소득은 "안 맞음" 대신 확인 필요로 둔다
+    const dualMaybe = !couple || profile.dual_income === false ? 0 : profile.dual_income === null ? (rule.income_dual_plus ?? 0) : rule.income_dual_plus === null && rule.target_group === 'newlywed' ? 100 : 0;
+    const birthMaybe = rule.income_birth_plus && profile.recent_births === null && (profile.children_count ?? 0) > 0 ? 20 : 0;
+    const sizeMaybe = rule.income_small_plus && size === null ? smallHouseholdPlus(1) : 0;
+    const soften = (levelAt: (pct: number) => ReasonLevel): { level: ReasonLevel; note: string } => {
+      const level = levelAt(limit);
+      if (level !== 'fail' || levelAt(limit + dualMaybe + birthMaybe + sizeMaybe) === 'fail') return { level, note: '' };
+      const why = [dualMaybe > 0 && '맞벌이', birthMaybe > 0 && '어린 자녀'].filter(Boolean).join('·');
+      return { level: 'check', note: why ? ` (${why} 가구는 더 높아요)` : '' };
+    };
     const median = rule.income_basis === 'median';
     if (b === null || (median && size === null)) {
       add('income', 'check', `소득 조건(${median ? '기준 중위소득' : '월평균소득'} ${limit}% 이하)을 확인해 주세요`);
@@ -148,18 +170,17 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
           : b >= 999 ? `${monthlyManwon(urbanWorkerAmount(top, size))} 초과` : `${monthlyManwon(urbanWorkerAmount(b, size))} 이하`;
       if (!median) {
         const cond = size === null ? `${limit}%` : `${monthlyManwon(urbanWorkerAmount(limit, size))}(${limitLabel})`;
-        let level = bracketLevel(b, config.incomeBrackets, limit);
-        // 가구원 수를 모르면 1인 가산까지 넣었을 때 맞을 수 있는 소득은 확인 필요로 둔다
-        if (size === null && rule.income_small_plus && level === 'fail' && bracketLevel(b, config.incomeBrackets, limit + smallHouseholdPlus(1)) !== 'fail') level = 'check';
-        add('income', level, `소득 ${mine} · 조건 ${cond} 이하`);
+        const { level, note } = soften((pct) => bracketLevel(b, config.incomeBrackets, pct));
+        add('income', level, `소득 ${mine} · 조건 ${cond} 이하${note}`);
       } else if (size !== null) {
-        const limitWon = (medianIncome(size, kstYear(now)) * limit) / 100;
+        const wonAt = (pct: number) => (medianIncome(size, kstYear(now)) * pct) / 100;
         const idx = config.incomeBrackets.indexOf(b);
         const lowerPct = idx > 0 ? (config.incomeBrackets[idx - 1] as number) : idx === 0 ? 0 : null;
         const upperWon = b >= 999 ? Infinity : urbanWorkerAmount(b, size);
-        const level: ReasonLevel =
-          upperWon <= limitWon ? 'ok' : lowerPct !== null && urbanWorkerAmount(lowerPct, size) >= limitWon ? 'fail' : 'check';
-        add('income', level, `소득 ${mine} · 조건 ${monthlyManwon(limitWon)}(기준 중위소득 ${limitLabel}) 이하`);
+        const { level, note } = soften((pct) =>
+          upperWon <= wonAt(pct) ? 'ok' : lowerPct !== null && urbanWorkerAmount(lowerPct, size) >= wonAt(pct) ? 'fail' : 'check',
+        );
+        add('income', level, `소득 ${mine} · 조건 ${monthlyManwon(wonAt(limit))}(기준 중위소득 ${limitLabel}) 이하${note}`);
       }
     }
   }
@@ -184,11 +205,22 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
       add(field, 'check', `${label} 조건(${eok(limit)} 이하)을 확인해 주세요`);
       return;
     }
-    const level = bracketLevel(won(bracket), brackets.map(won), limit);
+    const levelAt = (x: number) => bracketLevel(won(bracket), brackets.map(won), x);
+    // 출생 자녀 가산: 한도의 110%·120% (공공주택 입주자 보유 자산 관련 업무처리기준). 고시 금액은 끝수가 달라 배율로만 판정한다
+    const boost = 1 + birthPlus(profile) / 100;
+    let level = levelAt(limit);
+    let note = '';
+    if (level === 'fail' && boost > 1) {
+      const up = levelAt(limit * boost);
+      if (up !== 'fail') {
+        level = up === 'ok' && rule.income_birth_plus ? 'ok' : 'check';
+        note = ' (어린 자녀가 있으면 더 높아요)';
+      }
+    }
     // 맨 위 구간은 상한이 없다 ("…보다 비싸요")
     const over = bracket >= 99_999_999;
     const mine = over ? `${eok(won(brackets.at(-2) ?? 0))} 초과` : `${eok(won(bracket))} 이하`;
-    add(field, level, `${label} ${mine} · 조건 ${eok(limit)} 이하`);
+    add(field, level, `${label} ${mine} · 조건 ${eok(limit)} 이하${note}`);
   };
   money('assets', '총자산', profile.total_assets_bracket, config.assetBrackets, rule.asset_limit);
   money('car', '자동차가액', profile.car_value_bracket, config.carBrackets, rule.car_asset_limit);
@@ -228,7 +260,10 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
     const s = profile.marital_status;
     // 신혼 계층에는 한부모와 어린 자녀가 있는 가구도 들어간다. 자녀 나이를 묻지 않으므로 확인 필요로 둔다
     const withChild = rule.target_group === 'newlywed' && (profile.children_count ?? 0) > 0;
+    // 6세 이하 자녀가 있으면 혼인 기간과 관계없이 신혼 계층이다. 맞벌이 가산이 있는 유형(행복주택·통합공공·매입·전세)의 근거 조항에 모두 있다
+    const youngChild = withChild && (profile.recent_births ?? 0) > 0 && rule.income_dual_plus !== null;
     if (s === 'engaged') add('marriage', 'ok', '예비신혼부부');
+    else if (youngChild && !(s === 'married' && profile.marriage_years !== null && profile.marriage_years <= max)) add('marriage', 'ok', '6세 이하 자녀가 있는 가구');
     else if (s === 'married' && profile.marriage_years !== null) {
       const over = withChild ? 'check' : 'fail';
       add('marriage', profile.marriage_years <= max ? 'ok' : over, `혼인 ${profile.marriage_years}년 · 조건 ${max}년 이내${withChild && profile.marriage_years > max ? ' (어린 자녀가 있으면 될 수 있어요)' : ''}`);

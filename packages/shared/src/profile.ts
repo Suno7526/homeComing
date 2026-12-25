@@ -7,6 +7,10 @@ export interface ProfileAnswers {
   marital_status: 'single' | 'engaged' | 'married' | null;
   marriage_years: number | null;
   children_count: number | null;
+  /** 본인과 배우자 모두 소득이 있는지 */
+  dual_income: boolean | null;
+  /** 2023.3.28. 이후 태어난 자녀 수 (태아 포함). 2는 2명 이상 */
+  recent_births: number | null;
   household_size: number | null;
   is_homeless: boolean | null;
   monthly_income_bracket: number | null;
@@ -29,6 +33,8 @@ export const EMPTY_ANSWERS: ProfileAnswers = {
   marital_status: null,
   marriage_years: null,
   children_count: null,
+  dual_income: null,
+  recent_births: null,
   household_size: null,
   is_homeless: null,
   monthly_income_bracket: null,
@@ -88,6 +94,21 @@ export const CHILDREN_OPTIONS: Option<number>[] = [
   { value: 2, label: '2명' },
   { value: 3, label: '3명 이상' },
 ];
+
+/** 소득·자산 기준이 올라가는 출생일 기준 (공공주택 특별법 시행규칙 별표 4 등) */
+export const RECENT_BIRTH_OPTIONS: Option<number>[] = [
+  { value: 0, label: '없어요' },
+  { value: 1, label: '1명' },
+  { value: 2, label: '2명 이상' },
+];
+
+export const DUAL_INCOME_OPTIONS: Option<boolean>[] = [
+  { value: true, label: '둘 다 벌어요' },
+  { value: false, label: '한 명만 벌어요' },
+];
+
+/** 배우자(예비 포함)가 있는지 */
+export const isCouple = (a: Pick<ProfileAnswers, 'marital_status'>): boolean => a.marital_status === 'married' || a.marital_status === 'engaged';
 
 export const HOUSEHOLD_OPTIONS: Option<number>[] = [
   { value: 1, label: '혼자 살아요' },
@@ -222,7 +243,7 @@ export interface Step {
 export const ONBOARDING_STEPS: readonly Step[] = [
   { id: 'birth', title: '몇 년생이에요?', caption: '나이 조건을 확인할 때만 써요' },
   { id: 'marital', title: '결혼은 하셨어요?', caption: '신혼부부·청년 공고를 나눠 볼게요' },
-  { id: 'children', title: '자녀가 있나요?' },
+  { id: 'children', title: '자녀가 있나요?', caption: '배 속 아기도 세어 주세요' },
   { id: 'household', title: '함께 사는 가족은 몇 명이에요?', caption: '본인을 포함해서 세어 주세요' },
   { id: 'homeless', title: '지금 집이 있나요?', caption: '대부분 공공주택은 무주택이어야 해요' },
   { id: 'income', title: '가구 소득은 어느 정도예요?', caption: '함께 사는 가족 모두의 세전 월 소득을 더한 금액이에요. 잘 모르면 건너뛰어도 돼요' },
@@ -242,6 +263,8 @@ export function normalizeAnswers(a: ProfileAnswers): ProfileAnswers {
   return {
     ...a,
     marriage_years: married ? a.marriage_years : null,
+    dual_income: isCouple(a) ? a.dual_income : null,
+    recent_births: a.children_count === null || a.recent_births === null ? null : Math.min(a.recent_births, a.children_count),
     has_subscription_account: months === null ? a.has_subscription_account : months > 0,
     subscription_months: months === null || months === 0 ? null : months,
   };

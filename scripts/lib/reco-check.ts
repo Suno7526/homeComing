@@ -14,7 +14,7 @@ function persona(name: string, age: number, p: Partial<RecoProfile>): Persona {
     age,
     profile: {
       birth_year: YEAR - age, household_size: 1, monthly_income_bracket: 70, total_assets_bracket: 10_000, car_value_bracket: 0, is_homeless: true,
-      marital_status: 'single', marriage_years: null, children_count: 0, has_subscription_account: true, subscription_months: 36,
+      marital_status: 'single', marriage_years: null, children_count: 0, dual_income: null, recent_births: null, has_subscription_account: true, subscription_months: 36,
       residence_sido: '서울특별시', residence_sigungu: null, preferred_regions: ['서울특별시'], preferred_types: [],
       budget_deposit_max: 100_000_000, budget_rent_max: 500_000, area_min: null, area_max: null, ...p,
     },
@@ -28,6 +28,8 @@ export const PERSONAS: readonly Persona[] = [
   persona('경기 33세 신혼 2년', 33, { marital_status: 'married', marriage_years: 2, household_size: 2, residence_sido: '경기도', preferred_regions: ['경기도'], monthly_income_bracket: 100, budget_deposit_max: 300_000_000 }),
   persona('서울 31세 예비신혼', 31, { marital_status: 'engaged', household_size: 2, monthly_income_bracket: 100, budget_deposit_max: 300_000_000 }),
   persona('경남 38세 기혼 5년 자녀 2', 38, { marital_status: 'married', marriage_years: 5, children_count: 2, household_size: 4, residence_sido: '경상남도', preferred_regions: ['경상남도'] }),
+  persona('서울 34세 맞벌이 신혼 120%', 34, { marital_status: 'married', marriage_years: 3, household_size: 2, dual_income: true, monthly_income_bracket: 120, budget_deposit_max: 300_000_000 }),
+  persona('경기 36세 기혼 9년 어린 자녀', 36, { marital_status: 'married', marriage_years: 9, children_count: 1, recent_births: 1, dual_income: false, household_size: 3, residence_sido: '경기도', preferred_regions: ['경기도'], monthly_income_bracket: 100, budget_deposit_max: 300_000_000 }),
   persona('충북 68세 1인', 68, { residence_sido: '충청북도', preferred_regions: ['충청북도'], monthly_income_bracket: 50 }),
   persona('서울 45세 미혼', 45, { monthly_income_bracket: 100 }),
   persona('서울 29세 집 있음', 29, { is_homeless: false }),

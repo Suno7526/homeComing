@@ -396,11 +396,11 @@ describe('SH 단계', () => {
     board.getText = async (endpoint, params) => {
       if (endpoint !== 'locorp_incheon_list') return real(endpoint, params);
       calls += 1;
-      return ok('<html><title>서비스 점검</title></html>');
+      return ok('<html><title>서비스 점검</title><script>x()</script><p>잠시 뒤 다시 이용해 주세요</p></html>');
     };
     const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, { ...opts, boardClient: board });
     expect(calls).toBe(2);
-    expect(stats.errors.find((e) => e.source === 'locorp_incheon_list')?.message).toContain('제목 서비스 점검');
+    expect(stats.errors.find((e) => e.source === 'locorp_incheon_list')?.message).toMatch(/제목 서비스 점검, 글자 ".*잠시 뒤 다시 이용해 주세요"/);
   });
 });
 

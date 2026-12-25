@@ -16,6 +16,10 @@ export interface RecoProfile {
   marital_status: MaritalStatus | null;
   marriage_years: number | null;
   children_count: number | null;
+  /** 본인과 배우자 모두 소득이 있는지 */
+  dual_income: boolean | null;
+  /** 2023.3.28. 이후 태어난 자녀 수 (태아 포함) */
+  recent_births: number | null;
   has_subscription_account: boolean | null;
   subscription_months: number | null;
   residence_sido: string | null;
@@ -45,6 +49,10 @@ export interface NoticeEligibility {
   income_basis: 'urban_worker' | 'median' | null;
   /** 1인 가구 +20%p, 2인 가구 +10%p를 income_limit_pct에 더한다 */
   income_small_plus: boolean | null;
+  /** 맞벌이면 더하는 %p. null은 가산이 없거나 공고문에서만 알 수 있다 */
+  income_dual_plus: number | null;
+  /** 2023.3.28. 이후 태어난 자녀 1명 +10%p, 2명 이상 +20%p */
+  income_birth_plus: boolean | null;
   /** 혼인 중이 아닐 것 (행복주택·통합공공임대 청년, 대학생) */
   unmarried_required: boolean | null;
   /** 원 */

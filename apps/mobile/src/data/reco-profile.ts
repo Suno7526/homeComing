@@ -13,6 +13,8 @@ export function toRecoProfile(a: ProfileAnswers | null): RecoProfile {
     marital_status: a?.marital_status ?? null,
     marriage_years: a?.marriage_years ?? null,
     children_count: a?.children_count ?? null,
+    dual_income: a?.dual_income ?? null,
+    recent_births: a?.recent_births ?? null,
     has_subscription_account: a?.has_subscription_account ?? null,
     subscription_months: a?.subscription_months ?? null,
     residence_sido: a?.residence_sido ?? null,

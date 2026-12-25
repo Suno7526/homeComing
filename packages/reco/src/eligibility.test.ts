@@ -306,3 +306,49 @@ describe('추천 점검에서 찾은 잘못된 판정', () => {
     expect(one(999, 'sale')).toBe('eligible');
   });
 });
+
+describe('맞벌이·출생 자녀 가산', () => {
+  const happy = eligibility({ target_group: 'newlywed', income_limit_pct: 100, income_small_plus: true, income_dual_plus: 20, income_birth_plus: true, marriage_years_max: 7 });
+  const couple = profile({ marital_status: 'married', marriage_years: 3, household_size: 3, monthly_income_bracket: 120, children_count: 0 });
+  const income = (p: Partial<typeof couple>, rule = happy) => evaluateEligibility({ ...couple, ...p }, rule, NOW).reasons.find((x) => x.field === 'income')!;
+
+  it('맞벌이면 신혼 기준이 120%로 올라가고, 외벌이면 그대로다', () => {
+    expect(income({ dual_income: true })).toMatchObject({ level: 'ok', message: expect.stringContaining('980만 원(맞벌이 120%)') });
+    expect(income({ dual_income: false }).level).toBe('fail');
+  });
+  it('답하지 않았으면 안 맞음 대신 확인 필요. 가산을 더해도 넘으면 안 맞음', () => {
+    expect(income({ dual_income: null })).toMatchObject({ level: 'check', message: expect.stringContaining('맞벌이 가구는 더 높아요') });
+    expect(income({ dual_income: null, monthly_income_bracket: 150 }).level).toBe('fail');
+    expect(income({ dual_income: null, marital_status: 'single' }).level).toBe('fail');
+  });
+  it('GH 행복주택 공고문 표: 2인 맞벌이 130%, 3인 자녀 1명 110%·맞벌이 130%, 2명 이상 120%·140%', () => {
+    const label = (p: Partial<typeof couple>) => /([\d,]+만 원)\(([^)]*)\) 이하/.exec(income(p).message)?.slice(1);
+    expect(label({ dual_income: true, household_size: 2 })).toEqual(['762만 원', '2인 가구 맞벌이 130%']);
+    expect(label({ dual_income: false, children_count: 1, recent_births: 1 })).toEqual(['898만 원', '출산 110%']);
+    expect(label({ dual_income: true, children_count: 1, recent_births: 1 })).toEqual(['1,061만 원', '맞벌이·출산 130%']);
+    // 2023.3.28. 전에 태어난 자녀도 있으면 한 명만 태어났어도 +20%p
+    expect(label({ dual_income: false, children_count: 2, recent_births: 1 })).toEqual(['980만 원', '출산 120%']);
+    expect(label({ dual_income: true, children_count: 2, recent_births: 2 })).toEqual(['1,143만 원', '맞벌이·출산 140%']);
+  });
+  it('자녀는 있는데 태어난 날을 모르면 확인 필요, 가산이 없는 유형은 안 맞음', () => {
+    expect(income({ dual_income: false, children_count: 1, recent_births: null })).toMatchObject({ level: 'check', message: expect.stringContaining('어린 자녀') });
+    expect(income({ dual_income: false, children_count: 1, recent_births: 1 }, { ...happy, income_birth_plus: null }).level).toBe('fail');
+  });
+  it('맞벌이 가산을 공고문에서만 알 수 있는 신혼 공고는 확인 필요', () => {
+    expect(income({ dual_income: true }, { ...happy, income_dual_plus: null }).level).toBe('check');
+    expect(income({ dual_income: true }, { ...happy, income_dual_plus: null, target_group: 'general' }).level).toBe('fail');
+  });
+  it('기준 중위소득에도 더한다 (통합공공임대 맞벌이 180%)', () => {
+    const median = { ...happy, income_basis: 'median' as const, income_limit_pct: 150, income_dual_plus: 30 };
+    expect(income({ dual_income: true }, median).message).toContain('기준 중위소득 맞벌이 180%');
+  });
+  it('자산 한도도 자녀 수만큼 올려 판정하고, 6세 이하 자녀가 있으면 혼인 7년이 넘어도 신혼 계층이다', () => {
+    const rule = { ...happy, income_limit_pct: null, asset_limit: 345_000_000 };
+    const at = (p: Partial<typeof couple>, field: string) => evaluateEligibility({ ...couple, ...p }, rule, NOW).reasons.find((x) => x.field === field)?.level;
+    expect(at({ total_assets_bracket: 50_000 }, 'assets')).toBe('fail');
+    expect(at({ total_assets_bracket: 50_000, children_count: 1, recent_births: 1 }, 'assets')).toBe('check');
+    expect(at({ marriage_years: 8, children_count: 1, recent_births: 1 }, 'marriage')).toBe('ok');
+    expect(at({ marriage_years: 8, children_count: 1, recent_births: 0 }, 'marriage')).toBe('check');
+    expect(at({ marriage_years: 8 }, 'marriage')).toBe('fail');
+  });
+});

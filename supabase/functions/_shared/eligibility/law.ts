@@ -25,6 +25,13 @@ export interface LawEntry {
   smallPlus?: TargetGroup[];
   /** 기준이 50%일 때만 가산하는 계층 (1인 70%·2인 60%). 공고문에서 70%를 읽었으면 다른 순위의 기준이라 더하지 않는다 */
   fiftyPlus?: TargetGroup[];
+  /**
+   * 본인과 배우자 모두 소득이 있을 때 더하는 %p. 계층 → 기준 % → 가산 (2026-12-25 원문 확인).
+   * 같은 유형이라도 기준마다 가산이 달라(신혼 매입 70→90, 130→200) 기준 %가 맞을 때만 쓴다
+   */
+  dualPlus?: Partial<Record<TargetGroup, Readonly<Record<number, number>>>>;
+  /** 2023.3.28. 이후 태어난 자녀 1명 +10%p, 2명 이상(또는 그 전에 태어난 자녀도 있으면) +20%p. 모든 계층 */
+  birthPlus?: boolean;
   /** 계층별 총자산·자동차 한도 종류 (limits.ts). 없으면 공고문에서만 알 수 있다 */
   assets?: Partial<Record<TargetGroup, AssetKind>>;
   /** 전용면적이 모두 이 값(㎡) 이하인 공고에만 더하는 기준 */
@@ -39,6 +46,7 @@ export const LAW: readonly LawEntry[] = [
     // 별표 6의3 (2026-12-22 원문 확인): 신혼 7년(또는 6세 이하 자녀)·예비신혼·한부모, 소득 130%(맞벌이 200%), 청약통장 6개월
     match: /공공\s*분양[^가-힣]{0,3}신혼희망|신혼희망타운[^가-힣]{0,3}공공\s*분양/,
     ref: '공공주택 특별법 시행규칙 별표 6의3',
+    dualPlus: { newlywed: { 130: 70 } },
     fallback: ['newlywed'],
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, subscription_account_required: true, subscription_months_min: 6, ...urban(130) } },
   },
@@ -48,15 +56,19 @@ export const LAW: readonly LawEntry[] = [
     ref: '공공주택 특별법 시행규칙 제19조⑦·별표 5',
     assets: { newlywed: 'national' },
     smallPlus: ['newlywed'],
+    dualPlus: { newlywed: { 100: 20 } },
+    birthPlus: true,
     fallback: ['newlywed'],
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, subscription_account_required: true, ...urban(100) } },
   },
   {
-    // 별표 5의2: 소득은 기준 중위소득 대비 150% (1인 170%, 2인 160%는 smallPlus. 맞벌이 신혼 180%는 넣지 않는다)
+    // 별표 5의2: 소득은 기준 중위소득 대비 150% (1인 170%, 2인 160%는 smallPlus. 맞벌이 신혼 180%는 dualPlus)
     match: /통합\s*공공\s*임대/,
     ref: '공공주택 특별법 시행규칙 별표 5의2',
     assets: { student: 'national', youth: 'national', newlywed: 'national', elderly: 'national', general: 'national' },
     smallPlus: ['student', 'youth', 'newlywed', 'elderly', 'general'],
+    dualPlus: { newlywed: { 150: 30 } },
+    birthPlus: true,
     groups: {
       youth: { age_min: 18, age_max: 39, unmarried_required: true, homeless_required: true, ...median(150) },
       newlywed: { marriage_years_max: 7, homeless_required: true, ...median(150) },
@@ -70,6 +82,8 @@ export const LAW: readonly LawEntry[] = [
     ref: '공공주택 특별법 시행규칙 별표 5',
     assets: { student: 'happyStudent', youth: 'happyYouth', newlywed: 'national', elderly: 'national' },
     smallPlus: ['student', 'youth', 'newlywed', 'elderly', 'general'],
+    dualPlus: { newlywed: { 100: 20 } },
+    birthPlus: true,
     groups: {
       student: { unmarried_required: true, homeless_required: true, ...urban(100) },
       youth: { age_min: 19, age_max: 39, unmarried_required: true, homeless_required: true, subscription_account_required: true, ...urban(100) },
@@ -83,6 +97,7 @@ export const LAW: readonly LawEntry[] = [
     ref: '공공주택 특별법 시행규칙 별표 4',
     assets: { student: 'national', youth: 'national', newlywed: 'national', elderly: 'national', general: 'national' },
     smallPlus: ['student', 'youth', 'newlywed', 'elderly', 'general'],
+    birthPlus: true,
     groups: { general: { homeless_required: true, ...urban(70) } },
   },
   {
@@ -102,6 +117,8 @@ export const LAW: readonly LawEntry[] = [
     // 제18조: 85㎡ 이하는 별표 4(국민임대) + 50%p(맞벌이 100%p) 범위에서 사업자가 정한다 → 공고마다 달라 숫자를 넣지 않는다
     match: /장기\s*전세/,
     ref: '공공주택 특별법 시행규칙 제18조',
+    // 공고문이 별표 4 제3호사목(출생 자녀 가산)을 그대로 쓴다 (GH 남광신우부영7·초지역센트럴포레)
+    birthPlus: true,
     groups: { general: { homeless_required: true } },
   },
   {
@@ -126,6 +143,7 @@ export const LAW: readonly LawEntry[] = [
     ref: '기존주택등 매입임대주택 업무처리지침 제12조',
     assets: { newlywed: 'national' },
     smallPlus: ['newlywed'],
+    dualPlus: { newlywed: { 130: 70 } },
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(130) } },
   },
   {
@@ -134,6 +152,7 @@ export const LAW: readonly LawEntry[] = [
     ref: '기존주택등 매입임대주택 업무처리지침 제11조',
     assets: { newlywed: 'national' },
     smallPlus: ['newlywed'],
+    dualPlus: { newlywed: { 70: 20 } },
     groups: { newlywed: { marriage_years_max: 7, homeless_required: true, ...urban(70) } },
   },
   {
@@ -146,6 +165,7 @@ export const LAW: readonly LawEntry[] = [
     match: /매입\s*임대/,
     ref: '기존주택등 매입임대주택 업무처리지침 제3조·제9조~제14조',
     smallPlus: ['youth', 'newlywed'],
+    dualPlus: { newlywed: { 70: 20, 130: 70 } },
     fiftyPlus: ['elderly'],
     assets: { youth: 'national', newlywed: 'national', elderly: 'permanent' },
     fallback: ['general'],
@@ -163,6 +183,7 @@ export const LAW: readonly LawEntry[] = [
     match: /전세\s*임대/,
     ref: '기존주택 전세임대 업무처리지침 제2조·제7조~제7조의4',
     smallPlus: ['youth', 'newlywed'],
+    dualPlus: { newlywed: { 70: 20, 130: 70 } },
     fiftyPlus: ['general'],
     assets: { youth: 'national', newlywed: 'national', general: 'permanent' },
     fallback: ['general'],
@@ -176,6 +197,7 @@ export const LAW: readonly LawEntry[] = [
     // 별표 6 (2026-12-22 원문 확인): 전용 60㎡ 이하만 소득 100%(맞벌이 200%), 60㎡ 초과 일반공급은 소득 기준이 없다. 1·2인 가산은 분양전환공공임대에만 있다
     match: /공공\s*분양/,
     ref: '공공주택 특별법 시행규칙 별표 6',
+    dualPlus: { general: { 100: 100 } },
     fallback: ['general'],
     groups: { general: { homeless_required: true } },
     small: { maxArea: 60, groups: { general: { ...urban(100) } } },

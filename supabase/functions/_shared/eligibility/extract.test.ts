@@ -98,6 +98,21 @@ describe('extractEligibility', () => {
     expect(plus('일반 매입임대 입주자 모집', { ranks: '전년도 도시근로자 가구당 월평균소득의 100% 이하인 자' })).toEqual([true]);
   });
 
+  it('맞벌이·출생 자녀 가산: 기준 %가 법과 같을 때만 맞벌이 %p를 붙인다', () => {
+    const plus = (title: string, more = {}) => extractEligibility({ title, houseType: null, ...more }).map((r) => [r.target_group, r.income_dual_plus, r.income_birth_plus]);
+    expect(plus('행복주택 입주자 모집')).toEqual([['student', null, true], ['youth', null, true], ['newlywed', 20, true], ['elderly', null, true]]);
+    expect(plus('신혼부부 통합공공임대주택 입주자 모집')).toEqual([['newlywed', 30, true]]);
+    expect(plus('신혼·신생아 매입임대주택Ⅰ 입주자 모집')).toEqual([['newlywed', 20, null]]);
+    expect(plus('신혼·신생아 매입임대주택Ⅱ 입주자 모집')).toEqual([['newlywed', 70, null]]);
+    expect(plus('신혼부부 전세임대 입주자 모집')).toEqual([['newlywed', 70, null]]);
+    expect(plus('신혼부부 전세임대 입주자 모집', { text: '전년도 도시근로자 가구당 월평균소득의 70% 이하' })).toEqual([['newlywed', 20, null]]);
+    expect(plus('신혼부부 전세임대 입주자 모집', { text: '전년도 도시근로자 가구당 월평균소득의 100% 이하' })).toEqual([['newlywed', null, null]]);
+    expect(plus('공공분양주택 입주자모집공고', { areas: [59.8] })).toEqual([['general', 100, null]]);
+    expect(plus('국민임대주택 예비입주자 모집')).toEqual([['general', null, true]]);
+    // 소득 기준을 모르면 가산도 비운다
+    expect(plus('장기전세주택 입주자 모집')).toEqual([['general', null, null]]);
+  });
+
   it('1·2인 가산: 법에 없는 유형은 공고문에 적혀 있을 때만', () => {
     const pdf = (text: string) => extractEligibility({ title: '장기전세주택 입주자 모집', houseType: null, text, source: 'pdf' })[0];
     expect(pdf('도시근로자 월평균 가구소득 100% 이하[1인(120%) 4,576,036원 이하]')).toMatchObject({ income_limit_pct: 100, income_small_plus: true });

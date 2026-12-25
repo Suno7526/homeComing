@@ -11,7 +11,7 @@ import { supabase, supabaseConfigured } from './supabase';
 const ID_CHUNK = 80;
 
 const COLUMNS =
-  'notice_id, target_group, age_min, age_max, income_limit_pct, income_basis, income_small_plus, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence';
+  'notice_id, target_group, age_min, age_max, income_limit_pct, income_basis, income_small_plus, income_dual_plus, income_birth_plus, unmarried_required, asset_limit, car_asset_limit, homeless_required, subscription_account_required, subscription_months_min, residence_region_required, marriage_years_max, children_min, parse_confidence';
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 

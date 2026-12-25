@@ -259,7 +259,9 @@ export function pickForDetail(items: LhListItem[], detailed: Set<string>, maxNot
 /** 목록을 못 읽은 화면이 무엇이었는지(점검·차단·형식 변경) 가릴 단서: 크기와 제목만 */
 export function pageHint(html: string): string {
   const title = /<title[^>]*>([^<]*)</i.exec(html)?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 40);
-  return `${html.length}자, 제목 ${title || '없음'}`;
+  // 짧은 화면은 점검·차단 안내라 글자까지 남긴다 (공고 내용이 아니다)
+  const text = html.length < 2000 ? html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  return `${html.length}자, 제목 ${title || '없음'}${text && text !== title ? `, 글자 "${text}"` : ''}`;
 }
 
 export async function runIngest(

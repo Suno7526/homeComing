@@ -8,17 +8,20 @@ import {
   CAR_OPTIONS,
   CHILDREN_OPTIONS,
   DEPOSIT_OPTIONS,
+  DUAL_INCOME_OPTIONS,
   duration,
   EMPTY_ANSWERS,
   ease,
   HOMELESS_OPTIONS,
   HOUSEHOLD_OPTIONS,
   incomeOptions,
+  isCouple,
   layout,
   MARITAL_OPTIONS,
   MARRIAGE_YEARS_OPTIONS,
   ONBOARDING_STEPS,
   parseBirthYear,
+  RECENT_BIRTH_OPTIONS,
   RENT_OPTIONS,
   SIDO_OPTIONS,
   spacing,
@@ -234,18 +237,50 @@ function StepBody({
         </View>
       );
     case 'children':
-      return <Choices options={CHILDREN_OPTIONS} value={a.children_count} onChange={(v) => patch({ children_count: v })} />;
+      return (
+        <View style={styles.group}>
+          <Choices options={CHILDREN_OPTIONS} value={a.children_count} onChange={(v) => patch({ children_count: v, recent_births: v === 0 ? 0 : a.recent_births })} />
+          {a.children_count ? (
+            <View style={styles.sub}>
+              <View style={styles.subHead}>
+                <AppText variant="headline">2023년 3월 28일 이후에 태어난 아이는요?</AppText>
+                <AppText variant="footnote" tone="textSecondary">
+                  있으면 소득·자산 기준이 올라가요
+                </AppText>
+              </View>
+              <ChipGrid
+                options={RECENT_BIRTH_OPTIONS.filter((o) => o.value <= (a.children_count ?? 0))}
+                isOn={(v) => a.recent_births === v}
+                onToggle={(v) => patch({ recent_births: v })}
+              />
+            </View>
+          ) : null}
+        </View>
+      );
     case 'household':
       return <Choices options={HOUSEHOLD_OPTIONS} value={a.household_size} onChange={(v) => patch({ household_size: v })} />;
     case 'homeless':
       return <Choices options={HOMELESS_OPTIONS} value={a.is_homeless} onChange={(v) => patch({ is_homeless: v })} />;
     case 'income':
       return (
-        <Choices
-          options={incomeOptions(a.household_size === null ? null : urbanWorkerIncome(a.household_size))}
-          value={a.monthly_income_bracket}
-          onChange={(v) => patch({ monthly_income_bracket: v })}
-        />
+        <View style={styles.group}>
+          {isCouple(a) ? (
+            <View style={styles.sub}>
+              <View style={styles.subHead}>
+                <AppText variant="headline">두 분 다 소득이 있어요?</AppText>
+                <AppText variant="footnote" tone="textSecondary">
+                  맞벌이면 신혼부부 소득 기준이 올라가요
+                </AppText>
+              </View>
+              <ChipGrid options={DUAL_INCOME_OPTIONS} isOn={(v) => a.dual_income === v} onToggle={(v) => patch({ dual_income: v })} />
+            </View>
+          ) : null}
+          <Choices
+            options={incomeOptions(a.household_size === null ? null : urbanWorkerIncome(a.household_size))}
+            value={a.monthly_income_bracket}
+            onChange={(v) => patch({ monthly_income_bracket: v })}
+          />
+        </View>
       );
     case 'assets':
       return <Choices options={ASSET_OPTIONS} value={a.total_assets_bracket} onChange={(v) => patch({ total_assets_bracket: v })} />;
@@ -358,6 +393,7 @@ const styles = StyleSheet.create({
   heading: { gap: spacing.sm },
   group: { gap: spacing['2xl'] },
   sub: { gap: spacing.md },
+  subHead: { gap: spacing.xs },
   choices: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   bottom: { paddingHorizontal: layout.screenPadding, gap: spacing.xs },

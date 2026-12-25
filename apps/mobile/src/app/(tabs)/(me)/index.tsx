@@ -65,13 +65,13 @@ function valueOf(id: StepId, a: ProfileAnswers): string | null {
       return m && a.marital_status === 'married' && a.marriage_years ? `기혼 · ${a.marriage_years > 7 ? '7년 넘음' : `${a.marriage_years}년 이내`}` : m;
     }
     case 'children':
-      return optionLabel(CHILDREN_OPTIONS, a.children_count);
+      return [optionLabel(CHILDREN_OPTIONS, a.children_count), a.children_count && a.recent_births ? '2023.3.28 이후 출생 있음' : null].filter(Boolean).join(' · ') || null;
     case 'household':
       return optionLabel(HOUSEHOLD_OPTIONS, a.household_size);
     case 'homeless':
       return optionLabel(HOMELESS_OPTIONS, a.is_homeless);
     case 'income':
-      return optionLabel(incomeOptions(a.household_size === null ? null : urbanWorkerIncome(a.household_size)), a.monthly_income_bracket);
+      return [a.dual_income ? '맞벌이' : null, optionLabel(incomeOptions(a.household_size === null ? null : urbanWorkerIncome(a.household_size)), a.monthly_income_bracket)].filter(Boolean).join(' · ') || null;
     case 'assets':
       // 예전 구간(2억 5,400만 원)으로 저장한 프로필은 금액으로 보여 준다
       return optionLabel(ASSET_OPTIONS, a.total_assets_bracket) ?? (a.total_assets_bracket === null ? null : `${formatWon(a.total_assets_bracket * 10_000)} 이하`);
