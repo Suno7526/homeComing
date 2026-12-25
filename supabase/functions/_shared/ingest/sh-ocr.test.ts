@@ -1,4 +1,4 @@
-import { agreedRentRows, isListPage, isLocationPage, pricesInAppendix, rentRows, shOcrAmounts, shOcrAreas, shOcrIncome } from './sh-ocr.ts';
+import { agreedRentRows, districtsFromPages, isListPage, isLocationPage, matchGu, pricesInAppendix, rentRows, shOcrAmounts, shOcrAreas, shOcrIncome } from './sh-ocr.ts';
 
 // OCR이 읽는 꼴을 흉내 낸 글자 (단지 이름은 지어낸 것)
 const TABLE = [
@@ -112,6 +112,27 @@ describe('보증금은 천 원, 월세는 원인 표', () => {
   it('금액이 뒤쪽 별표에 있는 공고문을 알아본다', () => {
     expect(pricesInAppendix(['전환 임대금액은 공고문 [별표1)을 통해 확인'])).toBe(true);
     expect(pricesInAppendix(['임대보증금 안내'])).toBe(false);
+  });
+});
+
+describe('세로로 적힌 자치구', () => {
+  it('한 글자까지 틀려도 하나로 정해질 때만 알아본다', () => {
+    expect(matchGu('강남구')).toBe('강남구');
+    expect(matchGu('서대운구')).toBe('서대문구');
+    expect(matchGu('강님구')).toBeNull(); // 강남·강동·강북·강서
+    expect(matchGu('종구')).toBeNull();
+    expect(matchGu('사업소득')).toBeNull();
+  });
+
+  it('이어진 표의 칸을 모두 읽었을 때만 쓴다', () => {
+    const none = { found: [], complete: true };
+    const [a, b] = [{ found: ['강남구'], complete: true }, { found: ['마포구', '강남구'], complete: true }];
+    const failed = { found: [], complete: false };
+    expect(districtsFromPages([none, a, b, none, failed])).toEqual(['강남구', '마포구']);
+    expect(districtsFromPages([none, a, { ...b, complete: false }, none])).toEqual([]);
+    expect(districtsFromPages([a, b, failed])).toEqual([]);
+    expect(districtsFromPages([a, none, b])).toEqual([]);
+    expect(districtsFromPages([none, failed])).toEqual([]);
   });
 });
 

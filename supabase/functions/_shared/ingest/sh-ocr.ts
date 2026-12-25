@@ -222,6 +222,31 @@ export function shOcrAreas(pages: readonly string[]): string[] {
   return [...count].sort((x, y) => y[1] - x[1]).map(([gu]) => gu);
 }
 
+/** 한 글자쯤 잘못 읽은 자치구 이름 → 이름. 비슷한 이름이 둘이면(강서·강동) null */
+export function matchGu(text: string): string | null {
+  const near = SEOUL_GU.filter((gu) => gu.length === text.length && [...gu].filter((c, i) => c !== text[i]).length <= 1);
+  return near.find((gu) => gu === text) ?? (near.length === 1 && text.length >= 3 ? near[0]! : null);
+}
+
+export interface PageDistricts {
+  found: string[];
+  /** 세로 칸을 하나도 빠짐없이 알아봤는가 */
+  complete: boolean;
+}
+
+/**
+ * 쪽마다 세로 칸에서 읽은 자치구 → 공고의 자치구. 일부만 저장하면 나머지 구에 사는 사람이 공고를 놓치므로,
+ * 표가 한 덩어리로 이어지고 그 안과 바로 앞뒤 쪽에 못 읽은 칸이 없을 때만 돌려준다.
+ */
+export function districtsFromPages(pages: readonly PageDistricts[]): string[] {
+  const at = pages.flatMap((p, i) => (p.found.length > 0 ? [i] : []));
+  if (at.length === 0) return [];
+  const [first, last] = [at[0]!, at.at(-1)!];
+  if (last - first + 1 !== at.length) return [];
+  if (pages.slice(Math.max(0, first - 1), last + 2).some((p) => !p.complete)) return [];
+  return [...new Set(pages.flatMap((p) => p.found))];
+}
+
 const guOf = (line: string) => SEOUL_GU.find((gu) => new RegExp(`(?<![가-힣])${gu}(?![가-힣])`).test(line));
 
 /** 호별 주택목록(자치구·단지·주택형·호·금액)이 있는 쪽인가 */

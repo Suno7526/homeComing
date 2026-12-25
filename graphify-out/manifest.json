@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1798168784.4439292,
-    "seen": 1798168808.6094034,
-    "ast_hash": "a8e69293a82bbbd6becbe880bed0dec2",
+    "mtime": 1798172330.923363,
+    "seen": 1798172575.4232225,
+    "ast_hash": "2abf01bc5fe340d5e68a10afc48e30c9",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -1650,9 +1650,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/elyes-ocr.yml": {
-    "mtime": 1797922861.22175,
-    "seen": 1797932445.1289642,
-    "ast_hash": "ca136b92c503caecda0deef17fcae868",
+    "mtime": 1798171563.528248,
+    "seen": 1798172575.321038,
+    "ast_hash": "b0ddbb0d196f4997f3b09969ceac14fa",
     "semantic_hash": ""
   },
   "scripts/elyes-ocr/image.mjs": {
@@ -1788,9 +1788,9 @@
     "semantic_hash": ""
   },
   "scripts/elyes-ocr/run-sh.mjs": {
-    "mtime": 1798170016.0461252,
-    "seen": 1798170439.7215025,
-    "ast_hash": "7d9d973d5b1de47516a5aa561144a7b1",
+    "mtime": 1798172544.510446,
+    "seen": 1798172575.3896725,
+    "ast_hash": "d4e737a1a185c263c50285f68c54ae7c",
     "semantic_hash": ""
   },
   "scripts/elyes-ocr/run-soco.mjs": {
@@ -1812,15 +1812,15 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/sh-ocr.test.ts": {
-    "mtime": 1798170414.784947,
-    "seen": 1798170439.7421145,
-    "ast_hash": "45c296f262aa7823be7e49ffd334eae1",
+    "mtime": 1798172544.5114455,
+    "seen": 1798172575.412537,
+    "ast_hash": "87a8338f44cf2d9739c6bdb43cec3b77",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/sh-ocr.ts": {
-    "mtime": 1798170016.0446186,
-    "seen": 1798170439.7421181,
-    "ast_hash": "3b26623f267d3f58900c74b87ab72e12",
+    "mtime": 1798172544.5094466,
+    "seen": 1798172575.412542,
+    "ast_hash": "de500bee21d0e9896c15034c4e3b4e34",
     "semantic_hash": ""
   },
   "packages/shared/src/amounts.test.ts": {
@@ -2319,6 +2319,12 @@
     "mtime": 1798167806.446166,
     "seen": 1798167869.3962505,
     "ast_hash": "50eaee9bb212e793f64cd3119bfe6fdf",
+    "semantic_hash": ""
+  },
+  "scripts/elyes-ocr/district.mjs": {
+    "mtime": 1798172480.166837,
+    "seen": 1798172575.3882024,
+    "ast_hash": "c8122b07286ab68abe60f982a05c7f3f",
     "semantic_hash": ""
   },
   "package-lock.json": {
