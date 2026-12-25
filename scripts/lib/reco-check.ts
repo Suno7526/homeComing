@@ -64,7 +64,7 @@ export function checkRanked(p: Persona, r: RankedNotice<RecoNotice>): string[] {
     if (/청년/.test(n.title) && !/신혼|고령|일반/.test(n.title) && p.age >= 45) out.push(`청년 공고인데 ${p.age}세에게 "맞음"`);
     if (/고령자/.test(n.title) && !/청년|신혼|일반/.test(n.title) && p.age < 60) out.push(`고령자 공고인데 ${p.age}세에게 "맞음"`);
   }
-  const strong = status === 'eligible' && r.match >= 70;
+  const strong = status === 'eligible' && !r.mismatch && r.match >= 70;
   if (strong) {
     const sido = n.region_sido;
     if (sido && p.profile.preferred_regions.length && !p.profile.preferred_regions.includes(sido)) out.push(`"잘 맞아요"인데 원하는 지역이 아님 (${sido})`);

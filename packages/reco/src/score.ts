@@ -107,5 +107,5 @@ export function scoreNotice(profile: RecoProfile, n: RecoNotice, now: Date, c: C
   if (urg.label) explanations.push(urg.label);
   if (fresh === 1) explanations.push('새 공고');
   const sum = Object.values(parts).reduce((a, b) => a + b, 0);
-  return { score: Math.round(Math.min(100, Math.max(0, sum))), parts, explanations };
+  return { score: Math.round(Math.min(100, Math.max(0, sum))), parts, mismatch: region.fit === 0 || (budget !== null && budget < 1), explanations };
 }

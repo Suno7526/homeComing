@@ -1,8 +1,13 @@
 begin;
-select plan(14);
+select plan(19);
 
 select is(public.past_program('매입임대', null, '26년 4차 청년 매입임대주택'), public.past_program('매입임대', null, '[대전] 청년매입임대 예비입주자'), '제목이 달라도 같은 유형이면 같은 묶음');
 select isnt(public.past_program('매입임대', null, '청년 매입임대주택'), public.past_program('매입임대', null, '기숙사형 청년주택'), '기숙사형은 청년 매입임대와 따로');
+select is(public.past_program(null, '장기전세주택2', '제9차 장기전세주택2(미리내집) 입주자 모집 공고'), '미리내집', '아파트 미리내집');
+select is(public.past_program(null, '미리내집', '2026년 1차 일반주택형 미리내집(신혼신생아매입임대주택Ⅱ)'), '매입임대 신혼Ⅱ', '매입임대 미리내집은 아파트와 따로');
+select is(public.past_program(null, '미리내집', '2026년 일반주택형 미리내집(공공한옥) 잔여세대'), null, '한옥은 비슷한 자료가 없어 묶지 않는다');
+select is((select sum(p.requests)::int from public.past_results p join public.past_rounds r on r.id = p.round_id where r.source = 'sh' and r.round_key in ('288199', '299702-1', '299702-2')), 23549 + 2324 + 1005, 'SH 2025년 세 회차의 신청 수 합계가 발표와 같다');
+select is((select sum(p.supply)::int from public.past_results p join public.past_rounds r on r.id = p.round_id where r.source = 'sh' and r.round_key in ('288199', '299702-1', '299702-2')), 354 + 333 + 74, '모집 수 합계도 같다');
 select ok(has_function_privilege('anon', 'public.notice_past_results(uuid)', 'execute'), '앱이 지난 회차 결과를 읽을 수 있다');
 select ok(not has_function_privilege('anon', 'public.ingest_set_lh_demand(jsonb)', 'execute'), '앱은 결과를 쓸 수 없다');
 select ok(not has_function_privilege('authenticated', 'public.ingest_lh_demand_candidates(integer)', 'execute'), '수집 대상 목록은 서버만');

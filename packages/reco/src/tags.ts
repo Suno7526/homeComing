@@ -27,9 +27,9 @@ export function reasonTags(r: Pick<RankedNotice, 'eligibility' | 'explanations'>
 /** "정말 잘 맞는 공고" 기준 점수: 중립(선호 미입력·값 없음)이 50점쯤이라, 지역·예산 같은 큰 항목이 맞아야 넘는다 */
 export const STRONG_MATCH_SCORE = 70;
 
-/** 자격이 맞아 보이고 선호 점수도 높은 공고. 카드를 강조해 먼저 눌러 보게 한다 */
-export function isStrongMatch(r: Pick<RankedNotice, 'eligibility' | 'match'>): boolean {
-  return r.eligibility.status === 'eligible' && r.match >= STRONG_MATCH_SCORE;
+/** 자격이 맞아 보이고 선호 점수도 높고, 지역·예산이 어긋나지 않는 공고. 카드를 강조해 먼저 눌러 보게 한다 */
+export function isStrongMatch(r: Pick<RankedNotice, 'eligibility' | 'match' | 'mismatch'>): boolean {
+  return r.eligibility.status === 'eligible' && !r.mismatch && r.match >= STRONG_MATCH_SCORE;
 }
 
 const MATCH_REASONS: readonly [RegExp, string][] = [

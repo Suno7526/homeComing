@@ -9,6 +9,9 @@ const ROUNDS = [
   { file: 'sh-jeonse-51', seq: 310364, title: '제51차 장기전세주택', program: '장기전세', date: '2026-09-16', total: [1381, 20748], cols: ['complex', 'area', 'target', 'gs', 'gr', 'rate'], tolerance: 0.06 },
   { file: 'sh-happy-2026-1', seq: 305877, title: '2026년 1차 행복주택', program: '행복주택', date: '2026-06-22', total: [1884, 91772], cols: ['sigungu', 'complex', 'area', 'target', 'ps', 'pr', 'gs', 'gr', 'rate'], tolerance: 0.06 },
   { file: 'sh-youth-2026-1', seq: 307073, title: '2026년 1차 청년 매입임대주택', program: '매입임대 청년', date: '2026-07-15', total: [849, 69565], cols: ['sigungu', 'complex', 'area', 'gs', 'r1', 'r2', 'r3', 'gr', 'rate'], target: '청년', tolerance: 0.51 },
+  { file: 'sh-happy-2025-1', seq: 288199, title: '2025년 1차 행복주택', program: '행복주택', date: '2025-05-13', total: [354, 23549], cols: ['sigungu', 'complex', 'area', 'target', 'ps', 'pr', 'gs', 'gr', 'rate'], tolerance: 0.06 },
+  { file: 'sh-newlywed2-2025-2-1', seq: 299702, key: '299702-1', title: '2025년 제2-1차 미리내집(신혼·신생아 매입임대Ⅱ)', program: '매입임대 신혼Ⅱ', date: '2026-01-26', total: [333, 2324], cols: ['complex', 'gs', 'gr', 'rate'], target: '신혼부부', tolerance: 0.06 },
+  { file: 'sh-newlywed2-2025-2-2', seq: 299702, key: '299702-2', title: '2025년 제2-2차 미리내집(신혼·신생아 매입임대Ⅱ)', program: '매입임대 신혼Ⅱ', date: '2026-01-26', total: [74, 1005], cols: ['sigungu', 'gs', 'gr', 'rate'], target: '신혼부부', tolerance: 0.06 },
 ].filter((r, _, all) => {
   const names = process.argv.slice(2);
   const unknown = names.filter((n) => !all.some((x) => x.file === n));
@@ -40,13 +43,13 @@ for (const r of ROUNDS) {
   out.push(
     `with r as (
   insert into public.past_rounds (source, round_key, title, program, sido, result_date, source_url)
-  values ('sh', ${q(String(r.seq))}, ${q(r.title)}, ${q(r.program)}, '서울특별시', ${q(r.date)}, 'https://www.i-sh.co.kr/main/lay2/program/S1T294C297/www/brd/m_247/view.do?seq=${r.seq}')
+  values ('sh', ${q(r.key ?? String(r.seq))}, ${q(r.title)}, ${q(r.program)}, '서울특별시', ${q(r.date)}, 'https://www.i-sh.co.kr/main/lay2/program/S1T294C297/www/brd/m_247/view.do?seq=${r.seq}')
   on conflict (source, round_key) do nothing
   returning id
 )
 insert into public.past_results (round_id, complex_name, sigungu, area, target, supply, requests, priority_supply, priority_requests${rows[0].length > 8 ? ', rank_requests' : ''})
 select r.id, v.* from r cross join (values
-${rows.map((x, i) => `  (${x.map((v, j) => (i === 0 && v === null ? (j === 1 ? 'null::text' : 'null::integer') : q(v))).join(', ')})`).join(',\n')}
+${rows.map((x, i) => `  (${x.map((v, j) => (i === 0 && v === null ? (j < 2 ? 'null::text' : 'null::integer') : q(v))).join(', ')})`).join(',\n')}
 ) v;`,
   );
 }

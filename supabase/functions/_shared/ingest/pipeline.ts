@@ -256,6 +256,12 @@ export function pickForDetail(items: LhListItem[], detailed: Set<string>, maxNot
   return [...missing, ...open].slice(0, Math.max(0, maxNotices));
 }
 
+/** 목록을 못 읽은 화면이 무엇이었는지(점검·차단·형식 변경) 가릴 단서: 크기와 제목만 */
+export function pageHint(html: string): string {
+  const title = /<title[^>]*>([^<]*)</i.exec(html)?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 40);
+  return `${html.length}자, 제목 ${title || '없음'}`;
+}
+
 export async function runIngest(
   client: ApiClient,
   store: IngestStore,
@@ -527,7 +533,9 @@ export async function runIngest(
           rows = parsed.items;
           last = page >= parsed.totalPages;
         } else {
-          const res = await board.getText(cfg.endpoint, cfg.params(page));
+          let res = await board.getText(cfg.endpoint, cfg.params(page));
+          // 200인데 목록이 빈 화면이 가끔 온다 (인천, 운영 서버에서만) → 첫 쪽만 한 번 더 읽는다
+          if (res.ok && page === 1 && parseLocorpHtml(res.value, id).length === 0) res = await board.getText(cfg.endpoint, cfg.params(page));
           if (!res.ok) {
             fail(res.error);
             failed = true;
@@ -535,7 +543,7 @@ export async function runIngest(
           }
           rows = parseLocorpHtml(res.value, id);
           if (rows.length === 0 && page === 1) {
-            fail({ code: 'parse', source: cfg.endpoint, message: '목록 표를 읽지 못했다 (형식 변경?)' });
+            fail({ code: 'parse', source: cfg.endpoint, message: `목록 표를 읽지 못했다 (${pageHint(res.value)})` });
             failed = true;
             break;
           }
@@ -585,7 +593,7 @@ export async function runIngest(
         }
         const rows = parseGhList(res.value, b);
         if (rows.length === 0 && page === 1) {
-          fail({ code: 'parse', source: `gh_${b}_list`, message: '목록 표를 읽지 못했다 (형식 변경?)' });
+          fail({ code: 'parse', source: `gh_${b}_list`, message: `목록 표를 읽지 못했다 (${pageHint(res.value)})` });
           failed = true;
           break;
         }
@@ -631,7 +639,7 @@ export async function runIngest(
       }
       const parsed = parseShList(res.value);
       if (parsed.items.length === 0 && page === 1) {
-        fail({ code: 'parse', source: 'sh_list', message: '목록 표를 읽지 못했다 (형식 변경?)' });
+        fail({ code: 'parse', source: 'sh_list', message: `목록 표를 읽지 못했다 (${pageHint(res.value)})` });
         failed = true;
         break;
       }

@@ -374,6 +374,34 @@ describe('SH 단계', () => {
     const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, { ...opts, boardClient: board });
     expect(stats.errors.some((e) => e.source === 'sh_list' && e.code === 'parse')).toBe(true);
   });
+
+  it('지방공사 목록이 빈 화면이면 한 번만 다시 읽는다', async () => {
+    const board = fakeClient();
+    const real = board.getText;
+    let calls = 0;
+    board.getText = async (endpoint, params) => {
+      if (endpoint !== 'locorp_incheon_list') return real(endpoint, params);
+      calls += 1;
+      return calls === 1 ? ok('<html></html>') : real(endpoint, params);
+    };
+    const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, { ...opts, boardClient: board });
+    expect(calls).toBe(2);
+    expect(stats.errors.some((e) => e.source === 'locorp_incheon_list')).toBe(false);
+  });
+
+  it('다시 읽어도 비면 무엇이 왔는지 남기고 멈춘다', async () => {
+    const board = fakeClient();
+    const real = board.getText;
+    let calls = 0;
+    board.getText = async (endpoint, params) => {
+      if (endpoint !== 'locorp_incheon_list') return real(endpoint, params);
+      calls += 1;
+      return ok('<html><title>서비스 점검</title></html>');
+    };
+    const { stats } = await runIngest(fakeClient(), fakeStore(), () => {}, { ...opts, boardClient: board });
+    expect(calls).toBe(2);
+    expect(stats.errors.find((e) => e.source === 'locorp_incheon_list')?.message).toContain('제목 서비스 점검');
+  });
 });
 
 describe('자격 조건', () => {

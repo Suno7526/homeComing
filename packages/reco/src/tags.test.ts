@@ -43,8 +43,11 @@ describe('matchReasons', () => {
 
 describe('isStrongMatch', () => {
   it('자격이 맞아 보이고 점수가 기준 이상일 때만', () => {
-    expect(isStrongMatch({ eligibility: el('eligible'), match: STRONG_MATCH_SCORE })).toBe(true);
-    expect(isStrongMatch({ eligibility: el('eligible'), match: STRONG_MATCH_SCORE - 1 })).toBe(false);
-    expect(isStrongMatch({ eligibility: el('maybe'), match: 95 })).toBe(false);
+    expect(isStrongMatch({ eligibility: el('eligible'), match: STRONG_MATCH_SCORE, mismatch: false })).toBe(true);
+    expect(isStrongMatch({ eligibility: el('eligible'), match: STRONG_MATCH_SCORE - 1, mismatch: false })).toBe(false);
+    expect(isStrongMatch({ eligibility: el('maybe'), match: 95, mismatch: false })).toBe(false);
+  });
+  it('점수가 높아도 지역 밖이거나 예산을 넘으면 아니다', () => {
+    expect(isStrongMatch({ eligibility: el('eligible'), match: 95, mismatch: true })).toBe(false);
   });
 });

@@ -26,6 +26,15 @@ describe('scoreNotice', () => {
     expect(scoreNotice(p, n, NOW).score).toBe(100);
   });
 
+  it('가장 싼 방이 예산을 넘거나 희망 지역 밖이면 mismatch, 모르면 아니다', () => {
+    const p = profile({ preferred_regions: ['서울특별시'], budget_deposit_max: 100_000_000 });
+    expect(scoreNotice(p, notice({ price_deposit_min: 116_700_000 }), NOW).mismatch).toBe(true);
+    expect(scoreNotice(p, notice({ price_deposit_min: 100_000_000 }), NOW).mismatch).toBe(false);
+    expect(scoreNotice(p, notice({ price_deposit_min: null }), NOW).mismatch).toBe(false);
+    expect(scoreNotice(p, notice({ region_sido: '부산광역시' }), NOW).mismatch).toBe(true);
+    expect(scoreNotice(profile(), notice(), NOW).mismatch).toBe(false);
+  });
+
   describe('지역', () => {
     const p = profile({ preferred_regions: ['서울특별시 강남구'] });
     it('시군구까지 일치 → 만점', () => expect(scoreNotice(p, notice(), NOW).parts.region).toBe(W.region));

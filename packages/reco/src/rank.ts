@@ -77,7 +77,7 @@ export function rankNotices<N extends RecoNotice>(
     const explanations = [...eligibilityLines(eligibility), ...content.explanations];
     const reason = behaviorReason(prefs, notice, config.behavior);
     if (reason) explanations.push(reason);
-    out.push({ notice, score, match: content.score, eligibility, explanations });
+    out.push({ notice, score, match: content.score, mismatch: content.mismatch, eligibility, explanations });
   }
   const startOf = (r: RankedNotice<N>) => (r.notice.subscription_starts_at ? new Date(r.notice.subscription_starts_at).getTime() : Number.POSITIVE_INFINITY);
   return out.sort(

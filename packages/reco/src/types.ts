@@ -136,6 +136,8 @@ export interface ScoreResult {
   score: number;
   /** 항목별 점수 (가중치를 곱한 값) */
   parts: Record<ScorePart, number>;
+  /** 희망 지역 밖이거나 가장 싼 방도 예산을 넘는다 (값을 모르면 false) */
+  mismatch: boolean;
   explanations: string[];
 }
 
@@ -153,6 +155,8 @@ export interface RankedNotice<N extends RecoNotice = RecoNotice> {
   score: number;
   /** 희망 조건만 본 점수 (행동 보정 없음). "잘 맞아요" 표시가 어느 화면에서나 같게 이것으로 정한다 */
   match: number;
+  /** 희망 지역 밖이거나 예산 초과. 점수가 높아도 "잘 맞아요"라고 하지 않는다 */
+  mismatch: boolean;
   eligibility: EligibilityResult;
   explanations: string[];
 }
