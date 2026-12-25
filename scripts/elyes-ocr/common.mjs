@@ -22,10 +22,10 @@ export async function rpc(name, body) {
 }
 
 /** 줄 단위(psm 6) 글자, 또는 tsv면 흩어진 낱말(psm 11)의 좌표 */
-export function tesseract(png, { tsv = false, psm = '6' } = {}) {
+export function tesseract(png, { tsv = false, psm = '6', lang = 'kor+eng', cwd } = {}) {
   const mode = tsv ? ['--psm', '11', '-c', 'tessedit_create_tsv=1'] : ['--psm', psm];
   return new Promise((resolve, reject) => {
-    const p = spawn(process.env.TESSERACT || 'tesseract', [png, 'stdout', '-l', 'kor+eng', ...mode], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.env.TESSERACT || 'tesseract', [png, 'stdout', '-l', lang, ...mode], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     const out = [];
     let errText = '';
     p.stdout.on('data', (c) => out.push(c));

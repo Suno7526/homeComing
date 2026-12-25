@@ -105,27 +105,45 @@ type Group = NoticeGroup<RoundRow, HouseTypeRow, FileRow> & { unit: UnitRow };
 /** 공고문 PDF 금액표에서 읽은 주택형별 금액. 보증금 비율별 전환 조건은 줄마다 하나 */
 function PdfAmounts({ rows }: { rows: readonly PdfAmountRow[] }) {
   const { c } = useTokens();
+  const [all, setAll] = useState(false);
+  // 단지가 수십 곳인 공고가 있다 (SH 행복주택 69줄). 몇 개만 남기고 접지는 않는다
+  const collapsed = !all && rows.length > AMOUNTS_SHOWN + 2;
+  const list = collapsed ? rows.slice(0, AMOUNTS_SHOWN) : rows;
+  // 단지 이름이 길면 금액과 한 줄에 들어가지 않는다
+  const stacked = rows.some((r) => (r.house_type_name?.length ?? 0) > 14);
   return (
     <View style={styles.pdfRows}>
-      {rows.map((r, i) => {
+      {list.map((r, i) => {
         const type = r.house_type_name && /^\d+$/.test(r.house_type_name) ? `${r.house_type_name}형` : r.house_type_name;
-        const name = [type, r.exclusive_area !== null && `${Math.round(r.exclusive_area * 10) / 10}㎡`].filter(Boolean).join(' · ') || `주택형 ${i + 1}`;
-        const money = [`보증금 ${formatWon(r.deposit)}`, r.monthly_rent !== null && `월 ${formatWon(r.monthly_rent)}`].filter(Boolean).join(' · ');
+        const area = r.exclusive_area !== null && `${Math.round(r.exclusive_area * 10) / 10}㎡`;
+        const name = [type, !stacked && area].filter(Boolean).join(' · ') || `주택형 ${i + 1}`;
+        const money = [stacked && area, `보증금 ${formatWon(r.deposit)}`, r.monthly_rent !== null && `월 ${formatWon(r.monthly_rent)}`].filter(Boolean).join(' · ');
         return (
           <View
             key={`${r.sort_order}-${r.deposit}`}
-            style={[styles.pdfRow, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}
+            style={[styles.pdfRow, stacked && styles.pdfStacked, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}
             accessible
             accessibilityLabel={`${name}, ${money}`}>
             <AppText variant="subhead" tone="textSecondary">
               {name}
             </AppText>
-            <AppText variant="subhead" numeric style={styles.pdfMoney}>
+            <AppText variant="subhead" numeric style={stacked ? undefined : styles.pdfMoney}>
               {money}
             </AppText>
           </View>
         );
       })}
+      {collapsed ? (
+        <PressableScale
+          onPress={() => setAll(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`금액 ${rows.length - AMOUNTS_SHOWN}개 더 보기`}
+          style={[styles.fileRow, styles.more, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator }]}>
+          <AppText variant="subhead" tone="accentText" numeric>
+            {`${rows.length - AMOUNTS_SHOWN}개 더 보기`}
+          </AppText>
+        </PressableScale>
+      ) : null}
       <AppText variant="footnote" tone="textTertiary">
         공고문 PDF에서 읽은 기준 금액이에요. 호실마다 조금 다를 수 있어요
       </AppText>
@@ -571,6 +589,7 @@ function ActionBar({ id, info, startsAt, endsAt, sourceUrl }: { id: string; info
 
 /** 처음에 보여 줄 파일 수. 사진·양식이 많은 공고가 화면을 다 차지하지 않게 */
 const FILES_SHOWN = 3;
+const AMOUNTS_SHOWN = 6;
 
 /** 올라온 공고문이 없을 때: 빈 화면으로 두지 않고 기관 사이트의 본문을 보게 한다 */
 function NoFiles({ files, sourceUrl }: { files: readonly FileRow[]; sourceUrl: string | null }) {
@@ -817,6 +836,7 @@ const styles = StyleSheet.create({
   more: { justifyContent: 'center' },
   pdfRows: { marginTop: spacing.md, gap: spacing.xs },
   pdfRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm },
+  pdfStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xs },
   pdfMoney: { flexShrink: 1, textAlign: 'right' },
   state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: layout.screenPadding },
   center: { textAlign: 'center' },

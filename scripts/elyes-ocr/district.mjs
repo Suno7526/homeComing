@@ -65,6 +65,7 @@ export async function readDistricts(bytes, png) {
   const { data, info } = await sharp(bytes).flatten({ background: '#fff' }).grayscale().raw().toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
   const found = [];
+  const cells = [];
   let complete = true;
   for (const c of firstColumnCells(data, w, h)) {
     const g = glyphs(data, w, c);
@@ -75,11 +76,10 @@ export async function readDistricts(bytes, png) {
     const strip = await sharp({ create: { width: pad * 2 + g.length * width, height: 20 + pad * 2, channels: 3, background: '#fff' } }).composite(parts).png().toBuffer();
     await writeFile(png, await sharp(strip).resize({ width: (pad * 2 + g.length * width) * SCALE, kernel: 'cubic' }).grayscale().png().toBuffer());
     const text = (await tesseract(png, { psm: '7' })).replace(/[^가-힣]/g, '');
-    if (process.env.OCR_DEBUG) console.log(c.top, g.length, text, matchGu(text));
     if (/^자?치구?$/.test(text)) continue;
     const gu = matchGu(text);
-    if (gu) found.push(gu);
+    if (gu) { found.push(gu); cells.push({ top: c.top, bottom: c.bottom, gu }); }
     else complete = false;
   }
-  return { found: [...new Set(found)], complete };
+  return { found: [...new Set(found)], complete, cells };
 }

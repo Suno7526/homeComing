@@ -8,10 +8,12 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { districtsFromPages, isListPage, isLocationPage, pricesInAppendix, shOcrAmounts, shOcrAreas, shOcrIncome } from '../../supabase/functions/_shared/ingest/sh-ocr.ts';
+import { noticeTable, tableAmounts } from '../../supabase/functions/_shared/ingest/sh-table.ts';
 import { GAP_MS, rpc, run, sleep, tesseract, UA } from './common.mjs';
 import { readDistricts } from './district.mjs';
 import { prepareForOcr } from './image.mjs';
 import { readRents } from './rent.mjs';
+import { readTable } from './table.mjs';
 
 const HOST = 'www.i-sh.co.kr';
 const MAX_IMAGE_BYTES = 10_000_000;
@@ -61,6 +63,8 @@ async function ocrNotice(cand, dir) {
   const pages = [];
   const rents = [];
   const districts = [];
+  const tables = [];
+  const rentPages = [];
   let lastRent = 0;
   let located = false;
   for (let n = 1; n <= Math.min(count, MAX_PAGES); n++) {
@@ -80,13 +84,20 @@ async function ocrNotice(cand, dir) {
     const found = await readRents(image, pages.at(-1), png);
     if (found.length > 0) lastRent = n;
     rents.push(...found);
-    if (!cand.region_sigungu) districts.push(await readDistricts(image, png));
+    const gu = await readDistricts(image, png);
+    districts.push(gu);
+    if (found.length > 0) {
+      rentPages.push(n);
+      tables.push({ page: n, rows: await readTable(image, pages.at(-1), gu.cells) });
+    }
     await rm(png, { force: true });
     if (showsArea(pages.at(-1))) located = true;
   }
   const listed = shOcrAreas(pages);
   const areas = listed.length > 0 ? listed : districtsFromPages(districts);
-  return { pages: pages.length, rows: shOcrAmounts(pages, rents), areas: cand.region_sigungu ? [] : areas, income: shOcrIncome(pages) };
+  // 칸별로 읽어 모든 줄이 검산되면 단지별로, 아니면 가장 낮은·높은 조건만
+  const rows = tableAmounts(noticeTable(tables, rentPages)) ?? shOcrAmounts(pages, rents);
+  return { pages: pages.length, rows, areas: cand.region_sigungu ? [] : areas, income: shOcrIncome(pages) };
 }
 
 async function main() {
