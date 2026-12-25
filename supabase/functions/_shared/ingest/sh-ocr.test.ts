@@ -1,4 +1,4 @@
-import { agreedRentRows, isLocationPage, rentRows, shOcrAmounts, shOcrAreas, shOcrIncome } from './sh-ocr.ts';
+import { agreedRentRows, isListPage, isLocationPage, pricesInAppendix, rentRows, shOcrAmounts, shOcrAreas, shOcrIncome } from './sh-ocr.ts';
 
 // OCR이 읽는 꼴을 흉내 낸 글자 (단지 이름은 지어낸 것)
 const TABLE = [
@@ -59,6 +59,59 @@ describe('여러 번 읽은 월세표', () => {
     const right = '202 20,250,000 264,000 33,770,000 439,900';
     expect(agreedRentRows([wrong, right, right]).map((r) => [r.area, r.deposit, r.rent])).toEqual([[42.91, 33_770_000, 439_900], [null, 20_250_000, 264_000]]);
     expect(agreedRentRows([wrong])).toEqual([]);
+  });
+});
+
+describe('보증금은 천 원, 월세는 원인 표', () => {
+  const pairs = (reads: string[]) => agreedRentRows(reads).map((r) => [r.deposit, r.rent, r.area]);
+
+  it('행복주택 별표: 전환 보증금 식이 맞으면 한 번만 읽어도 쓰고, 계 한 칸이 틀려도 살린다', () => {
+    expect(pairs(['가단지 22 청년 80,000 16,000 64.000 300,000 110,000 150,000 40,000 380,000'])).toEqual([[80_000_000, 300_000, null]]);
+    expect(pairs(['가단지 22 청년 89,000 16,000 64,000 300,000 110,000 150,000 40,000 380,000'])).toEqual([[80_000_000, 300_000, null]]);
+  });
+
+  it('위아래 줄이 섞여 식이 안 맞는 월세는 세 번 이상 같고 다른 값이 없을 때만 쓴다', () => {
+    const mixed = '가단지 80,000 16,000 64,000 320,000 105,000 160,000';
+    expect(pairs([mixed, mixed])).toEqual([]);
+    expect(pairs([mixed, mixed, mixed])).toHaveLength(1);
+    expect(pairs([mixed, mixed, mixed, '가단지 80,000 16,000 64,000 300,000'])).toEqual([]);
+  });
+
+  it('공급표: 전용 + 공용 + 기타 = 합계가 맞으면 면적도 읽는다', () => {
+    const line = '나단지 48 신혼부부 6 1 1 4 127,000 25,400 101,600 510,000 48.60 18.80 37,10 10450';
+    expect(pairs([line, line, line])).toEqual([[127_000_000, 510_000, 48.6]]);
+    expect(pairs([line, line, line].map((l) => l.replace('10450', '10950')))).toEqual([[127_000_000, 510_000, null]]);
+  });
+
+  it('소득 구간 두 쌍의 비율이 같으면 쓴다', () => {
+    expect(pairs(['(다로20길 6) 2A 57.51 2 22 90,000 930,000 105,000 1,085,000'])).toEqual([[90_000_000, 930_000, null], [105_000_000, 1_085_000, null]]);
+    expect(pairs(['(다로20길 6) 2A 57.51 2 22 90,000 930,000 105,000 1,035,000'])).toEqual([]);
+  });
+
+  it('이름 없는 줄이 많으면 양 끝만, 면적은 둘 다 알 때만 남긴다', () => {
+    const row = (deposit: number, rent: number, area: number | null) => ({ name: null, area, deposit, rent, households: null });
+    const many = [30, 40, 50, 55, 60, 70].map((n) => row(n * 1_000_000, n * 5_000, null));
+    expect(shOcrAmounts([''], [...many, row(70_000_000, 350_000, 59)])).toEqual([
+      { name: '가장 낮은 조건', area: null, deposit: 30_000_000, rent: 150_000, households: null },
+      { name: '가장 높은 조건', area: null, deposit: 70_000_000, rent: 350_000, households: null },
+    ]);
+    expect(shOcrAmounts([''], [row(30_000_000, 150_000, null), row(30_000_000, 150_000, 29)])).toEqual([row(30_000_000, 150_000, 29)]);
+  });
+
+  it('계약금 20% 표를 전세금으로 읽지 않는다', () => {
+    expect(shOcrAmounts(['전세금 (천원)\n가단지 25 청년 80,000 16,000 64,000 25.00 11.48 5.68 42.16'])).toEqual([]);
+  });
+
+  it('호별 목록: 옆 칸을 잘못 읽으면 뒤 칸과 짝짓지 않고, 자치구는 읽는다', () => {
+    const list = ['1 강서구 라 1A 51.99 3 70,000,000 700,00 170,000 140,000', '2 강서구 라 1A 52.13 3 71,000,000 710,000 171,000 141,000', '3 구로구 마 2A 57.29 2 80,000,000 800,000 180,000 160,000'].join('\n');
+    expect(rentRows(`임대보증금 임대료\n${list}`).map((r) => [r.deposit, r.rent])).toEqual([[71_000_000, 710_000], [80_000_000, 800_000]]);
+    expect(isListPage(list)).toBe(true);
+    expect(shOcrAreas([list])).toEqual(['강서구', '구로구']);
+  });
+
+  it('금액이 뒤쪽 별표에 있는 공고문을 알아본다', () => {
+    expect(pricesInAppendix(['전환 임대금액은 공고문 [별표1)을 통해 확인'])).toBe(true);
+    expect(pricesInAppendix(['임대보증금 안내'])).toBe(false);
   });
 });
 

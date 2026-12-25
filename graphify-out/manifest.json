@@ -354,15 +354,15 @@
     "semantic_hash": ""
   },
   "docs/ingest.md": {
-    "mtime": 1798095585.4028237,
-    "seen": 1798095622.5900743,
-    "ast_hash": "82965cf7c24f8e1e8ada1a4679792976",
+    "mtime": 1798168784.4419298,
+    "seen": 1798168808.6094005,
+    "ast_hash": "3cb0edc6c2b527d8adf94ce90f2927e2",
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1798162658.6890314,
-    "seen": 1798162705.6018524,
-    "ast_hash": "588b24590f0c618a61a9d8d03776f26d",
+    "mtime": 1798168784.4439292,
+    "seen": 1798168808.6094034,
+    "ast_hash": "a8e69293a82bbbd6becbe880bed0dec2",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -1080,9 +1080,9 @@
     "semantic_hash": ""
   },
   "docs/coverage-audit.md": {
-    "mtime": 1798095585.4018204,
-    "seen": 1798095622.5897858,
-    "ast_hash": "4f28c96a4b01d3c16d59631d40879a69",
+    "mtime": 1798167905.3157423,
+    "seen": 1798168808.608793,
+    "ast_hash": "447afcf750fb1b1cb4a483e02d32d99f",
     "semantic_hash": ""
   },
   "fixtures/applyhome-apt-mdl.json": {
@@ -1782,15 +1782,15 @@
     "semantic_hash": ""
   },
   "scripts/elyes-ocr/rent.mjs": {
-    "mtime": 1797922861.2467692,
-    "seen": 1797932445.1558948,
-    "ast_hash": "c78ba491e7ce35b040de69769e6607c1",
+    "mtime": 1798168498.3318076,
+    "seen": 1798168808.5865633,
+    "ast_hash": "6f19fedeae1f805adc160727e29e3f49",
     "semantic_hash": ""
   },
   "scripts/elyes-ocr/run-sh.mjs": {
-    "mtime": 1797922861.2467692,
-    "seen": 1797932445.1558964,
-    "ast_hash": "d1dc1fc908ce9933dba4d842f203c355",
+    "mtime": 1798170016.0461252,
+    "seen": 1798170439.7215025,
+    "ast_hash": "7d9d973d5b1de47516a5aa561144a7b1",
     "semantic_hash": ""
   },
   "scripts/elyes-ocr/run-soco.mjs": {
@@ -1812,15 +1812,15 @@
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/sh-ocr.test.ts": {
-    "mtime": 1797922861.2612746,
-    "seen": 1797932445.1618268,
-    "ast_hash": "fa44f4df0a6a42b08155278b5239ed7e",
+    "mtime": 1798170414.784947,
+    "seen": 1798170439.7421145,
+    "ast_hash": "45c296f262aa7823be7e49ffd334eae1",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/sh-ocr.ts": {
-    "mtime": 1797922861.2622745,
-    "seen": 1797932445.1618285,
-    "ast_hash": "44a566cc672cf805f1128ec5691b1c7c",
+    "mtime": 1798170016.0446186,
+    "seen": 1798170439.7421181,
+    "ast_hash": "3b26623f267d3f58900c74b87ab72e12",
     "semantic_hash": ""
   },
   "packages/shared/src/amounts.test.ts": {

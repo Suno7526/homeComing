@@ -7,7 +7,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isLocationPage, shOcrAmounts, shOcrAreas, shOcrIncome } from '../../supabase/functions/_shared/ingest/sh-ocr.ts';
+import { isListPage, isLocationPage, pricesInAppendix, shOcrAmounts, shOcrAreas, shOcrIncome } from '../../supabase/functions/_shared/ingest/sh-ocr.ts';
 import { GAP_MS, rpc, run, sleep, tesseract, UA } from './common.mjs';
 import { prepareForOcr } from './image.mjs';
 import { readRents } from './rent.mjs';
@@ -53,21 +53,32 @@ async function pageImage(base, n) {
   return buf;
 }
 
+const showsArea = (page) => isLocationPage(page) || isListPage(page);
+
 async function ocrNotice(cand, dir) {
   const { base, count } = await openPreview(cand.file_url);
   const pages = [];
   const rents = [];
+  let lastRent = 0;
   let located = false;
   for (let n = 1; n <= Math.min(count, MAX_PAGES); n++) {
-    // 자치구를 이미 알거나 단지 위치 표가 끝났으면 뒤쪽은 받지 않는다
-    if (n > FRONT_PAGES && (cand.region_sigungu || shOcrAmounts(pages).length === 0 || (located && !isLocationPage(pages.at(-1))))) break;
+    if (n > FRONT_PAGES) {
+      const priced = shOcrAmounts(pages, rents).length > 0;
+      // 금액표가 이어지는 중이거나, 금액이 뒤쪽 별표에 있다고 하면 더 읽는다
+      const wantPrice = priced ? lastRent === n - 1 : pricesInAppendix(pages);
+      // 자치구를 이미 알거나 단지 위치 표가 끝났으면 뒤쪽은 받지 않는다
+      const wantArea = priced && !cand.region_sigungu && !(located && !showsArea(pages.at(-1)));
+      if (!wantPrice && !wantArea) break;
+    }
     const png = join(dir, 'page.png');
     const image = await pageImage(base, n);
     await writeFile(png, await prepareForOcr(image, { scale: 4 }));
     pages.push(await tesseract(png));
-    rents.push(...(await readRents(image, pages.at(-1), png)));
+    const found = await readRents(image, pages.at(-1), png);
+    if (found.length > 0) lastRent = n;
+    rents.push(...found);
     await rm(png, { force: true });
-    if (isLocationPage(pages.at(-1))) located = true;
+    if (showsArea(pages.at(-1))) located = true;
   }
   return { pages: pages.length, rows: shOcrAmounts(pages, rents), areas: cand.region_sigungu ? [] : shOcrAreas(pages), income: shOcrIncome(pages) };
 }
