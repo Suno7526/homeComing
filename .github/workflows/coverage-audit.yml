@@ -69,3 +69,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: node --import ./scripts/lib/ts-resolve.mjs scripts/reco-audit.ts --fail-on-problem
+      - name: 빈 값 점검
+        if: steps.cfg.outputs.ready == 'true' && !cancelled()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: node scripts/fill-audit.ts --fail-on-problem

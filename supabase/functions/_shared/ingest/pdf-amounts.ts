@@ -83,8 +83,11 @@ const PURE_HEADER = /^(\(?보증금\)?\s*\(?월?\s*임대료\)?\s*)+$/;
 
 const AREA = /(\d+(?:\.\d+)?)\s*(?:㎡|m2|m²)/i;
 
-/** 뒤쪽 금액표 한 줄의 숫자. 월세는 "39.9"(만 원)처럼 소수일 수 있어 소수도 센다. 면적·호실·타입·날짜는 지운다 */
-function tailNumbers(line: string): number[] {
+/**
+ * 뒤쪽 금액표 한 줄의 숫자. 월세는 "39.9"(만 원)처럼 소수일 수 있어 소수도 센다. 면적·호실·타입·날짜는 지운다.
+ * 소수 둘째 자리("79.95")는 ㎡ 없는 면적일 수도 있어, 월세 칸이 있고 바로 앞이 보증금만 한 정수일 때만 센다.
+ */
+function tailNumbers(line: string, hasRent: boolean): number[] {
   const s = line
     .replace(new RegExp(AREA.source, 'gi'), ' ')
     .replace(DATE, ' ')
@@ -93,7 +96,12 @@ function tailNumbers(line: string): number[] {
     .replace(/[\\₩~]/g, ' ')
     .replace(/(\d)원/g, '$1');
   const out: number[] = [];
-  for (const w of s.split(/\s+/)) if (/^(\d{1,3}(,\d{3})+|\d+)(\.\d)?$/.test(w)) out.push(Number(w.replace(/,/g, '')));
+  let prev = '';
+  for (const w of s.split(/\s+/)) {
+    const cents = hasRent && /^\d{1,3}\.\d{2}$/.test(w) && /^(\d{1,3}(,\d{3})+|\d{3,})$/.test(prev);
+    if (cents || /^(\d{1,3}(,\d{3})+|\d+)(\.\d)?$/.test(w)) out.push(Number(w.replace(/,/g, '')));
+    prev = w;
+  }
   return out;
 }
 
@@ -117,7 +125,7 @@ function readTail(lines: string[], h: number, mult: number | null, head: { pairs
     const a = AREA.exec(line);
     if (a) area = Number(a[1]);
     name = nameOf(line) ?? name;
-    const nums = tailNumbers(line);
+    const nums = tailNumbers(line, head.rent);
     if (nums.length < width) continue;
     const pairs = Math.min(head.pairs, Math.floor(nums.length / width));
     const start = nums.length - pairs * width;

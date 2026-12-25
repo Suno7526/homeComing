@@ -141,6 +141,15 @@ describe('parsePdfAmounts', () => {
     expect(parseListAmounts([['연번', '주소']])).toEqual([]);
   });
 
+  it('월세를 소수 둘째 자리까지 적은 표, ㎡ 없는 면적은 월세로 세지 않는다', () => {
+    const table = (...rows: string[]) => ['(단위 : 만 원)', '공급유형 주거전용(타입) 금번 공급 호수 금 액', '보증금 임대료', ...rows, '합계 2'].join('\n');
+    expect(parsePdfAmounts(table('801호(30㎡형) 1 9,000 79.95', '905호(30㎡형) 1 15,450 54.67'))).toEqual([
+      { name: null, area: 30, deposit: 90_000_000, rent: 799_500, households: 1 },
+      { name: null, area: 30, deposit: 154_500_000, rent: 546_700, households: 1 },
+    ]);
+    expect(parsePdfAmounts(table('일반 29.95 1 9,000 55'))).toEqual([{ name: null, area: null, deposit: 90_000_000, rent: 550_000, households: 1 }]);
+  });
+
   it('단위 표시가 없거나 상식 밖 숫자면 아무것도 없다', () => {
     expect(parsePdfAmounts('타입 보증금 임대료\n23A 8,900 40')).toEqual([]);
     expect(parsePdfAmounts('(단위 : 원)\n타입 보증금 임대료\n23A 8,900 40')).toEqual([]);

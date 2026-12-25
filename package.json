@@ -14,6 +14,7 @@
     "audit:coverage": "node --no-warnings --env-file=.env scripts/coverage-audit.ts",
     "audit:data": "node --no-warnings --env-file=.env scripts/data-audit.ts",
     "audit:reco": "node --no-warnings --import ./scripts/lib/ts-resolve.mjs scripts/reco-audit.ts",
+    "audit:fill": "node --no-warnings scripts/fill-audit.ts",
     "audit:daily": "node --no-warnings --env-file=.env scripts/daily-audit.mjs"
   },
   "devDependencies": {

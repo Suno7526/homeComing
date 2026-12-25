@@ -39,6 +39,8 @@ export function tesseract(png, { tsv = false, psm = '6' } = {}) {
 export function run(name, main) {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     console.log(JSON.stringify({ event: `${name}_skipped`, reason: 'SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 없음' }));
+    // 건너뛴 것이 성공으로만 보이지 않게 Actions 화면에 경고를 남긴다
+    if (process.env.GITHUB_ACTIONS) console.log(`::warning title=${name}::저장소 Secrets가 없어 건너뛰었습니다. 금액이 비어 있게 됩니다.`);
     return;
   }
   main().then(
