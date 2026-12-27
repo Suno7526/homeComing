@@ -18,6 +18,13 @@ describe('추천 결과 검사', () => {
   it('맞는 계층이 있는데 숨기면 잡는다', () => {
     expect(checkRanked(single, ranked({ eligibility: [eligibility({ target_group: 'youth', age_min: 19, age_max: 39 })] }, 'ineligible'))).toHaveLength(1);
   });
+  it('6세 이하 자녀가 있으면 혼인 7년이 넘어도 신혼 계층이다. 근거를 모르는 유형은 그대로 잡는다', () => {
+    const family = PERSONAS.find((p) => p.name === '경기 36세 기혼 9년 어린 자녀')!;
+    const rule = eligibility({ target_group: 'newlywed', marriage_years_max: 7, income_dual_plus: 20 });
+    expect(violations(family, rule)).toEqual([]);
+    expect(violations({ ...family, profile: { ...family.profile, recent_births: 0 } }, rule)).toContain('혼인 기간 초과');
+    for (const plus of [null, undefined]) expect(violations(family, { ...rule, income_dual_plus: plus as null })).toContain('혼인 기간 초과');
+  });
   it('제목과 조건의 대상이 다르면 잡는다', () => {
     expect(titleConflicts({ title: '청년 매입임대', eligibility: [eligibility({ target_group: 'elderly', age_min: 65 })] })).toHaveLength(1);
     expect(titleConflicts({ title: '청년 매입임대', eligibility: [eligibility({ target_group: 'youth' })] })).toEqual([]);

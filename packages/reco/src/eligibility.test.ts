@@ -351,4 +351,10 @@ describe('맞벌이·출생 자녀 가산', () => {
     expect(at({ marriage_years: 8, children_count: 1, recent_births: 0 }, 'marriage')).toBe('check');
     expect(at({ marriage_years: 8 }, 'marriage')).toBe('fail');
   });
+  it('가산 열이 아직 없는 서버(값이 undefined)는 모르는 것으로 본다. 청년안심주택을 맞다고 하지 않는다', () => {
+    const old = { ...happy, income_dual_plus: undefined, income_birth_plus: undefined } as unknown as typeof happy;
+    const family = { ...couple, marriage_years: 9, children_count: 1, recent_births: 1 };
+    expect(evaluateEligibility(family, { ...old, income_limit_pct: null }, NOW).status).toBe('maybe');
+    expect(income({ dual_income: true }, old).level).toBe('check');
+  });
 });

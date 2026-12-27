@@ -113,6 +113,14 @@ describe('extractEligibility', () => {
     expect(plus('장기전세주택 입주자 모집')).toEqual([['general', null, null]]);
   });
 
+  it('신혼 매입임대 Ⅰ·Ⅱ: 숫자가 "매입임대" 앞에 와도 구분한다 (LH 부산 제목)', () => {
+    const one = (title: string) => extractEligibility({ title, houseType: null, supplyType: '매입임대' }).map((r) => [r.target_group, r.income_limit_pct, r.income_dual_plus, /제(11|12|3)조/.exec(r.source_ref ?? '')?.[1]]);
+    expect(one('[부산]신혼부부Ⅰ 매입임대주택 예비입주자 모집 공고')).toEqual([['newlywed', 70, 20, '11']]);
+    expect(one('[부산]신혼부부Ⅱ(전세형) 매입임대주택 예비입주자 모집공고')).toEqual([['newlywed', 130, 70, '12']]);
+    expect(one('[충북지역본부]신혼·신생아 매입임대주택Ⅰ 예비입주자 모집공고')).toEqual([['newlywed', 70, 20, '11']]);
+    expect(one('신혼부부 매입임대주택 예비입주자 모집공고')).toEqual([['newlywed', 130, 70, '3']]);
+  });
+
   it('1·2인 가산: 법에 없는 유형은 공고문에 적혀 있을 때만', () => {
     const pdf = (text: string) => extractEligibility({ title: '장기전세주택 입주자 모집', houseType: null, text, source: 'pdf' })[0];
     expect(pdf('도시근로자 월평균 가구소득 100% 이하[1인(120%) 4,576,036원 이하]')).toMatchObject({ income_limit_pct: 100, income_small_plus: true });

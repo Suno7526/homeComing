@@ -150,7 +150,7 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
     const family = [dual > 0 && '맞벌이', births > 0 && '출산'].filter(Boolean).join('·');
     const limitLabel = `${[plus > 0 && `${size}인 가구`, family].filter(Boolean).join(' ')} ${limit}%`.trim();
     // 답하지 않았거나 공고문에만 있는 가산. 이만큼 더하면 맞을 수 있는 소득은 "안 맞음" 대신 확인 필요로 둔다
-    const dualMaybe = !couple || profile.dual_income === false ? 0 : profile.dual_income === null ? (rule.income_dual_plus ?? 0) : rule.income_dual_plus === null && rule.target_group === 'newlywed' ? 100 : 0;
+    const dualMaybe = !couple || profile.dual_income === false ? 0 : profile.dual_income === null ? (rule.income_dual_plus ?? 0) : (rule.income_dual_plus ?? null) === null && rule.target_group === 'newlywed' ? 100 : 0;
     const birthMaybe = rule.income_birth_plus && profile.recent_births === null && (profile.children_count ?? 0) > 0 ? 20 : 0;
     const sizeMaybe = rule.income_small_plus && size === null ? smallHouseholdPlus(1) : 0;
     const soften = (levelAt: (pct: number) => ReasonLevel): { level: ReasonLevel; note: string } => {
@@ -261,7 +261,8 @@ function evaluateRule(profile: RecoProfile, rule: NoticeEligibility, now: Date, 
     // 신혼 계층에는 한부모와 어린 자녀가 있는 가구도 들어간다. 자녀 나이를 묻지 않으므로 확인 필요로 둔다
     const withChild = rule.target_group === 'newlywed' && (profile.children_count ?? 0) > 0;
     // 6세 이하 자녀가 있으면 혼인 기간과 관계없이 신혼 계층이다. 맞벌이 가산이 있는 유형(행복주택·통합공공·매입·전세)의 근거 조항에 모두 있다
-    const youngChild = withChild && (profile.recent_births ?? 0) > 0 && rule.income_dual_plus !== null;
+    // 가산 열이 없는 서버에서는 값이 undefined로 온다. 모르는 것(null)과 똑같이 본다
+    const youngChild = withChild && (profile.recent_births ?? 0) > 0 && (rule.income_dual_plus ?? null) !== null;
     if (s === 'engaged') add('marriage', 'ok', '예비신혼부부');
     else if (youngChild && !(s === 'married' && profile.marriage_years !== null && profile.marriage_years <= max)) add('marriage', 'ok', '6세 이하 자녀가 있는 가구');
     else if (s === 'married' && profile.marriage_years !== null) {

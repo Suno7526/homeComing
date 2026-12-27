@@ -45,7 +45,9 @@ export function violations(p: Persona, r: NoticeEligibility): string[] {
   if (r.homeless_required && a.is_homeless === false) out.push('무주택이 아님');
   if (r.unmarried_required && a.marital_status === 'married') out.push('기혼');
   if (r.marriage_years_max !== null && a.marital_status === 'single') out.push('신혼부부가 아님');
-  if (r.marriage_years_max !== null && a.marriage_years !== null && a.marriage_years > r.marriage_years_max) out.push('혼인 기간 초과');
+  // 6세 이하 자녀가 있으면 혼인 기간을 보지 않는다. 맞벌이 가산을 아는 유형의 근거 조항에만 있다 (docs/eligibility.md)
+  const youngChild = r.target_group === 'newlywed' && (a.recent_births ?? 0) > 0 && typeof r.income_dual_plus === 'number';
+  if (!youngChild && r.marriage_years_max !== null && a.marriage_years !== null && a.marriage_years > r.marriage_years_max) out.push('혼인 기간 초과');
   if (r.target_group === 'newlywed' && a.marital_status === 'single' && !a.children_count) out.push('신혼 계층이 아님');
   if (r.target_group === 'student' && p.age > 40) out.push('대학생 계층이 아님');
   if (r.children_min !== null && (a.children_count ?? 0) < r.children_min) out.push('자녀 수 부족');

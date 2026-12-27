@@ -139,7 +139,8 @@ export const LAW: readonly LawEntry[] = [
   },
   {
     // 신혼·신생아 Ⅱ(제12조): 130%(맞벌이 200%). Ⅰ보다 먼저 맞춘다
-    match: /매입\s*임대\s*(?:주택)?\s*(Ⅱ|II)/,
+    // 숫자가 앞에 오는 제목도 있다: "신혼부부Ⅱ(전세형) 매입임대주택" (LH 부산)
+    match: /매입\s*임대\s*(?:주택)?\s*(Ⅱ|II)|신혼[^가-힣]{0,3}(?:부부|신생아)?\s*(Ⅱ|II)\s*(?:\([^)]*\))?\s*매입\s*임대/,
     ref: '기존주택등 매입임대주택 업무처리지침 제12조',
     assets: { newlywed: 'national' },
     smallPlus: ['newlywed'],
@@ -148,7 +149,7 @@ export const LAW: readonly LawEntry[] = [
   },
   {
     // 신혼·신생아 Ⅰ(제11조): 70%(맞벌이 90%)
-    match: /매입\s*임대\s*(?:주택)?\s*(Ⅰ|I(?!I))/,
+    match: /매입\s*임대\s*(?:주택)?\s*(Ⅰ|I(?!I))|신혼[^가-힣]{0,3}(?:부부|신생아)?\s*(Ⅰ|I(?!I))\s*(?:\([^)]*\))?\s*매입\s*임대/,
     ref: '기존주택등 매입임대주택 업무처리지침 제11조',
     assets: { newlywed: 'national' },
     smallPlus: ['newlywed'],
