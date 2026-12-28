@@ -23,6 +23,16 @@ export interface ElyesOcrResult {
   winnerAt: string | null;
 }
 
+/**
+ * 상세 HTML의 본문 이미지 경로(/getFile/…). 하나도 없으면 오류를 낸다.
+ * 사이트 점검 안내 화면도 200으로 와서, 빈 목록을 "읽었음"으로 적으면 그 공고를 다시 읽지 않는다 (2026-12-24~28 점검 때 15건).
+ */
+export function elyesImagePaths(html: string): string[] {
+  const paths = [...html.matchAll(/<img[^>]*src="(\/getFile\/[^"]+)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'));
+  if (paths.length === 0) throw new Error('본문 이미지가 없다');
+  return paths;
+}
+
 /** 금액: "36,500,000", "1,000만", OCR이 쉼표를 점으로 읽은 "1.500만" */
 const MONEY = /(\d{1,3}(?:[,.]\d{3})+|\d{1,4})(\s*만)?/g;
 const toNum = (s: string) => Number(s.replace(/[,.]/g, ''));

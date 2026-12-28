@@ -1,4 +1,15 @@
-import { elyesScheduleCells, parseElyesOcr, parseElyesPeriod, parseElyesUnits, parseElyesWinner, parseOcrTsv, type OcrWord } from './elyes-ocr.ts';
+import { elyesImagePaths, elyesScheduleCells, parseElyesOcr, parseElyesPeriod, parseElyesUnits, parseElyesWinner, parseOcrTsv, type OcrWord } from './elyes-ocr.ts';
+
+describe('elyesImagePaths', () => {
+  it('본문 이미지 경로를 차례로 뽑고 &amp;를 푼다', () => {
+    const html = '<img src="/images/logo.png"><img alt="" src="/getFile/a?x=1&amp;y=2"><img src="/getFile/b">';
+    expect(elyesImagePaths(html)).toEqual(['/getFile/a?x=1&y=2', '/getFile/b']);
+  });
+
+  it('본문 이미지가 없으면 오류 (사이트 점검 안내 화면을 "읽었음"으로 적지 않게)', () => {
+    expect(() => elyesImagePaths('<html><body>시스템 점검 중입니다</body></html>')).toThrow('본문 이미지가 없다');
+  });
+});
 
 // OCR 결과를 본뜬 짧은 합성 글자 (실제 OCR 글자는 저장하지 않는다)
 const one = [

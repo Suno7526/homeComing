@@ -7,7 +7,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseElyesOcr, parseOcrTsv } from '../../supabase/functions/_shared/ingest/elyes-ocr.ts';
+import { elyesImagePaths, parseElyesOcr, parseOcrTsv } from '../../supabase/functions/_shared/ingest/elyes-ocr.ts';
 import { GAP_MS, rpc, run, sleep, tesseract, UA } from './common.mjs';
 import { prepareForOcr } from './image.mjs';
 
@@ -37,9 +37,9 @@ async function getImage(url) {
   return buf;
 }
 
-/** 상세 HTML의 본문 이미지 (/getFile/ 서명 주소, 곧 만료되므로 바로 받는다) */
+/** 상세 HTML의 본문 이미지 (/getFile/ 서명 주소, 곧 만료되므로 바로 받는다). 없으면 오류 → 실패로 적고 3일 뒤 다시 읽는다 */
 function imageUrls(html) {
-  return [...html.matchAll(/<img[^>]*src="(\/getFile\/[^"]+)"/g)].map((m) => `https://${HOST}${m[1].replace(/&amp;/g, '&')}`).slice(0, MAX_IMAGES);
+  return elyesImagePaths(html).slice(0, MAX_IMAGES).map((path) => `https://${HOST}${path}`);
 }
 
 /** 이미지를 차례로 읽어 주택형 표·신청기간·발표를 모두 얻으면 멈춘다 (보통 첫 장) */

@@ -1,14 +1,19 @@
 # Graph Report - homeComing  (2026-12-28)
 
 ## Corpus Check
-- 373 files · ~415,388 words
+- 374 files · ~415,056 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 20 file(s) not represented in the graph (top: .tsv 8, .otf 5, (none) 4)
 
 ## Summary
-- 2432 nodes · 6373 edges · 125 communities (103 shown, 22 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 132 edges (avg confidence: 0.89)
+- 2432 nodes · 6378 edges · 127 communities (105 shown, 22 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 134 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `c3c49014`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - collections.ts
@@ -41,14 +46,14 @@
 - steps
 - data/push.ts
 - pipeline.ts
-- notice.test.ts
+- lh.ts
 - 개인정보 처리방침
 - mobile/package.json
 - lh-demand.ts
 - score.ts
 - 스토어 등록 정보 초안 (M10)
 - make-icons.mjs
-- applyhome-sale.test.ts
+- loadFixture
 - data/eligibility.ts
 - data/behavior.ts
 - .claude/CLAUDE.md
@@ -94,11 +99,11 @@
 - expo-device
 - groups.ts
 - expo-linking@~58.0.17
-- ingest/types.ts
+- soco.ts
 - pdf-amounts.ts
 - client.ts
 - labels.ts
-- myhome-web.test.ts
+- data/behavior.ts
 - cluster.ts
 - compare.ts
 - expo-build-properties@~58.0.12
@@ -111,8 +116,8 @@
 - expo-notifications
 - table.mjs
 - run-sh.mjs
-- pdf-schedule.ts
-- district.mjs
+- files.ts
+- 7. 실측 결과 (2026-12-19, `scripts/probe-apis.mjs`, 샘플은 `fixtures/`)
 - elyes-ocr/package.json
 - .maestro/README.md
 - 데이터 소스 명세
@@ -130,9 +135,11 @@
 - @homecoming/reco@*
 - @supabase/supabase-js
 - react-native-gesture-handler@~3.3.0
+- 추천 패키지 (M4)
 - probe-apis.mjs
 - react-native-screens@~4.31.0
 - react-native-worklets@0.13.3
+- 롯데 엘리스 (2026-12-20)
 
 ## God Nodes (most connected - your core abstractions)
 1. `useTokens()` - 104 edges
@@ -155,21 +162,21 @@
   docs/reco.md → packages/reco/src/types.ts
 - `색 (라이트 / 다크)` --references--> `text()`  [INFERRED]
   DESIGN.md → packages/shared/src/card.ts
-- `세 겹으로 채운다` --references--> `text()`  [INFERRED]
-  docs/eligibility.md → packages/shared/src/card.ts
+- `무엇을 대조하나` --references--> `applyhome()`  [INFERRED]
+  docs/coverage-audit.md → scripts/coverage-audit.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (125 total, 22 thin omitted)
+## Communities (127 total, 22 thin omitted)
 
 ### Community 0 - "collections.ts"
-Cohesion: 0.17
-Nodes (12): clearRecent(), Collections, fetchCards(), listeners, load(), readList(), state, useCards() (+4 more)
+Cohesion: 0.14
+Nodes (15): clearCompare(), clearDismissed(), clearRecent(), Collections, deleteDismissEvents(), fetchCards(), listeners, load() (+7 more)
 
 ### Community 1 - "useTokens"
-Cohesion: 0.08
-Nodes (71): CalendarScreen(), styles, TONES, WEEK, easeOut, MapScreen(), styles, Summary() (+63 more)
+Cohesion: 0.11
+Nodes (39): CalendarScreen(), styles, TONES, WEEK, easeOut, MapScreen(), styles, Summary() (+31 more)
 
 ### Community 2 - "Claude Code 입력용 프롬프트 — 공공주택 공고 추천·알림 앱"
 Cohesion: 0.14
@@ -177,23 +184,23 @@ Nodes (13): Claude Code 입력용 프롬프트 — 공공주택 공고 추천·�
 
 ### Community 3 - "수집 누락 점검 — 최근 14일 (2026-12-13 ~ 2026-12-28)"
 Cohesion: 0.06
-Nodes (31): GH 매입임대 (sr7155): 원본 1건 / DB 1건 (100%), GH 임대주택 (sr7150): 원본 0건 / DB 0건 (100%), LH 청약플러스 (공식 API): 원본 47건 / DB 47건 (100%), SH 모집공고 (m_247): 원본 5건 / DB 5건 (100%), 경남개발공사: 원본 0건 / DB 0건 (100%), 경상북도개발공사: 원본 0건 / DB 0건 (100%), 대구도시개발공사: 원본 1건 / DB 1건 (100%), 대전도시공사: 원본 2건 / DB 2건 (100%) (+23 more)
+Nodes (30): GH 매입임대 (sr7155): 원본 1건 / DB 1건 (100%), GH 임대주택 (sr7150): 원본 0건 / DB 0건 (100%), LH 청약플러스 (공식 API): 원본 47건 / DB 47건 (100%), SH 모집공고 (m_247): 원본 5건 / DB 5건 (100%), 경남개발공사: 원본 0건 / DB 0건 (100%), 경상북도개발공사: 원본 0건 / DB 0건 (100%), 대구도시개발공사: 원본 1건 / DB 1건 (100%), 대전도시공사: 원본 2건 / DB 2건 (100%) (+22 more)
 
 ### Community 4 - "extract.ts"
 Cohesion: 0.07
-Nodes (50): 남은 일, 세 겹으로 채운다, 유형 기준 (법령 근거), 자격 조건 추출 (M3), 저장 (migration `…000800_eligibility_groups.sql`), 정확도 (2026-12-19), 추출 규칙 (`eligibility/extract.ts`), holdout (+42 more)
+Nodes (50): 남은 일, 유형 기준 (법령 근거), 자격 조건 추출 (M3), 저장 (migration `…000800_eligibility_groups.sql`), 정확도 (2026-12-19), 추출 규칙 (`eligibility/extract.ts`), holdout, holdoutResults (+42 more)
 
 ### Community 5 - "elyes.ts"
-Cohesion: 0.14
-Nodes (24): COMPLEX_REGION, DATE, dayBefore(), ELYES_VIEW_URL, ElyesItem, elyesRegion(), ElyesTitle, ENTITIES (+16 more)
+Cohesion: 0.15
+Nodes (23): COMPLEX_REGION, DATE, dayBefore(), ELYES_VIEW_URL, ElyesItem, elyesRegion(), ElyesTitle, ENTITIES (+15 more)
 
 ### Community 6 - "expo"
 Cohesion: 0.06
 Nodes (34): backgroundColor, backgroundImage, foregroundImage, monochromeImage, adaptiveIcon, package, predictiveBackGestureEnabled, usesNonExemptEncryption (+26 more)
 
 ### Community 7 - "coverage-audit.ts"
-Cohesion: 0.12
-Nodes (33): api(), applyhome(), args, auditApplyhome(), auditElyes(), auditGh(), auditLh(), auditMyhome() (+25 more)
+Cohesion: 0.09
+Nodes (36): api(), applyhome(), args, auditApplyhome(), auditElyes(), auditLh(), auditMyhome(), auditSh() (+28 more)
 
 ### Community 8 - "package.json"
 Cohesion: 0.09
@@ -213,7 +220,7 @@ Nodes (17): dependencies, expo@~58.1.4, expo-haptics@~58.0.8, expo-router@~58.1.
 
 ### Community 12 - "sh-table.ts"
 Cohesion: 0.14
-Nodes (28): row(), areaOf(), between(), CellReads, checkedRent(), complexName(), FIXES, flat() (+20 more)
+Nodes (29): row(), areaOf(), between(), CellReads, checkedRent(), complexName(), FIXES, flat() (+21 more)
 
 ### Community 13 - "odds-section.tsx"
 Cohesion: 0.30
@@ -237,7 +244,7 @@ Nodes (8): compilerOptions, allowImportingTsExtensions, lib, noEmit, types, exte
 
 ### Community 18 - "(me)/index.tsx"
 Cohesion: 0.07
-Nodes (59): answered(), BirthStep(), ChipGrid(), Choices(), easeOut, StepBody(), styles, toggle() (+51 more)
+Nodes (61): answered(), BirthStep(), ChipGrid(), Choices(), easeOut, Questions(), StepBody(), styles (+53 more)
 
 ### Community 19 - "mobile/tsconfig.json"
 Cohesion: 0.25
@@ -269,7 +276,7 @@ Nodes (3): extends, include, ../../tsconfig.base.json
 
 ### Community 27 - "shared/src/index.ts"
 Cohesion: 0.06
-Nodes (69): styles, AlertCardProps, styles, ButtonProps, look, styles, ChipProps, styles (+61 more)
+Nodes (72): styles, AlertCardProps, styles, ButtonProps, look, styles, ChipProps, styles (+64 more)
 
 ### Community 28 - "steps"
 Cohesion: 0.06
@@ -277,15 +284,15 @@ Nodes (32): concurrency, cancel-in-progress, group, NODE_NO_WARNINGS, OCR_LIMIT,
 
 ### Community 29 - "data/push.ts"
 Cohesion: 0.10
-Nodes (35): AlertsSheet(), close(), styles, Alerts(), useAlerts(), close(), POINTS, PushPrimer() (+27 more)
+Nodes (36): AlertsSheet(), close(), styles, Alerts(), useAlerts(), close(), POINTS, PushPrimer() (+28 more)
 
 ### Community 30 - "pipeline.ts"
-Cohesion: 0.07
-Nodes (47): 규칙, EligibilityPayload, contentHash(), stableStringify(), isRecord(), lhCategory(), lhCorrections(), lhDetailParams() (+39 more)
+Cohesion: 0.10
+Nodes (33): EligibilityPayload, contentHash(), stableStringify(), lhRankText(), parseMyhomeAmounts(), positive(), WebAmountRow, PdfAmountRow (+25 more)
 
-### Community 31 - "notice.test.ts"
-Cohesion: 0.39
-Nodes (6): when(), formatKstDateTime(), formatWon(), splitWon(), splitWonRange(), NOW
+### Community 31 - "lh.ts"
+Cohesion: 0.09
+Nodes (44): 규칙, areaSigungu(), byLabel(), common(), DatedRound, fileKind(), isRecord(), LhBlocks (+36 more)
 
 ### Community 32 - "개인정보 처리방침"
 Cohesion: 0.15
@@ -296,8 +303,8 @@ Cohesion: 0.15
 Nodes (12): expo-system-ui@~58.0.7, @expo/ui@~58.2.0, react-dom@19.3.0, react-native-maps@1.29.11, main, name, private, version (+4 more)
 
 ### Community 34 - "lh-demand.ts"
-Cohesion: 0.17
-Nodes (14): cells(), complexName(), demandSigungu(), HEAD, LhDemandCandidate, LhDemandRow, LhDemandStore, lhPageParams() (+6 more)
+Cohesion: 0.16
+Nodes (15): LH·SH 접수 결과 → 지난 회차 경쟁률 (2026-12-24), cells(), complexName(), demandSigungu(), HEAD, LhDemandCandidate, LhDemandRow, LhDemandStore (+7 more)
 
 ### Community 35 - "score.ts"
 Cohesion: 0.17
@@ -311,17 +318,17 @@ Nodes (9): Google Play 데이터 보안, 공통, 설명, 스크린샷 (6.9형 iP
 Cohesion: 0.14
 Nodes (16): ACCENT, cover(), DOT, glyph(), here, HOUSE, lightBlock, mix() (+8 more)
 
-### Community 38 - "applyhome-sale.test.ts"
-Cohesion: 0.09
-Nodes (33): ApplyhomeItem, isRecord(), parseApplyhomeResponse(), ApplyhomeModel, ApplyhomeSaleOp, category(), dropCoveredByLh(), isLhOnly() (+25 more)
+### Community 38 - "loadFixture"
+Cohesion: 0.17
+Nodes (13): isRecord(), parseApplyhomeResponse(), items(), ps, urbty, rentItems, isRecord(), MyhomeItem (+5 more)
 
 ### Community 39 - "data/eligibility.ts"
-Cohesion: 0.13
-Nodes (17): fetchEligibility(), Fit, NONE, num(), toFit(), useFits(), toRecoProfile(), useRecommendations() (+9 more)
+Cohesion: 0.16
+Nodes (15): toFit(), 마일스톤마다 거치는 게이트, 마일스톤별 완료 기준 (요약), 체크리스트, BEHAVIOR_REASONS, FeatureSource, GROUP_LABEL, activityTags() (+7 more)
 
 ### Community 40 - "data/behavior.ts"
-Cohesion: 0.08
-Nodes (42): BehaviorState, COLD_START_EVENTS, EventRow, fetchPreferences(), listeners, loadEnabled(), num(), setPersonalize() (+34 more)
+Cohesion: 0.11
+Nodes (29): EligibilityListProps, band(), behaviorMultiplier(), behaviorReason(), Config, DIMS, noticeFeatures(), REASON (+21 more)
 
 ### Community 43 - "delete-account/index.ts"
 Cohesion: 0.24
@@ -337,7 +344,7 @@ Nodes (9): 1. 서울주택도시공사 (SH), 2. 경기주택도시공사 (GH), 3
 
 ### Community 47 - "notice-row.tsx"
 Cohesion: 0.10
-Nodes (38): ActionBar(), askDismiss(), ART, HomeArt(), HomeArtProps, styles, TypeArt(), Like (+30 more)
+Nodes (40): askDismiss(), ART, HomeArt(), HomeArtProps, styles, TypeArt(), Like, LikeButton() (+32 more)
 
 ### Community 48 - "reco/src/index.ts"
 Cohesion: 0.15
@@ -348,32 +355,32 @@ Cohesion: 0.07
 Nodes (29): GH 매입임대 (sr7155): 원본 1건 / DB 1건 (100%), GH 임대주택 (sr7150): 원본 4건 / DB 4건 (100%), LH 청약플러스 (공식 API): 원본 49건 / DB 49건 (100%), SH 모집공고 (m_247): 원본 5건 / DB 5건 (100%), 경남개발공사: 원본 0건 / DB 0건 (100%), 경상북도개발공사: 원본 0건 / DB 0건 (100%), 대구도시개발공사: 원본 0건 / DB 0건 (100%), 대전도시공사: 원본 2건 / DB 2건 (100%) (+21 more)
 
 ### Community 50 - "notice.ts"
-Cohesion: 0.18
-Nodes (13): RoundRow, RoundKind, NoticePhase, NoticeSchedule, parse(), relative(), RoundLike, StepState (+5 more)
+Cohesion: 0.15
+Nodes (15): RoundRow, formatWon(), splitWon(), splitWonRange(), RoundKind, NoticePhase, NoticeSchedule, parse() (+7 more)
 
 ### Community 51 - "프로젝트 규칙"
 Cohesion: 0.40
 Nodes (5): graphify, 디자인 (최우선), 문서, 제품 핵심 원칙 (모든 작업의 기준), 프로젝트 규칙
 
 ### Community 52 - "ok"
-Cohesion: 0.10
-Nodes (36): pending(), save(), ghDetailedIds(), lhDetailedPanIds(), linkLocorp(), locorpDetailedIds(), setEligibility(), shDetailedIds() (+28 more)
+Cohesion: 0.09
+Nodes (39): pending(), save(), ghDetailedIds(), lhDetailedPanIds(), linkLocorp(), locorpDetailedIds(), setEligibility(), shDetailedIds() (+31 more)
 
 ### Community 53 - "lh-score.ts"
-Cohesion: 0.15
-Nodes (18): LH·SH 접수 결과 → 지난 회차 경쟁률 (2026-12-24), CompetitionStats, LhScoreRow, LhScoreStore, parseCutoff(), parseLhScores(), Raw, runLhScores() (+10 more)
+Cohesion: 0.16
+Nodes (17): CompetitionStats, LhScoreRow, LhScoreStore, parseCutoff(), parseLhScores(), Raw, runLhScores(), scoreArea() (+9 more)
 
 ### Community 54 - "ref_node_fs"
 Cohesion: 0.07
 Nodes (18): fs, path, dest, here, left, lines, md, p (+10 more)
 
 ### Community 55 - "merge.ts"
-Cohesion: 0.24
-Nodes (16): 단지 짝짓기 (LH ↔ 마이홈), 청약홈 경쟁률 (2026-12-21), baseTitle(), complexCore(), dedupe(), enrich(), fill(), isNewer() (+8 more)
+Cohesion: 0.16
+Nodes (21): baseTitle(), complexCore(), dedupe(), enrich(), fill(), isNewer(), keyOf(), linkCorrections() (+13 more)
 
 ### Community 57 - "sh.ts"
-Cohesion: 0.06
-Nodes (63): bodySubscription(), cell(), fileKind(), GH_BASE, GH_BOARDS, GhBoard, ghCategory(), ghDetailUrl() (+55 more)
+Cohesion: 0.09
+Nodes (44): auditGh(), bodySubscription(), cell(), ghCategory(), GhDetail, ghDetailUrl(), ghKey(), GhListItem (+36 more)
 
 ### Community 58 - "steps"
 Cohesion: 0.06
@@ -384,8 +391,8 @@ Cohesion: 0.36
 Nodes (8): p, eligibility(), events(), notice(), NOW, profile(), youth, youthRule
 
 ### Community 60 - "pipeline.test.ts"
-Cohesion: 0.11
-Nodes (19): AmountPdfCandidate, PdfCandidate, pickForDetail(), amountPdfCandidates(), Call, eligibilityStore(), emptyLh, emptyMyhome (+11 more)
+Cohesion: 0.12
+Nodes (18): AmountPdfCandidate, PdfCandidate, amountPdfCandidates(), Call, eligibilityStore(), emptyLh, emptyMyhome, fakeStore() (+10 more)
 
 ### Community 61 - "01-first-launch.yaml"
 Cohesion: 0.50
@@ -396,40 +403,40 @@ Cohesion: 0.50
 Nodes (3): appId, name, tags
 
 ### Community 63 - "src/types.ts"
-Cohesion: 0.08
-Nodes (31): NoticeDetail, OddsSectionProps, 남은 일, 순위, 점수 (0~100), 추천 패키지 (M4), 테스트, 행동 보정 (+23 more)
+Cohesion: 0.11
+Nodes (22): OddsSectionProps, RankedNotice, RecoProfile, checkRanked(), LAW_INCOME, Persona, PERSONAS, ranked() (+14 more)
 
 ### Community 64 - "Result"
-Cohesion: 0.14
-Nodes (4): ApiClient, IngestOptions, IngestStore, Result
+Cohesion: 0.12
+Nodes (6): ApiClient, IngestOptions, IngestStore, MyhomeAmountStore, runMyhomeAmounts(), Result
 
 ### Community 65 - "locorp.ts"
-Cohesion: 0.17
-Nodes (24): auditLocorp(), EndpointName, dayNum(), isLocorpRecruit(), isRecord(), LocorpBoard, LocorpDetail, LocorpId (+16 more)
+Cohesion: 0.14
+Nodes (29): auditLocorp(), EndpointName, fileKind(), dayNum(), fileOf(), isLocorpRecruit(), isRecord(), LOCORP_BOARDS (+21 more)
 
 ### Community 66 - "sh-ocr.ts"
-Cohesion: 0.18
-Nodes (28): get(), main(), ocrNotice(), openPreview(), pageImage(), showsArea(), agreedRentRows(), agreedThousandRows() (+20 more)
+Cohesion: 0.15
+Nodes (32): COL, firstColumnCells(), glyphs(), readDistricts(), get(), main(), ocrNotice(), openPreview() (+24 more)
 
 ### Community 67 - "applyhome-sale.ts"
 Cohesion: 0.11
-Nodes (58): ApplyhomeOp, ApplyhomeRentModel, isApplyhomeRental(), normalizeApplyhome(), range(), saleRounds(), toRounds(), yearMonth() (+50 more)
+Nodes (52): ApplyhomeItem, ApplyhomeOp, ApplyhomeRentModel, isApplyhomeRental(), normalizeApplyhome(), ApplyhomeModel, ApplyhomeSaleOp, category() (+44 more)
 
 ### Community 68 - "03-personalize-toggle.yaml"
 Cohesion: 0.50
 Nodes (3): appId, name, tags
 
 ### Community 69 - "notices.ts"
-Cohesion: 0.19
-Nodes (14): fetchDetail(), fetchPage(), FileRow, HouseTypeRow, num(), PAGE_SIZE, PdfAmountRow, Status (+6 more)
+Cohesion: 0.11
+Nodes (27): CardTag, fetchChances(), fetchPastRows(), toChanceRow(), withChances(), CategoryFilter, fetchDetail(), fetchPage() (+19 more)
 
 ### Community 70 - "competition.ts"
 Cohesion: 0.13
 Nodes (19): CANC_KINDS, CompetitionCandidate, competitionOp, CompetitionRow, CompetitionStore, CompetitionWrite, isRecord(), num() (+11 more)
 
 ### Community 71 - "recommend.ts"
-Cohesion: 0.20
-Nodes (16): CardTag, fetchChances(), fetchPastRows(), toChanceRow(), withChances(), ListItem, fetchCandidates(), fetchRecoItems() (+8 more)
+Cohesion: 0.18
+Nodes (17): fetchEligibility(), Fit, NONE, num(), ListItem, fetchCandidates(), fetchRecoItems(), num() (+9 more)
 
 ### Community 72 - "수집 누락 점검 — 최근 14일 (2026-12-10 ~ 2026-12-24)"
 Cohesion: 0.07
@@ -445,19 +452,19 @@ Nodes (3): appId, name, tags
 
 ### Community 75 - "amounts.ts"
 Cohesion: 0.06
-Nodes (42): fillWebAmounts(), 2026-12-28 점검에서 찾은 것, LH 매입임대 공급 지역 (2026-12-21), LH 위치 보완 (2026-12-21), 결과 (2026-12-20, 로컬 DB 749건), 공고 정보 채움률 (2026-12-21, 앱에 보이는 공고), 금액·자격·SH OCR (2026-12-22), 금액 채움률 정정과 주택형별 금액 (2026-12-22) (+34 more)
+Nodes (41): 2026-12-28 점검에서 찾은 것, LH 매입임대 공급 지역 (2026-12-21), LH 위치 보완 (2026-12-21), 결과 (2026-12-20, 로컬 DB 749건), 공고 정보 채움률 (2026-12-21, 앱에 보이는 공고), 금액·자격·SH OCR (2026-12-22), 금액 채움률 정정과 주택형별 금액 (2026-12-22), 당첨자 발표일: 공고문 PDF 읽기 (2026-12-22) (+33 more)
 
 ### Community 76 - "data/calendar.ts"
-Cohesion: 0.18
-Nodes (17): fetchMonth(), MonthState, useCalendarMonth(), NoticeCardRow, NoticeQuery, supabase, CalendarEvent, calendarEvents() (+9 more)
+Cohesion: 0.19
+Nodes (16): fetchMonth(), MonthState, useCalendarMonth(), NoticeCardRow, NoticeQuery, CalendarEvent, calendarEvents(), CalendarNotice (+8 more)
 
 ### Community 77 - "juso.ts"
 Cohesion: 0.12
 Nodes (25): addressTarget, geocodeQuery(), withoutRenamedGu(), createJusoGeocoder(), call(), coordOf(), geocode(), search() (+17 more)
 
 ### Community 78 - "compare.tsx"
-Cohesion: 0.11
-Nodes (22): area(), bestIndex(), CompareScreen(), ELIGIBILITY_LABEL, Line, styles, FILTERS, inDays() (+14 more)
+Cohesion: 0.13
+Nodes (19): area(), bestIndex(), CompareScreen(), ELIGIBILITY_LABEL, Line, styles, FILTERS, inDays() (+11 more)
 
 ### Community 79 - "config.yaml"
 Cohesion: 0.50
@@ -468,32 +475,32 @@ Cohesion: 0.09
 Nodes (28): 자격 판정, amounts, applyhomeItems(), args, bad, Card, cards, check() (+20 more)
 
 ### Community 81 - "elyes-ocr.ts"
-Cohesion: 0.09
-Nodes (39): SH 공고문 OCR (2026-12-22), 공고 수집 파이프라인 (M2), 공고문 PDF 금액표 (2026-12-21), 광역 지방공사 임대 게시판 (2026-12-20), 구조, 그림 표 OCR: 청년안심주택 (2026-12-22), 남은 일, 누락 점검 (+31 more)
+Cohesion: 0.19
+Nodes (22): cellLines(), Columns, dayNum(), ElyesOcrResult, ElyesOcrUnit, elyesScheduleCells(), isMoney(), isoDate() (+14 more)
 
 ### Community 83 - "groups.ts"
 Cohesion: 0.12
 Nodes (13): 1. 화면 구성, 2. 목록 카드 필드 (실제 관찰), 3. 공고 상세 구성 (실제 관찰, LH 공고 1건), 4. 데이터 출처 단서, 5. 우리 앱의 차별점 (기획 메모), 벤치마크: public-home.com (공공주택알리미), Grouped, GroupUnit (+5 more)
 
-### Community 85 - "ingest/types.ts"
-Cohesion: 0.21
-Nodes (11): GhDetail, ShDetail, FileKind, FilePayload, HouseTypePayload, IngestErrorCode, NoticeCategory, NoticeSource (+3 more)
+### Community 85 - "soco.ts"
+Cohesion: 0.24
+Nodes (16): bulletFields(), ENTITIES, guFromCode(), isoDate(), isRecord(), normalizeSoco(), pad(), parseSocoList() (+8 more)
 
 ### Community 86 - "pdf-amounts.ts"
-Cohesion: 0.16
-Nodes (25): amountTokens(), areaOfSum(), at(), DEPOSIT_RANGE, inRange(), multiplierOf(), NAME, nameOf() (+17 more)
+Cohesion: 0.09
+Nodes (37): 공고 수집 파이프라인 (M2), 공고문 PDF 금액표 (2026-12-21), 광역 지방공사 임대 게시판 (2026-12-20), 구조, 남은 일, 누락 점검, 로컬 실행, 배포 (사용자 확인 후) (+29 more)
 
 ### Community 87 - "client.ts"
 Cohesion: 0.16
 Nodes (15): JusoGeocoderOptions, ApiClientOptions, BYTE_HOSTS, createApiClient(), call(), getBytes(), once(), takeSlot() (+7 more)
 
 ### Community 88 - "labels.ts"
-Cohesion: 0.21
-Nodes (16): steps(), toCard(), agencyShort(), areasLabel(), homeTypesOf(), mergeRounds(), publicAgencyShort(), regionLabel() (+8 more)
+Cohesion: 0.19
+Nodes (17): steps(), toCard(), agencyShort(), areasLabel(), homeTypesOf(), mergeRounds(), publicAgencyShort(), REGION_OPTIONS (+9 more)
 
-### Community 89 - "myhome-web.test.ts"
-Cohesion: 0.23
-Nodes (7): parseMyhomeAmounts(), positive(), myhomeAmountCandidates(), rent, setMyhomeAmounts(), MyhomeAmountStore, runMyhomeAmounts()
+### Community 89 - "data/behavior.ts"
+Cohesion: 0.20
+Nodes (14): Personalize(), BehaviorState, COLD_START_EVENTS, EventRow, fetchPreferences(), listeners, loadEnabled(), num() (+6 more)
 
 ### Community 90 - "cluster.ts"
 Cohesion: 0.14
@@ -508,12 +515,12 @@ Cohesion: 0.25
 Nodes (8): 1. 요구사항 재정리, 2. 코드 패턴 근거, 3. 아키텍처 개요, 4. 마일스톤, 5. 위험, 6. 사용자가 해야 할 일, 7. 다음 행동, 구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림)
 
 ### Community 94 - "react"
-Cohesion: 0.19
-Nodes (12): Bubble(), CountMarker(), MapCanvas, MapCanvasHandle, MapCanvasProps, MapMarker, styles, MapCanvas (+4 more)
+Cohesion: 0.23
+Nodes (10): Bubble(), CountMarker(), MapCanvas, MapCanvasHandle, MapCanvasProps, MapMarker, styles, MapCanvas (+2 more)
 
 ### Community 95 - "react"
-Cohesion: 0.14
-Nodes (17): FONTS, Root(), RootLayout(), SHEET, useBackToExit(), HomeLayout(), TabsLayout(), MeLayout() (+9 more)
+Cohesion: 0.17
+Nodes (13): FONTS, Root(), RootLayout(), SHEET, useBackToExit(), HomeLayout(), MeLayout(), NoticesLayout() (+5 more)
 
 ### Community 96 - "fill-audit.ts"
 Cohesion: 0.23
@@ -524,40 +531,40 @@ Cohesion: 0.21
 Nodes (13): areasFromListCells(), areasFromNoticeText(), FULL_ADDRESS, inflateRaw(), LIST_CELL, ranked(), sameSido(), unzip() (+5 more)
 
 ### Community 100 - "table.mjs"
-Cohesion: 0.36
-Nodes (8): cellImage(), tableCells(), bands(), NAME_READS, NUMBER_READS, readCells(), readTable(), tableRows()
+Cohesion: 0.39
+Nodes (7): cellImage(), tableCells(), bands(), NAME_READS, NUMBER_READS, readCells(), readTable()
 
 ### Community 101 - "run-sh.mjs"
-Cohesion: 0.24
-Nodes (18): sharp, GAP_MS, rpc(), run(), sleep(), tesseract(), UA, prepareForOcr() (+10 more)
+Cohesion: 0.16
+Nodes (22): sharp, GAP_MS, rpc(), run(), sleep(), tesseract(), UA, prepareForOcr() (+14 more)
 
-### Community 102 - "pdf-schedule.ts"
-Cohesion: 0.53
-Nodes (3): isoOf(), pad(), winnerFromNoticeText()
+### Community 102 - "files.ts"
+Cohesion: 0.29
+Nodes (7): EXTRA_FILE_GROUPS, FILE_GROUP_LABEL, fileGroup, fileLabel(), FileLike, splitFiles(), TYPE_NAME
 
-### Community 103 - "district.mjs"
-Cohesion: 0.53
-Nodes (5): COL, firstColumnCells(), glyphs(), readDistricts(), matchGu()
+### Community 103 - "7. 실측 결과 (2026-12-19, `scripts/probe-apis.mjs`, 샘플은 `fixtures/`)"
+Cohesion: 0.29
+Nodes (7): 7. 실측 결과 (2026-12-19, `scripts/probe-apis.mjs`, 샘플은 `fixtures/`), LH 공급정보 ✅ (`https://apis.data.go.kr/B552555/lhLeaseNoticeSplInfo1/getLeaseNoticeSplInfo1`, 요청 파라미터는 상세와 같음), LH 목록 ✅, LH 상세 ✅ (`getLeaseNoticeDtlInfo1`), 결정 (2026-12-19), 마이홈, 추가 (2026-12-20, [coverage-audit.md](coverage-audit.md))
 
 ### Community 104 - "elyes-ocr/package.json"
-Cohesion: 0.14
-Nodes (13): @napi-rs/canvas, pdfjs-dist, dependencies, @napi-rs/canvas@^1.2.1, pdfjs-dist@^6.5.438, sharp@0.34.5, unpdf@^3.1.0, description (+5 more)
+Cohesion: 0.19
+Nodes (12): @napi-rs/canvas, pdfjs-dist, dependencies, @napi-rs/canvas@^1.2.1, pdfjs-dist@^6.5.438, sharp@0.34.5, unpdf@^3.1.0, description (+4 more)
 
 ### Community 106 - "데이터 소스 명세"
-Cohesion: 0.09
-Nodes (22): 1. 국토교통부_마이홈포털 공공주택 모집공고 조회 서비스 ✅, 2-1. 분양임대공고문 조회: 목록, 2-2. 분양임대공고별 상세정보 조회, 2-3. 분양임대공고별 공급정보 조회, 2. LH (한국토지주택공사) API 3종 ✅, 3. 보강 후보 (M9 이후), 4. SH · GH · 서울 청년안심주택 ❌ (전용 공개 API 미발견), 5. 수집 전략 (초안) (+14 more)
+Cohesion: 0.13
+Nodes (16): 1. 국토교통부_마이홈포털 공공주택 모집공고 조회 서비스 ✅, 2-1. 분양임대공고문 조회: 목록, 2-2. 분양임대공고별 상세정보 조회, 2-3. 분양임대공고별 공급정보 조회, 2. LH (한국토지주택공사) API 3종 ✅, 3. 보강 후보 (M9 이후), 4. SH · GH · 서울 청년안심주택 ❌ (전용 공개 API 미발견), 5. 수집 전략 (초안) (+8 more)
 
 ### Community 107 - "[id].tsx"
-Cohesion: 0.07
-Nodes (48): areaLabel(), Chance(), Detail(), figures(), Files(), Group, groupsOf(), overallOf() (+40 more)
+Cohesion: 0.09
+Nodes (67): ActionBar(), areaLabel(), Chance(), CompareBar(), Detail(), figures(), FileCard(), FileLink() (+59 more)
 
 ### Community 108 - "odds.ts"
 Cohesion: 0.12
-Nodes (29): ChanceResult, chanceTag(), estimateChance(), rateOf(), now, userKinds(), areaBucket(), CutoffLine (+21 more)
+Nodes (30): 단지 짝짓기 (LH ↔ 마이홈), 청약홈 경쟁률 (2026-12-21), ChanceResult, chanceTag(), estimateChance(), rateOf(), now, userKinds() (+22 more)
 
 ### Community 110 - "color.ts"
-Cohesion: 0.70
-Nodes (4): channel(), contrastRatio(), parseHex(), relativeLuminance()
+Cohesion: 0.48
+Nodes (5): channel(), contrastRatio(), parseHex(), relativeLuminance(), schemes
 
 ### Community 111 - "db.ts"
 Cohesion: 0.31
@@ -571,9 +578,17 @@ Nodes (5): zip9home 수집 로직 분석과 이식 (2026-12-19), zip9home에서 
 Cohesion: 0.18
 Nodes (11): 0. 한 줄 방향, 1. 절대 금지: 공공기관 느낌, 2. iOS 느낌을 내는 방법, 3. 토큰, 5. 모션 (emil 원칙의 RN 적용), 6. 문구 톤, 7. 작업 게이트, DESIGN.md: 디자인 원칙과 토큰 (+3 more)
 
+### Community 121 - "추천 패키지 (M4)"
+Cohesion: 0.33
+Nodes (6): 남은 일, 순위, 점수 (0~100), 추천 패키지 (M4), 테스트, 행동 보정
+
 ### Community 122 - "probe-apis.mjs"
 Cohesion: 0.25
 Nodes (4): name(), now, probes, results
+
+### Community 126 - "롯데 엘리스 (2026-12-20)"
+Cohesion: 0.50
+Nodes (4): SH 공고문 OCR (2026-12-22), 그림 표 OCR: 청년안심주택 (2026-12-22), 롯데 엘리스 (2026-12-20), 롯데 엘리스 OCR (2026-12-21)
 
 ## Knowledge Gaps
 - **4 isolated node(s):** `expo/tsconfig.base`, `../../tsconfig.base.json`, `../../tsconfig.base.json`, `../../../tsconfig.base.json`
@@ -583,17 +598,17 @@ Nodes (4): name(), now, probes, results
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `체크리스트` connect `useTokens` to `applyhome-sale.ts`, `data/eligibility.ts`, `data/behavior.ts`, `recommend.ts`, `[id].tsx`, `juso.ts`, `compare.tsx`, `notice-row.tsx`, `구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림)`?**
-  _High betweenness centrality (0.211) - this node is a cross-community bridge._
+- **Why does `체크리스트` connect `data/eligibility.ts` to `useTokens`, `run-sh.mjs`, `recommend.ts`, `data/behavior.ts`, `[id].tsx`, `juso.ts`, `compare.tsx`, `notice-row.tsx`, `구현 계획: 공공주택 공고 추천·알림 앱 (가칭 집알림)`, `pipeline.ts`?**
+  _High betweenness centrality (0.217) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `ok()` (e.g. with `구조` and `자격 판정`) actually correct?**
   _`ok()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `expo/tsconfig.base`, `../../tsconfig.base.json`, `../../tsconfig.base.json` to the rest of the system?**
   _4 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `collections.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.14035087719298245 - nodes in this community are weakly interconnected._
+- **Why does `runLocorpPdf()` connect `pipeline.ts` to `locorp.ts`, `applyhome-sale.ts`, `extract.ts`, `data/eligibility.ts`, `ok`, `pdf-amounts.ts`, `pipeline.test.ts`?**
+  _High betweenness centrality (0.138) - this node is a cross-community bridge._
 - **Should `useTokens` be split into smaller, more focused modules?**
-  _Cohesion score 0.08304853041695147 - nodes in this community are weakly interconnected._
-- **Why does `runLocorpPdf()` connect `applyhome-sale.ts` to `useTokens`, `locorp.ts`, `extract.ts`, `elyes-ocr.ts`, `ok`, `pipeline.test.ts`, `pipeline.ts`?**
-  _High betweenness centrality (0.141) - this node is a cross-community bridge._
-- **Should `Claude Code 입력용 프롬프트 — 공공주택 공고 추천·알림 앱` be split into smaller, more focused modules?**
-  _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._
-- **Why does `AppText()` connect `useTokens` to `[id].tsx`, `odds-section.tsx`, `compare.tsx`, `notice-row.tsx`, `(me)/index.tsx`, `shared/src/index.ts`, `data/push.ts`, `react`, `react`?**
-  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+  _Cohesion score 0.10606060606060606 - nodes in this community are weakly interconnected._
+- **Why does `AppText()` connect `[id].tsx` to `useTokens`, `data/eligibility.ts`, `odds-section.tsx`, `compare.tsx`, `notice-row.tsx`, `(me)/index.tsx`, `data/behavior.ts`, `shared/src/index.ts`, `data/push.ts`, `react`?**
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._

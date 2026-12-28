@@ -354,15 +354,15 @@
     "semantic_hash": ""
   },
   "docs/ingest.md": {
-    "mtime": 1798189746.726819,
-    "seen": 1798191105.121105,
-    "ast_hash": "9aeb00b4c4e351c4e355ac5ceca4fb12",
+    "mtime": 1798425444.5884495,
+    "seen": 1798425500.5202377,
+    "ast_hash": "af5f156670ea7d538435a9b75683f564",
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1798415847.5113602,
-    "seen": 1798415999.4688041,
-    "ast_hash": "2e81dc804a454e117c799433c066d305",
+    "mtime": 1798425466.1885874,
+    "seen": 1798425500.5202389,
+    "ast_hash": "dd74303715b4612ebe8b1795134f774d",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -1080,9 +1080,9 @@
     "semantic_hash": ""
   },
   "docs/coverage-audit.md": {
-    "mtime": 1798415969.0243917,
-    "seen": 1798415999.4684086,
-    "ast_hash": "d79ba91b247a7598ec3e61686077d287",
+    "mtime": 1798425486.5101085,
+    "seen": 1798425500.519822,
+    "ast_hash": "505281a3dd2528b716d8d1dfc3b69b08",
     "semantic_hash": ""
   },
   "fixtures/applyhome-apt-mdl.json": {
@@ -1668,21 +1668,21 @@
     "semantic_hash": ""
   },
   "scripts/elyes-ocr/run.mjs": {
-    "mtime": 1797922861.2487676,
-    "seen": 1797932445.1559,
-    "ast_hash": "2a6ada95ddeabc65f480fb9f88b91e48",
+    "mtime": 1798425290.661502,
+    "seen": 1798425500.5059676,
+    "ast_hash": "c55b9ad594e7ba833c3efb2cedd22a20",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/elyes-ocr.test.ts": {
-    "mtime": 1797899016.7681465,
-    "seen": 1797922809.6503925,
-    "ast_hash": "12a84b351df30640c6aaad51bd4cb2cf",
+    "mtime": 1798425244.9434314,
+    "seen": 1798425500.511102,
+    "ast_hash": "186aee3fe205680040ff8b7b7f4fe0cc",
     "semantic_hash": ""
   },
   "supabase/functions/_shared/ingest/elyes-ocr.ts": {
-    "mtime": 1797899016.7681465,
-    "seen": 1797922809.6503947,
-    "ast_hash": "cb5d422bad081a63a3febdb0f5e50a06",
+    "mtime": 1798425284.6314573,
+    "seen": 1798425500.5111048,
+    "ast_hash": "d03d46f66478b69b1bafd46a18c9a1bd",
     "semantic_hash": ""
   },
   "packages/shared/src/groups.test.ts": {
@@ -2352,9 +2352,9 @@
     "semantic_hash": ""
   },
   "docs/audits/2026-12-28.md": {
-    "mtime": 1798415418.271219,
-    "seen": 1798415999.4682035,
-    "ast_hash": "95cfc9200bc750b114aa1954e4fa488b",
+    "mtime": 1798418109.0864115,
+    "seen": 1798425500.519545,
+    "ast_hash": "303c89a56dc3df9bacdf3a799f17928a",
     "semantic_hash": ""
   },
   "package-lock.json": {
