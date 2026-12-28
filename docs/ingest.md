@@ -128,7 +128,7 @@ curl.exe -X POST "$API_URL/functions/v1/ingest" -H "Authorization: Bearer $SERVI
 - 저장(`ingest_set_elyes_ocr`, 마이그레이션 `20261221000200_elyes_ocr.sql`, `20261222000800_winner_guard.sql`): 주택형을 바꾸고 공고의 최저 보증금·월세·공급 세대를 채운다. 접수 회차는 제목에서 읽은 회차가 있으면 두고, 없거나 게시일로 어림한 회차면 이미지에서 읽은 기간으로 넣는다(`raw_text` "공고 이미지에서 읽음"). 제목 회차와 날짜가 같고 마감 시각만 없으면 시각을 채운다. providers에 `elyes_ocr`을 붙여 이후 목록 값이 덮지 않는다. 타입을 알아볼 수 없으면 "공고문 확인".
 - 이미지와 OCR 글자는 저장하지 않는다(러너 임시 폴더에서 지운다).
 - 본문 이미지가 없으면 실패로 적고 3일 뒤 다시 읽는다(`elyesImagePaths`, 2026-12-28). 누리집 점검 안내 화면도 200으로 와서, 전에는 "읽었음"으로 적고 다시 읽지 않았다. 실패 이유는 Actions 실행 화면의 경고(`elyes_ocr <글 번호>`)로도 남는다.
-- 로컬 실행 (Tesseract와 한국어 데이터 `kor.traineddata` 필요):
+- 로컬 실행 (Tesseract와 한국어 데이터 `kor.traineddata` 필요, 꼭 `tessdata_fast`판. `tessdata`판은 글자마다 띄어 써서 표를 못 읽는다):
   `cd scripts/elyes-ocr && npm ci` → 루트에서 `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… TESSERACT=<tesseract 경로> TESSDATA_PREFIX=<kor 데이터 폴더> OCR_LIMIT=12 node scripts/elyes-ocr/run.mjs`
 - 2026-12-21 로컬 결과: 최근 공고 11건 모두 표를 읽음(주택형 18줄), 10건 신청기간, 실패 0. 이미지와 대조해 금액·기간 일치 확인. 타입 글자를 잘못 읽은 줄은 "공고문 확인"으로 남는다.
 - 운영: 저장소 Secrets `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`가 있어야 돈다(없으면 건너뛰고 성공으로 끝난다). 2026-12-25부터 운영에서 돌지만, 엘리스는 2026-12-28까지 GitHub에서 읽힌 적이 없다([coverage-audit.md](coverage-audit.md)).
