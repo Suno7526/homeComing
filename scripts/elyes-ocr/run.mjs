@@ -39,7 +39,13 @@ async function getImage(url) {
 
 /** 상세 HTML의 본문 이미지 (/getFile/ 서명 주소, 곧 만료되므로 바로 받는다). 없으면 오류 → 실패로 적고 3일 뒤 다시 읽는다 */
 function imageUrls(html) {
-  return elyesImagePaths(html).slice(0, MAX_IMAGES).map((path) => `https://${HOST}${path}`);
+  try {
+    return elyesImagePaths(html).slice(0, MAX_IMAGES).map((path) => `https://${HOST}${path}`);
+  } catch (e) {
+    // 점검·차단 안내 화면인지 알 수 있게 받은 화면의 제목과 크기를 붙인다
+    const title = /<title>([^<]*)/i.exec(html)?.[1]?.trim() ?? '';
+    throw new Error(`${e.message} (제목 "${title}", ${html.length}자)`);
+  }
 }
 
 /** 이미지를 차례로 읽어 주택형 표·신청기간·발표를 모두 얻으면 멈춘다 (보통 첫 장) */
@@ -91,7 +97,10 @@ async function main() {
         console.log(JSON.stringify({ event: 'elyes_ocr_notice', id: cand.source_notice_id, result: res, units: r.units.length, period: !!r.startsAt, winner: !!r.winnerAt }));
       } catch (e) {
         stats.failed++;
-        console.log(JSON.stringify({ event: 'elyes_ocr_failed', id: cand.source_notice_id, message: String(e?.message ?? e) }));
+        const message = [e?.message ?? e, e?.cause?.code].filter(Boolean).join(' ');
+        console.log(JSON.stringify({ event: 'elyes_ocr_failed', id: cand.source_notice_id, message }));
+        // 로그는 로그인해야 보여서, 이유를 실행 화면의 경고로도 남긴다
+        if (process.env.GITHUB_ACTIONS) console.log(`::warning title=elyes_ocr ${cand.source_notice_id}::${message.replace(/\s+/g, ' ').slice(0, 300)}`);
         await rpc('ingest_set_elyes_ocr', { p: { source_notice_id: cand.source_notice_id, url: cand.detail_url, ok: false } }).catch(() => {});
       }
     }
