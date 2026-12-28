@@ -81,6 +81,17 @@ export function checkRanked(p: Persona, r: RankedNotice<RecoNotice>): string[] {
   return out;
 }
 
+/**
+ * 제목만으로 소득 기준이 정해지는 유형 (docs/eligibility.md). 수집기의 law.ts를 쓰지 않고 따로 적어 서로 확인한다.
+ * 신혼 매입임대는 Ⅰ·Ⅱ가 "매입임대" 앞에도 뒤에도 온다
+ */
+const LAW_INCOME: readonly [RegExp, number, 'urban_worker' | 'median'][] = [
+  [/통합\s*공공\s*임대/, 150, 'median'],
+  [/행복\s*주택/, 100, 'urban_worker'],
+  [/^(?=.*신혼)(?=.*매입\s*임대).*(?:Ⅱ|II)/, 130, 'urban_worker'],
+  [/^(?=.*신혼)(?=.*매입\s*임대).*(?:Ⅰ|I)/, 70, 'urban_worker'],
+];
+
 /** 제목이 말하는 대상과 읽어 낸 조건이 서로 다른 공고 */
 export function titleConflicts(n: Pick<RecoNotice, 'title' | 'eligibility'>): string[] {
   const list = n.eligibility ?? [];
@@ -98,7 +109,11 @@ export function titleConflicts(n: Pick<RecoNotice, 'title' | 'eligibility'>): st
     const same = list.some((e) => (g === 'youth' && e.age_max !== null && e.age_max <= 45) || (g === 'newlywed' && e.marriage_years_max !== null) || (g === 'elderly' && (e.age_min ?? 0) >= 60));
     if (!same) out.push(`제목은 ${label} 대상인데 조건은 ${[...groups].join('·')}`);
   }
+  const law = /완화/.test(n.title) ? undefined : LAW_INCOME.find(([re]) => re.test(n.title));
   for (const e of list) {
+    if (law && e.income_limit_pct !== null && (e.income_limit_pct !== law[1] || e.income_basis !== law[2])) {
+      out.push(`소득 한도 ${e.income_limit_pct}%(${e.income_basis})가 제목 유형의 법정 기준 ${law[1]}%(${law[2]})와 다름`);
+    }
     if (e.income_limit_pct !== null && (e.income_limit_pct < 30 || e.income_limit_pct > 250)) out.push(`소득 한도 ${e.income_limit_pct}%는 범위 밖`);
     if (e.age_min !== null && e.age_max !== null && e.age_min > e.age_max) out.push(`나이 ${e.age_min}~${e.age_max} 뒤집힘`);
     if (e.asset_limit !== null && (e.asset_limit < 50_000_000 || e.asset_limit > 1_500_000_000)) out.push(`자산 한도 ${e.asset_limit.toLocaleString('ko-KR')}원은 범위 밖`);

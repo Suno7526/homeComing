@@ -25,6 +25,19 @@ describe('추천 결과 검사', () => {
     expect(violations({ ...family, profile: { ...family.profile, recent_births: 0 } }, rule)).toContain('혼인 기간 초과');
     for (const plus of [null, undefined]) expect(violations(family, { ...rule, income_dual_plus: plus as null })).toContain('혼인 기간 초과');
   });
+  it('제목의 유형과 소득 기준이 법과 다르면 잡는다. 완화 공고와 모르는 값은 넘어간다', () => {
+    const at = (title: string, income_limit_pct: number | null, more = {}) =>
+      titleConflicts({ title, eligibility: [eligibility({ target_group: 'newlywed', marriage_years_max: 7, income_limit_pct, ...more })] });
+    expect(at('[부산]신혼부부Ⅰ 매입임대주택 예비입주자 모집 공고', 130).join()).toContain('70%');
+    expect(at('[부산]신혼부부Ⅰ 매입임대주택 예비입주자 모집 공고', 70)).toEqual([]);
+    expect(at('신혼·신생아 매입임대주택Ⅱ(전세형) 예비입주자 모집공고', 70).join()).toContain('130%');
+    expect(at('신혼희망타운 행복주택 입주자 모집공고', 100)).toEqual([]);
+    expect(at('신혼희망타운 행복주택 입주자 모집공고', 130)).toHaveLength(1);
+    expect(at('신혼부부 통합공공임대주택 모집공고', 150, { income_basis: 'median' })).toEqual([]);
+    expect(at('신혼부부 통합공공임대주택 모집공고', 150, { income_basis: 'urban_worker' })).toHaveLength(1);
+    expect(at('신혼희망타운 행복주택 입주자격완화 모집공고', 150)).toEqual([]);
+    expect(at('신혼희망타운 행복주택 입주자 모집공고', null)).toEqual([]);
+  });
   it('제목과 조건의 대상이 다르면 잡는다', () => {
     expect(titleConflicts({ title: '청년 매입임대', eligibility: [eligibility({ target_group: 'elderly', age_min: 65 })] })).toHaveLength(1);
     expect(titleConflicts({ title: '청년 매입임대', eligibility: [eligibility({ target_group: 'youth' })] })).toEqual([]);

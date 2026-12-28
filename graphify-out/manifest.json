@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "docs/plan.md": {
-    "mtime": 1798195764.0575714,
-    "seen": 1798195967.0670187,
-    "ast_hash": "bbaefd802eef90ef5b8c73f644b61d5f",
+    "mtime": 1798415847.5113602,
+    "seen": 1798415999.4688041,
+    "ast_hash": "2e81dc804a454e117c799433c066d305",
     "semantic_hash": ""
   },
   "supabase/README.md": {
@@ -1080,9 +1080,9 @@
     "semantic_hash": ""
   },
   "docs/coverage-audit.md": {
-    "mtime": 1798415379.6165195,
-    "seen": 1798415396.4638066,
-    "ast_hash": "01fac0c779910ff6ae3b567bdf41955a",
+    "mtime": 1798415969.0243917,
+    "seen": 1798415999.4684086,
+    "ast_hash": "d79ba91b247a7598ec3e61686077d287",
     "semantic_hash": ""
   },
   "fixtures/applyhome-apt-mdl.json": {
@@ -2244,15 +2244,15 @@
     "semantic_hash": ""
   },
   "scripts/lib/reco-check.test.ts": {
-    "mtime": 1798413979.9915507,
-    "seen": 1798415396.453511,
-    "ast_hash": "9f6ed4d9c84481cf7ed0b511b49c405b",
+    "mtime": 1798415931.097377,
+    "seen": 1798415999.4586015,
+    "ast_hash": "4ca4780c92d3580045e4521ac664a076",
     "semantic_hash": ""
   },
   "scripts/lib/reco-check.ts": {
-    "mtime": 1798415265.1564994,
-    "seen": 1798415396.4535122,
-    "ast_hash": "41098311c090f9dc028b85be1797df48",
+    "mtime": 1798415950.8631604,
+    "seen": 1798415999.4586039,
+    "ast_hash": "dc21fd6e6ada78bff0dd631b92a5c5e3",
     "semantic_hash": ""
   },
   "scripts/lib/ts-resolve.mjs": {
@@ -2352,9 +2352,9 @@
     "semantic_hash": ""
   },
   "docs/audits/2026-12-28.md": {
-    "mtime": 1798411495.832806,
-    "seen": 1798415396.4635773,
-    "ast_hash": "d4000ed4f4c1797a8067f3460f5f30e8",
+    "mtime": 1798415418.271219,
+    "seen": 1798415999.4682035,
+    "ast_hash": "95cfc9200bc750b114aa1954e4fa488b",
     "semantic_hash": ""
   },
   "package-lock.json": {
